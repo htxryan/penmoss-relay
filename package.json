@@ -1,0 +1,26 @@
+{
+  "name": "penmoss-relay",
+  "private": true,
+  "license": "MIT",
+  "description": "Penmoss Relay: lets Claude read and write your Penmoss notebooks.",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "4.151.3"
+  },
+  "cloudflare": {
+    "bindings": {
+      "OWNER_GITHUB_LOGIN": {
+        "description": "Your GitHub login, such as `octocat`. Only this account can set the relay up, sign in to it and connect Claude."
+      },
+      "AGENT_LABEL": {
+        "description": "The writer’s name for Claude’s edits in History. Leave it as `claude.ai`."
+      },
+      "ALLOWED_REDIRECT_HOSTS": {
+        "description": "Where a sign-in may be sent, comma-separated. Leave it as `claude.ai,claude.com` for Claude."
+      }
+    }
+  }
+}
