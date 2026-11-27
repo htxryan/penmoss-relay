@@ -4,7 +4,7 @@ Lets Claude read and write your [Penmoss](https://penmoss.app) notebooks: on cla
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/htxryan/penmoss-relay)
 
-1. Press **Deploy to Cloudflare**, and type your GitHub login as `OWNER_GITHUB_LOGIN`.
+1. Press **Deploy to Cloudflare**, and replace `your-github-login` in `OWNER_GITHUB_LOGIN` with your GitHub login.
 2. Open the relay's address, then **Set Up This Relay**: it makes its GitHub App on your account, and you install it on your notebooks' repositories.
 3. Sign in, and add your notebooks on the **Notebooks** page.
 4. In Claude, add a custom connector with the address the Notebooks page shows.
@@ -15,4 +15,4 @@ The whole guide: [Use Penmoss in Claude](https://penmoss.app/docs/agents/claude-
 
 Your copy of this repository is yours: it doesn't follow this one. To update, download [`index.js`](https://github.com/htxryan/penmoss-relay/raw/main/index.js) from here and upload it to your copy on GitHub (**Add file**, **Upload files**). Cloudflare deploys it. The relay's pages show which version you run.
 
-This is version b991405 (27 Nov 2026). It is built from [`apps/relay`](https://github.com/htxryan/penmoss/tree/main/apps/relay) in htxryan/penmoss, and every change here is made there: edits to this repository are overwritten.
+This is version 4714a2d (27 Nov 2026). It is built from [`apps/relay`](https://github.com/htxryan/penmoss/tree/main/apps/relay) in htxryan/penmoss, and every change here is made there: edits to this repository are overwritten.

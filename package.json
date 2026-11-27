@@ -13,7 +13,7 @@
   "cloudflare": {
     "bindings": {
       "OWNER_GITHUB_LOGIN": {
-        "description": "Your GitHub login, such as `octocat`. Only this account can set the relay up, sign in to it and connect Claude."
+        "description": "Replace `your-github-login` with your GitHub login, such as `octocat`. Only this account can set the relay up, sign in to it and connect Claude."
       },
       "AGENT_LABEL": {
         "description": "The writer’s name for Claude’s edits in History. Leave it as `claude.ai`."
