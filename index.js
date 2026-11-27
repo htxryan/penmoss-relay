@@ -1278,9 +1278,9 @@ async function readJsonWithSizeLimit(response, maxBytes, signal) {
     bytes.set(chunk, offset);
     offset += chunk.length;
   }
-  let text6;
+  let text7;
   try {
-    text6 = new TextDecoder("utf-8", {
+    text7 = new TextDecoder("utf-8", {
       fatal: true,
       ignoreBOM: false
     }).decode(bytes);
@@ -1289,7 +1289,7 @@ async function readJsonWithSizeLimit(response, maxBytes, signal) {
   }
   try {
     return {
-      value: JSON.parse(text6),
+      value: JSON.parse(text7),
       bytes
     };
   } catch {
@@ -3762,8 +3762,8 @@ var OAuthProviderImpl = class {
     const callbackRequest = request.clone();
     let parsedJson;
     try {
-      const text6 = await readTextWithLimit(request, 1048576);
-      if (text6 === void 0) {
+      const text7 = await readTextWithLimit(request, 1048576);
+      if (text7 === void 0) {
         callbackRequest.body?.cancel().catch(() => void 0);
         return this.createErrorResponse("invalid_request", {
           description: "Request payload too large, must be under 1 MiB",
@@ -3773,7 +3773,7 @@ var OAuthProviderImpl = class {
           reason: "payload_too_large"
         });
       }
-      parsedJson = JSON.parse(text6);
+      parsedJson = JSON.parse(text7);
     } catch {
       return this.createErrorResponse("invalid_request", {
         description: "Invalid JSON payload",
@@ -5352,6 +5352,626 @@ var OAuthHelpersImpl = class {
   }
 };
 
+// ../../packages/git-notebook/src/transport.ts
+var GitTransportError = class extends Error {
+  constructor(code3, message2, hostMessage) {
+    super(message2);
+    this.code = code3;
+    this.hostMessage = hostMessage;
+    this.name = "GitTransportError";
+  }
+  code;
+  hostMessage;
+  static {
+    __name(this, "GitTransportError");
+  }
+};
+var GitRefused = class extends Error {
+  constructor(code3, message2, hostMessage) {
+    super(message2);
+    this.code = code3;
+    this.hostMessage = hostMessage;
+    this.name = "GitRefused";
+  }
+  code;
+  hostMessage;
+  static {
+    __name(this, "GitRefused");
+  }
+};
+
+// ../../packages/git-notebook/src/github.ts
+var COMPARE_FILE_LIMIT = 300;
+var LOG_MAX_COMMITS = 1e3;
+var PAGE = 100;
+var encodePath = /* @__PURE__ */ __name((path) => path.split("/").map(encodeURIComponent).join("/"), "encodePath");
+function toBase64(bytes) {
+  let text7 = "";
+  for (let i = 0; i < bytes.length; i += 32768) {
+    text7 += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  }
+  return btoa(text7);
+}
+__name(toBase64, "toBase64");
+function fromBase64(text7) {
+  const raw = atob(text7.replace(/\s/g, ""));
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+__name(fromBase64, "fromBase64");
+var GitHubTransport = class {
+  constructor(options) {
+    this.options = options;
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(options.repository)) {
+      throw new GitTransportError("not_found", `Not a GitHub repository: ${options.repository}`);
+    }
+    if (options.root && !options.root.endsWith("/")) {
+      throw new GitTransportError("git", `A notebook directory ends with /: ${options.root}`);
+    }
+    this.root = options.root;
+    this.api = (options.api ?? "https://api.github.com").replace(/\/$/, "");
+    this.call = options.fetch ?? ((input, init) => fetch(input, init));
+  }
+  options;
+  static {
+    __name(this, "GitHubTransport");
+  }
+  root;
+  api;
+  call;
+  blobs = /* @__PURE__ */ new Map();
+  listed = null;
+  trees = /* @__PURE__ */ new Map();
+  stats = { requests: 0, blobReads: 0 };
+  get repo() {
+    return `${this.api}/repos/${this.options.repository}`;
+  }
+  /** One API call: the response when its status is in `ok`, else a typed error. */
+  async request(path, init = {}, ok4 = [200, 201]) {
+    const token2 = await this.options.token();
+    const headers3 = {
+      authorization: `Bearer ${token2}`,
+      accept: init.accept ?? "application/vnd.github+json",
+      "x-github-api-version": "2022-11-28",
+      "user-agent": "penmoss-relay"
+    };
+    if (init.body !== void 0) headers3["content-type"] = "application/json";
+    let response;
+    this.stats.requests++;
+    try {
+      response = await this.call(path.startsWith("http") ? path : `${this.repo}${path}`, {
+        method: init.method ?? "GET",
+        headers: headers3,
+        ...init.body !== void 0 ? { body: JSON.stringify(init.body) } : {}
+      });
+    } catch (error) {
+      throw new GitTransportError(
+        "network",
+        `GitHub could not be reached: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+    if (ok4.includes(response.status)) return response;
+    throw await this.failure(response);
+  }
+  async failure(response) {
+    const text7 = await response.text().catch(() => "");
+    let message2 = text7;
+    try {
+      const parsed = JSON.parse(text7);
+      if (typeof parsed.message === "string") message2 = parsed.message;
+    } catch {
+    }
+    const said = message2.slice(0, 500);
+    let code3 = "git";
+    if (response.status === 401) code3 = "auth";
+    else if (response.status === 403 && /rate limit/i.test(message2)) code3 = "network";
+    else if (response.status === 403) code3 = "auth";
+    else if (response.status === 404) code3 = "not_found";
+    else if (response.status >= 500) code3 = "network";
+    else if (/protected branch/i.test(message2)) code3 = "protected";
+    else if (/rule|secret/i.test(message2)) code3 = "rules";
+    return new GitTransportError(code3, `GitHub answered ${response.status}: ${said}`, said);
+  }
+  async json(path) {
+    return await (await this.request(path)).json();
+  }
+  async fetch() {
+    const response = await this.request(
+      `/git/ref/heads/${encodePath(this.options.branch)}`,
+      {},
+      [200, 404, 409]
+    );
+    if (response.status !== 200) {
+      await response.body?.cancel();
+      if (response.status === 404) await (await this.request("")).body?.cancel();
+      return null;
+    }
+    const ref2 = await response.json();
+    return typeof ref2.object?.sha === "string" ? ref2.object.sha : null;
+  }
+  async treeOf(commit) {
+    const known = this.trees.get(commit);
+    if (known) return known;
+    const data = await this.json(`/git/commits/${commit}`);
+    this.trees.set(commit, data.tree.sha);
+    return data.tree.sha;
+  }
+  async listing(head) {
+    if (this.listed?.head === head) return this.listed;
+    const tree = await this.treeOf(head);
+    const data = await this.json(
+      `/git/trees/${tree}?recursive=1`
+    );
+    if (data.truncated) {
+      throw new GitTransportError(
+        "git",
+        "The repository is too large for GitHub to list in one call; the relay cannot serve it."
+      );
+    }
+    const files = /* @__PURE__ */ new Map();
+    for (const entry of data.tree) {
+      if (entry.type === "blob" && entry.path.startsWith(this.root)) {
+        files.set(entry.path, { sha: entry.sha, size: entry.size ?? 0 });
+      }
+    }
+    this.listed = { head, tree, files };
+    return this.listed;
+  }
+  async list(head) {
+    const { files } = await this.listing(head);
+    return new Map([...files].map(([path, file]) => [path, file.sha]));
+  }
+  async sizes(head, paths) {
+    const { files } = await this.listing(head);
+    const out = /* @__PURE__ */ new Map();
+    for (const path of paths) {
+      const file = files.get(path);
+      if (file) out.set(path, file.size);
+    }
+    return out;
+  }
+  async changed(from3, to) {
+    const response = await this.request(
+      `/compare/${from3}...${to}?per_page=${PAGE}`,
+      {},
+      [200, 404]
+    );
+    if (response.status === 404) {
+      await response.body?.cancel();
+      return null;
+    }
+    const data = await response.json();
+    if (data.status !== "ahead" && data.status !== "identical") return null;
+    const files = data.files ?? [];
+    if (files.length >= COMPARE_FILE_LIMIT) return null;
+    const out = /* @__PURE__ */ new Set();
+    for (const file of files) {
+      out.add(file.filename);
+      if (file.previous_filename) out.add(file.previous_filename);
+    }
+    return [...out].filter((path) => path.startsWith(this.root)).sort();
+  }
+  async blob(sha) {
+    const held = this.blobs.get(sha);
+    if (held) return held;
+    this.stats.blobReads++;
+    const data = await this.json(`/git/blobs/${sha}`);
+    const bytes = data.encoding === "base64" ? fromBase64(data.content) : new TextEncoder().encode(data.content);
+    this.blobs.set(sha, bytes);
+    return bytes;
+  }
+  async read(head, paths) {
+    const { files } = await this.listing(head);
+    const wanted = paths.flatMap((path) => {
+      const file = files.get(path);
+      return file ? [[path, file.sha]] : [];
+    });
+    const out = /* @__PURE__ */ new Map();
+    let next = 0;
+    const worker = /* @__PURE__ */ __name(async () => {
+      while (next < wanted.length) {
+        const [path, sha] = wanted[next++];
+        out.set(path, await this.blob(sha));
+      }
+    }, "worker");
+    await Promise.all(
+      Array.from({ length: Math.min(this.options.concurrency ?? 8, wanted.length) }, worker)
+    );
+    return out;
+  }
+  async commit(head, changes, message2) {
+    for (const path of changes.keys()) {
+      if (!path.startsWith(this.root) || path.split("/").some((p) => p === ".." || p === "")) {
+        throw new GitTransportError(
+          "git",
+          `Refusing to write outside ${this.root || "/"}: ${path}`
+        );
+      }
+    }
+    const before = head ? await this.listing(head) : null;
+    const entries = [];
+    for (const [path, bytes] of changes) {
+      if (bytes === null) {
+        if (before?.files.has(path))
+          entries.push({ path, mode: "100644", type: "blob", sha: null });
+        continue;
+      }
+      const made = await (await this.request("/git/blobs", {
+        method: "POST",
+        body: { content: toBase64(bytes), encoding: "base64" }
+      })).json();
+      this.blobs.set(made.sha, bytes.slice());
+      if (before?.files.get(path)?.sha === made.sha) continue;
+      entries.push({ path, mode: "100644", type: "blob", sha: made.sha });
+    }
+    if (head && entries.length === 0) return null;
+    const tree = await (await this.request("/git/trees", {
+      method: "POST",
+      body: { ...before ? { base_tree: before.tree } : {}, tree: entries }
+    })).json();
+    if (before && tree.sha === before.tree) return null;
+    const author = typeof this.options.author === "function" ? await this.options.author() : this.options.author;
+    const commit = await (await this.request("/git/commits", {
+      method: "POST",
+      body: {
+        message: message2,
+        tree: tree.sha,
+        parents: head ? [head] : [],
+        author: {
+          name: author.name,
+          email: author.email,
+          date: new Date((this.options.clock ?? Date.now)()).toISOString()
+        }
+      }
+    })).json();
+    this.trees.set(commit.sha, tree.sha);
+    return commit.sha;
+  }
+  async push(commit) {
+    const branch = encodePath(this.options.branch);
+    const update = await this.request(
+      `/git/refs/heads/${branch}`,
+      { method: "PATCH", body: { sha: commit, force: false } },
+      [200, 422]
+    );
+    if (update.status === 200) {
+      await update.body?.cancel();
+      return "pushed";
+    }
+    const refusal = await this.failure(update);
+    if (/fast.?forward/i.test(refusal.message)) return "rejected";
+    if (!/reference does not exist|not found/i.test(refusal.message)) throw refusal;
+    const made = await this.request(
+      "/git/refs",
+      { method: "POST", body: { ref: `refs/heads/${this.options.branch}`, sha: commit } },
+      [201, 422]
+    );
+    if (made.status === 201) {
+      await made.body?.cancel();
+      return "pushed";
+    }
+    const exists = await this.failure(made);
+    if (/already exists/i.test(exists.message)) return "rejected";
+    throw exists;
+  }
+  async log(options = {}) {
+    const head = await this.fetch();
+    if (!head) return [];
+    const limit = options.limit ?? LOG_MAX_COMMITS;
+    const paths = options.paths ?? (this.root ? [this.root.slice(0, -1)] : [void 0]);
+    const seen = /* @__PURE__ */ new Map();
+    for (const path of paths) {
+      for (let page2 = 1; (page2 - 1) * PAGE < limit; page2++) {
+        const query = new URLSearchParams({
+          sha: head,
+          per_page: String(Math.min(PAGE, limit)),
+          page: String(page2)
+        });
+        if (path) query.set("path", path);
+        const commits = await this.json(`/commits?${query}`);
+        for (const each of commits) {
+          seen.set(each.sha, {
+            id: each.sha,
+            parents: each.parents.map((parent) => parent.sha),
+            author: { name: each.commit.author.name, email: each.commit.author.email },
+            at: Date.parse(each.commit.author.date),
+            message: each.commit.message.trimEnd()
+          });
+        }
+        if (commits.length < Math.min(PAGE, limit)) break;
+      }
+    }
+    return [...seen.values()].sort((a, b) => b.at - a.at).slice(0, limit);
+  }
+};
+
+// ../../packages/git-notebook/src/github-browse.ts
+var MAX_REPOS = 300;
+var PAGE2 = 100;
+var MAX_NOTEBOOKS = 20;
+var GITHUB_API_BASE = "https://api.github.com";
+var OWNER = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
+var REPO = /^[A-Za-z0-9._-]{1,100}$/;
+function ownerOk(owner2) {
+  return OWNER.test(owner2);
+}
+__name(ownerOk, "ownerOk");
+function repoNameOk(name) {
+  return REPO.test(name) && name !== "." && name !== ".." && !name.endsWith(".git");
+}
+__name(repoNameOk, "repoNameOk");
+function branchNameOk(branch) {
+  if (!branch || branch.length > 200) return false;
+  if (branch.startsWith("-") || branch.startsWith("/") || branch.endsWith("/")) return false;
+  if (branch.endsWith(".") || branch.endsWith(".lock") || branch === "@") return false;
+  if (/\.\.|\/\/|@\{|\/\.|^\./.test(branch)) return false;
+  if (/[\x00-\x20\x7f~^:?*[\\]/.test(branch)) return false;
+  return !branch.split("/").some((part) => part.endsWith(".lock"));
+}
+__name(branchNameOk, "branchNameOk");
+var text = /* @__PURE__ */ __name((value2) => typeof value2 === "string" ? value2 : null, "text");
+function repoOf(raw) {
+  const fullName = text(raw.full_name);
+  const name = text(raw.name);
+  const owner2 = text(raw.owner?.login);
+  const cloneUrl = text(raw.clone_url);
+  if (!fullName || !name || !owner2 || !cloneUrl) return null;
+  const visibility = raw.visibility === "internal" ? "internal" : raw.visibility === "public" || raw.private === false ? "public" : "private";
+  return {
+    fullName,
+    owner: owner2,
+    name,
+    visibility,
+    defaultBranch: text(raw.default_branch) || "main",
+    cloneUrl,
+    pushedAt: text(raw.pushed_at),
+    canPush: raw.permissions?.push === true || raw.permissions?.admin === true,
+    empty: raw.size === 0
+  };
+}
+__name(repoOf, "repoOf");
+function nextLink(link2) {
+  if (!link2) return null;
+  for (const part of link2.split(",")) {
+    const match = /<([^>]+)>\s*;\s*rel="next"/.exec(part);
+    if (match) return match[1];
+  }
+  return null;
+}
+__name(nextLink, "nextLink");
+async function messageOf(response) {
+  try {
+    const body = await response.json();
+    const first = body.errors?.find((each) => typeof each.message === "string")?.message;
+    if (typeof first === "string") return first;
+    return typeof body.message === "string" ? body.message : null;
+  } catch {
+    return null;
+  }
+}
+__name(messageOf, "messageOf");
+var GitHubBrowse = class {
+  constructor(options) {
+    this.options = options;
+    this.api = (options.api ?? GITHUB_API_BASE).replace(/\/+$/, "");
+  }
+  options;
+  static {
+    __name(this, "GitHubBrowse");
+  }
+  api;
+  headers(token2, json2 = false) {
+    return {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token2}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "Penmoss",
+      ...json2 ? { "Content-Type": "application/json" } : {}
+    };
+  }
+  /** One call; a refusal as a reason and GitHub's words. */
+  async call(url, token2, init = {}) {
+    if (!url.startsWith(`${this.api}/`)) {
+      return {
+        ok: false,
+        status: 0,
+        error: { reason: "github", message: "GitHub answered with another host." }
+      };
+    }
+    let response;
+    try {
+      response = await this.options.fetch(url, {
+        ...init.method ? { method: init.method } : {},
+        headers: this.headers(token2, init.body !== void 0),
+        ...init.body !== void 0 ? { body: JSON.stringify(init.body) } : {},
+        redirect: "error"
+      });
+    } catch {
+      return {
+        ok: false,
+        status: 0,
+        error: {
+          reason: "offline",
+          message: "Can't reach GitHub. Check the connection, or type an address."
+        }
+      };
+    }
+    if (response.status >= 200 && response.status < 300) {
+      return { ok: true, status: response.status, response };
+    }
+    const said = await messageOf(response);
+    const status = response.status;
+    const limited = (status === 403 || status === 429) && (response.headers.get("x-ratelimit-remaining") === "0" || /rate limit/i.test(said ?? ""));
+    const error = limited ? {
+      reason: "rate_limited",
+      message: "GitHub is limiting requests for now. Try again in a few minutes, or type an address."
+    } : status === 401 ? { reason: "unauthorized", message: "GitHub refused the sign-in git has for it." } : status === 403 ? { reason: "forbidden", message: said ? `GitHub refused: ${said}` : "GitHub refused." } : status === 404 ? {
+      reason: "not_found",
+      message: "GitHub has no such repository, or it is not shown to this sign-in."
+    } : status === 422 ? /already exists/i.test(said ?? "") ? { reason: "exists", message: "A repository of that name is there already." } : {
+      reason: "invalid",
+      message: said ? `GitHub refused: ${said}` : "GitHub refused the name."
+    } : {
+      reason: "github",
+      message: `GitHub answered ${status}${said ? `: ${said}` : ""}.`
+    };
+    return { ok: false, status, error };
+  }
+  /** The repositories the token reaches, most recently pushed first, at most [MAX_REPOS]. */
+  async repos(token2) {
+    const repos = [];
+    let url = `${this.api}/user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&direction=desc&per_page=${PAGE2}`;
+    let pages = 0;
+    while (url && pages < MAX_REPOS / PAGE2) {
+      const answer = await this.call(url, token2);
+      if (!answer.ok) return answer;
+      const body = await answer.response.json().catch(() => null);
+      if (!Array.isArray(body)) {
+        return {
+          ok: false,
+          error: { reason: "github", message: "GitHub sent a list Penmoss cannot read." }
+        };
+      }
+      for (const raw of body) {
+        const repo = repoOf(raw);
+        if (repo) repos.push(repo);
+      }
+      pages += 1;
+      url = nextLink(answer.response.headers.get("link"));
+    }
+    return { ok: true, value: { repos: repos.slice(0, MAX_REPOS), more: url !== null } };
+  }
+  /**
+   * One repository's folders at `branch`: the root first, without dot-folders or the subfolders
+   * of a folder holding a notebook, each with the notebook it holds.
+   */
+  async folders(token2, fullName, branch) {
+    const [owner2, name, ...rest] = fullName.split("/");
+    if (!owner2 || !name || rest.length > 0 || !ownerOk(owner2) || !repoNameOk(name)) {
+      return {
+        ok: false,
+        error: { reason: "invalid", message: "That is not a GitHub repository name." }
+      };
+    }
+    if (!branchNameOk(branch)) {
+      return {
+        ok: false,
+        error: { reason: "invalid", message: `\u201C${branch}\u201D is not a branch name git takes.` }
+      };
+    }
+    const base = `${this.api}/repos/${owner2}/${name}`;
+    const answer = await this.call(
+      `${base}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+      token2
+    );
+    if (!answer.ok) {
+      if (answer.status === 409) {
+        return {
+          ok: true,
+          value: { empty: true, truncated: false, folders: [{ path: "", notebook: null }] }
+        };
+      }
+      return answer;
+    }
+    const body = await answer.response.json().catch(() => null);
+    const entries = body && Array.isArray(body.tree) ? body.tree : [];
+    const dirs = /* @__PURE__ */ new Set();
+    const notebookBlobs = /* @__PURE__ */ new Map();
+    for (const entry of entries) {
+      const path = text(entry.path);
+      if (!path) continue;
+      if (entry.type === "tree") dirs.add(path);
+      if (entry.type === "blob" && (path === ".penmoss/notebook.json" || path.endsWith("/.penmoss/notebook.json"))) {
+        const sha = text(entry.sha);
+        if (sha)
+          notebookBlobs.set(
+            path.slice(0, -".penmoss/notebook.json".length).replace(/\/$/, ""),
+            sha
+          );
+      }
+    }
+    const notebooks = /* @__PURE__ */ new Map();
+    for (const [folder, sha] of [...notebookBlobs].slice(0, MAX_NOTEBOOKS)) {
+      const blob = await this.call(`${base}/git/blobs/${encodeURIComponent(sha)}`, token2);
+      if (!blob.ok) continue;
+      try {
+        const content3 = await blob.response.json();
+        const parsed = JSON.parse(
+          new TextDecoder().decode(fromBase64(text(content3.content) ?? ""))
+        );
+        const id2 = text(parsed.id);
+        if (id2) notebooks.set(folder, { id: id2, name: text(parsed.name) || "Notebook" });
+      } catch {
+      }
+    }
+    const hidden = /* @__PURE__ */ __name((path) => path.split("/").some((part) => part.startsWith(".")) || [...notebooks.keys()].some(
+      (folder) => folder === "" ? true : path.startsWith(`${folder}/`)
+    ), "hidden");
+    const folders = [{ path: "", notebook: notebooks.get("") ?? null }];
+    for (const path of [...dirs].sort()) {
+      if (hidden(path)) continue;
+      folders.push({ path, notebook: notebooks.get(path) ?? null });
+    }
+    return { ok: true, value: { empty: false, truncated: body?.truncated === true, folders } };
+  }
+  /** The owners a new repository can go under: the account, then its organisations. */
+  async owners(token2) {
+    const me = await this.call(`${this.api}/user`, token2);
+    if (!me.ok) return me;
+    const user = await me.response.json().catch(() => null);
+    const login = text(user?.login);
+    if (!login)
+      return {
+        ok: false,
+        error: { reason: "github", message: "GitHub did not say who is signed in." }
+      };
+    const owners = [{ login, kind: "user" }];
+    const orgs = await this.call(`${this.api}/user/orgs?per_page=100`, token2);
+    if (orgs.ok) {
+      const list4 = await orgs.response.json().catch(() => null);
+      if (Array.isArray(list4)) {
+        for (const org of list4) {
+          const name = text(org.login);
+          if (name) owners.push({ login: name, kind: "org" });
+        }
+      }
+    }
+    return { ok: true, value: owners };
+  }
+  /** Makes an empty private repository under `owner` (the account's own, or an organisation's). */
+  async createRepo(token2, owner2, name) {
+    if (!ownerOk(owner2.login)) {
+      return {
+        ok: false,
+        error: { reason: "invalid", message: "That is not a GitHub account or organisation." }
+      };
+    }
+    if (!repoNameOk(name)) {
+      return {
+        ok: false,
+        error: {
+          reason: "invalid",
+          message: "Use letters, digits, hyphens, dots and underscores for the repository name."
+        }
+      };
+    }
+    const url = owner2.kind === "org" ? `${this.api}/orgs/${owner2.login}/repos` : `${this.api}/user/repos`;
+    const answer = await this.call(url, token2, {
+      method: "POST",
+      body: { name, private: true, auto_init: false, description: "Notes kept by Penmoss" }
+    });
+    if (!answer.ok) return answer;
+    const repo = repoOf(await answer.response.json().catch(() => ({})));
+    if (!repo)
+      return {
+        ok: false,
+        error: { reason: "github", message: "GitHub made the repository but did not say where." }
+      };
+    return { ok: true, value: { ...repo, canPush: true, empty: true } };
+  }
+};
+
 // src/index.ts
 import { DurableObject } from "cloudflare:workers";
 
@@ -5465,7 +6085,7 @@ var sameLogin = /* @__PURE__ */ __name((a, b) => typeof a === "string" && a.toLo
 // src/github-auth.ts
 var REFRESH_BEFORE_MS = 5 * 6e4;
 var base64url2 = /* @__PURE__ */ __name((bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "base64url");
-var textUrl = /* @__PURE__ */ __name((text6) => base64url2(new TextEncoder().encode(text6)), "textUrl");
+var textUrl = /* @__PURE__ */ __name((text7) => base64url2(new TextEncoder().encode(text7)), "textUrl");
 function derLength(length3) {
   if (length3 < 128) return [length3];
   const bytes = [];
@@ -5565,9 +6185,9 @@ var AppTokens = class {
       );
     }
     if (response.status !== 200) {
-      const text6 = await response.text().catch(() => "");
+      const text7 = await response.text().catch(() => "");
       throw new Error(
-        `GitHub would not say where the App is installed on ${repository} (${response.status}): ${text6.slice(0, 300)}`
+        `GitHub would not say where the App is installed on ${repository} (${response.status}): ${text7.slice(0, 300)}`
       );
     }
     const id2 = String((await response.json()).id);
@@ -5590,9 +6210,9 @@ var AppTokens = class {
     );
     if (response.status !== 201) {
       this.installations.delete(repository);
-      const text6 = await response.text().catch(() => "");
+      const text7 = await response.text().catch(() => "");
       throw new Error(
-        `GitHub refused the App's installation token for ${repository} (${response.status}): ${text6.slice(0, 300)}`
+        `GitHub refused the App's installation token for ${repository} (${response.status}): ${text7.slice(0, 300)}`
       );
     }
     const data = await response.json();
@@ -5721,10 +6341,10 @@ async function notebookFileOf(call, place) {
   }
   const { content: content3 } = await file.json();
   try {
-    const text6 = new TextDecoder().decode(
+    const text7 = new TextDecoder().decode(
       Uint8Array.from(atob((content3 ?? "").replace(/\s/g, "")), (c) => c.charCodeAt(0))
     );
-    const info = JSON.parse(text6);
+    const info = JSON.parse(text7);
     if (typeof info.name !== "string" || typeof info.id !== "string") throw new Error("fields");
     return { name: info.name, id: info.id };
   } catch {
@@ -6009,11 +6629,11 @@ __name(themeVariables, "themeVariables");
 var APP_CSS = "/* apps/web/src/shell/base.css */\n/*\n * Tokens (plan #style). The theme (T28: packages/ui/src/theme) sets every\n * colour, the fonts and the editor width on <html> (`--pm-bg`, `--pm-fg`,\n * `--pm-accent`\u2026, see COLOUR_TOKENS) along with `data-mode` (light or dark).\n * Everything here is derived from those with color-mix, so each theme gets\n * the same hover, pressed, focus, soft and shadow states. Stylesheets never\n * write a colour literally (stylelint, A244).\n */\n:root {\n  color-scheme: light dark;\n  /* The note's status bar (A505): toasts float above it. */\n  --status-bar-height: 1.8rem;\n  --pm-hover: color-mix(in oklab, var(--pm-fg) 6%, transparent);\n  --pm-code-bg: color-mix(in oklab, var(--pm-bg), var(--pm-fg) 6%);\n  --pm-focus: color-mix(in oklab, var(--pm-accent) 70%, var(--pm-fg));\n  --pm-active: color-mix(in oklab, var(--pm-fg) 9%, transparent);\n  --pm-drop: color-mix(in oklab, var(--pm-accent) 14%, transparent);\n  --pm-radius: 0;\n  --pm-scrim: color-mix(in oklab, var(--pm-shadow-color) 28%, transparent);\n  --pm-shadow: 0 12px 40px color-mix(in oklab, var(--pm-shadow-color) 22%, transparent);\n  --pm-accent-soft: color-mix(in oklab, var(--pm-accent) 14%, transparent);\n  --pm-accent-line: color-mix(in oklab, var(--pm-accent) 45%, transparent);\n  /* Agent edits (T24): a colour of their own, apart from the accent and the user's selection. */\n  --pm-agent-soft: color-mix(in oklab, var(--pm-agent) 22%, transparent);\n  /* T36: the fidelity pass (A182). Derived colours, after the prototype's. */\n  --pm-border-strong: color-mix(in oklab, var(--pm-border), var(--pm-fg) 15%);\n  --pm-border-soft: color-mix(in oklab, var(--pm-border), var(--pm-bg) 45%);\n  --pm-danger-soft: color-mix(in oklab, var(--pm-danger) 12%, transparent);\n  --pm-accent-softer: color-mix(in oklab, var(--pm-accent) 8%, transparent);\n  --pm-ring: 0 0 0 3px color-mix(in oklab, var(--pm-accent) 18%, transparent);\n  --pm-shadow-1: 0 1px 2px color-mix(in oklab, var(--pm-shadow-color) 8%, transparent);\n  /* Shape. */\n  --pm-radius-sm: 0;\n  --pm-radius-lg: 0;\n  --pm-radius-xl: 0;\n  --pm-radius-sheet: 0;\n  /* Controls: buttons and fields, and the touch size on phones (44 px, A183). */\n  --pm-control: 2rem;\n  --pm-control-sm: 1.75rem;\n  --pm-hit: 2.75rem;\n  --pm-bar: 3.5rem;\n  --pm-ease: cubic-bezier(0.2, 0.7, 0.2, 1);\n  --pm-fast: 120ms;\n  --pm-medium: 200ms;\n}\n\n/* Shadows read heavier on dark surfaces. */\n:root[data-mode='dark'] {\n  --pm-shadow-1: 0 1px 2px color-mix(in oklab, var(--pm-shadow-color) 30%, transparent);\n}\n\nbody {\n  margin: 0;\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n  font-family: var(--pm-font);\n  /* Text that names no role of its own is running text (type.css, A1561). */\n  font-size: var(--pm-text-body);\n  -webkit-font-smoothing: antialiased;\n  -webkit-tap-highlight-color: transparent;\n}\n\na {\n  color: var(--pm-link, var(--pm-accent));\n}\n\n.app-shell {\n  max-width: 40rem;\n  margin: 0 auto;\n  padding: max(3rem, env(safe-area-inset-top)) 1rem 3rem;\n}\n\n.app-shell h1 {\n  margin: 0 0 0.5rem;\n  font-size: var(--pm-text-page-title);\n  letter-spacing: -0.01em;\n}\n\n.app-shell p {\n  color: var(--pm-muted);\n  margin: 0;\n}\n\n/* A section's sub-headings, one step below its title in every section (T39 pass 2). */\n.settings h3,\n.settings-section h3 {\n  margin: 2rem 0 0.5rem;\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n}\n\n/*\n * Devices' too, past its empty status line: its first sub-heading sat 32px under the title,\n * Status's 20px (A988).\n */\n.settings h2 + h3,\n.settings h2 + p:empty + h3,\n.settings-section h2 + h3 {\n  margin-top: 1.25rem;\n}\n\n.settings p {\n  margin: 0.25rem 0 0.75rem;\n}\n\n.list {\n  margin: 0 0 1rem;\n  padding: 0;\n  overflow: hidden;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  list-style: none;\n}\n\n.list:empty {\n  display: none;\n}\n\n.list li {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  min-height: 3.25rem;\n  padding: 0.5rem 0.75rem;\n  border-bottom: 1px solid var(--pm-border-soft);\n  font-size: var(--pm-text-item);\n}\n\n.list li:last-child {\n  border-bottom: 0;\n}\n\n.list small {\n  color: var(--pm-muted);\n}\n\n.row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.5rem;\n  align-items: center;\n}\n\n.secret {\n  margin: 1rem 0;\n  padding: 0.85rem 1rem;\n  border: 1px solid var(--pm-accent-line);\n  border-radius: 0;\n  background: var(--pm-accent-softer);\n}\n\n.secret code {\n  display: block;\n  margin: 0.5rem 0 0.75rem;\n  padding: 0.5rem 0.65rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-code);\n  overflow-wrap: anywhere;\n}\n\n.error {\n  color: var(--pm-danger);\n}\n\n/* apps/web/src/shell/type.css */\n/*\n * Type (A1561): one scale, and the roles every screen's text takes from it. A stylesheet never\n * writes a font size, weight or line height itself (stylelint, scripts/stylelint-type.mjs): it\n * names the role its text plays (`--pm-text-help`, or the `t-help` class), or for a one-off\n * (a glyph, a miniature) a step of the scale. So a note under a setting is the same size as\n * every other note under a setting, and a child is never larger than its parent's heading.\n *\n * The note's own text (its title, headings, code, the margin's symbols) has a scale of its own\n * at the end, relative to the Note Font Size (A944); it is the note's typography, not chrome.\n */\n:root {\n  /* The scale: the prototype's 11.5, 13, 14 and 16 px (A182), and a step or two either side. */\n  --pm-text-2xs: 0.65rem; /* 10.4 px */\n  --pm-text-xs: 0.72rem; /* 11.5 px */\n  --pm-text-sm: 0.8125rem; /* 13 px */\n  --pm-text-md: 0.875rem; /* 14 px */\n  --pm-text-lg: 1rem; /* 16 px */\n  --pm-text-xl: 1.125rem; /* 18 px */\n  --pm-text-2xl: 1.25rem; /* 20 px */\n  --pm-text-3xl: 1.5rem; /* 24 px */\n  --pm-text-4xl: 1.75rem; /* 28 px */\n  --pm-text-5xl: 2rem; /* 32 px */\n  --pm-weight-regular: 400;\n  --pm-weight-medium: 500;\n  --pm-weight-semibold: 600;\n  --pm-weight-bold: 700;\n  --pm-leading-none: 1;\n  --pm-leading-tight: 1.25;\n  --pm-leading-snug: 1.4;\n  --pm-leading-relaxed: 1.5;\n\n  /*\n   * The roles, largest first. Each has a size, a weight and a line height (`normal` where the\n   * text sits in a row whose height is set elsewhere), and a colour where the role has one.\n   */\n  /* A page's title: Settings, Trash, Tags, the welcome. */\n  --pm-text-page-title: var(--pm-text-5xl);\n  --pm-weight-page-title: var(--pm-weight-bold);\n  --pm-leading-page-title: var(--pm-leading-tight);\n  /* The page's title again, small, in a bar pinned over the page once it scrolls. */\n  --pm-text-bar-title: var(--pm-text-xl);\n  --pm-weight-bar-title: var(--pm-weight-bold);\n  --pm-leading-bar-title: var(--pm-leading-tight);\n  /* A section of a page: a Settings page's own title (Appearance, Sidebar\u2026). */\n  --pm-text-section-head: var(--pm-text-xl);\n  --pm-weight-section-head: var(--pm-weight-bold);\n  --pm-leading-section-head: var(--pm-leading-tight);\n  /* A group within a section (Shortcuts, Sections), a card's title. */\n  --pm-text-group-head: var(--pm-text-lg);\n  --pm-weight-group-head: var(--pm-weight-semibold);\n  --pm-leading-group-head: var(--pm-leading-tight);\n  /* A dialog's or a sheet's title. */\n  --pm-text-dialog-title: var(--pm-text-lg);\n  --pm-weight-dialog-title: var(--pm-weight-semibold);\n  --pm-leading-dialog-title: var(--pm-leading-tight);\n  /* Running text: a page's or a dialog's paragraphs. */\n  --pm-text-body: var(--pm-text-md);\n  --pm-weight-body: var(--pm-weight-regular);\n  --pm-leading-body: var(--pm-leading-relaxed);\n  /* A setting's or a field's name. */\n  --pm-text-row-label: var(--pm-text-sm);\n  --pm-weight-row-label: var(--pm-weight-semibold);\n  --pm-leading-row-label: normal;\n  /* A thing you pick or press: a menu item, a button, a list or table row, a tab, a toast. */\n  --pm-text-item: var(--pm-text-sm);\n  --pm-weight-item: var(--pm-weight-regular);\n  --pm-leading-item: normal;\n  /* A row of the sidebar: its notes, folders, tags and shortcuts. */\n  --pm-text-sidebar-item: var(--pm-text-sm);\n  /* What you type into: fields and selects. */\n  --pm-text-field: var(--pm-text-sm);\n  /* What a row, a group or a panel means: a setting's help, a note under a form, a hint. */\n  --pm-text-help: var(--pm-text-xs);\n  --pm-weight-help: var(--pm-weight-regular);\n  --pm-leading-help: var(--pm-leading-snug);\n  --pm-color-help: var(--pm-muted);\n  /* About a thing, beside or under it: a time, a count, a path, a status, a caption. */\n  --pm-text-meta: var(--pm-text-xs);\n  --pm-weight-meta: var(--pm-weight-regular);\n  --pm-leading-meta: normal;\n  --pm-color-meta: var(--pm-muted);\n  /* A list's heading over its items: a sidebar section, a menu's group, a panel's heading. */\n  --pm-text-list-head: var(--pm-text-xs);\n  --pm-weight-list-head: var(--pm-weight-semibold);\n  --pm-leading-list-head: normal;\n  --pm-color-list-head: var(--pm-muted);\n  /* A chip, a key cap, a scope marker. */\n  --pm-text-badge: var(--pm-text-xs);\n  --pm-weight-badge: var(--pm-weight-semibold);\n  --pm-leading-badge: normal;\n  /* A count on a tab or an icon, and the text of a miniature. */\n  --pm-text-micro: var(--pm-text-2xs);\n  --pm-weight-micro: var(--pm-weight-semibold);\n  /* A tooltip. */\n  --pm-text-tooltip: var(--pm-text-xs);\n  --pm-weight-tooltip: var(--pm-weight-medium);\n  --pm-leading-tooltip: var(--pm-leading-snug);\n  /* Code and other monospaced text in the chrome: a diff, a source, a command. */\n  --pm-text-code: var(--pm-text-sm);\n  --pm-leading-code: var(--pm-leading-relaxed);\n  /* Code inside a line of chrome text. */\n  --pm-text-code-inline: 0.85em;\n  /* A code to read out or type somewhere else (GitHub's device code). */\n  --pm-text-display: var(--pm-text-4xl);\n  --pm-weight-display: var(--pm-weight-semibold);\n  /* A notebook badge's letter, as a share of its square (badge.css). */\n  --pm-badge-glyph-ratio: 0.62;\n\n  /*\n   * The note's own scale, from the Note Font Size (A944): the title a step above a first\n   * heading (A554), headings in em of the text, code a little smaller than it.\n   */\n  --pm-note-text-size: var(--pm-note-size, 16px);\n  --pm-note-leading: 1.7;\n  --pm-note-title-size: calc(var(--pm-note-size, 16px) * 1.9);\n  --pm-note-title-weight: var(--pm-weight-bold);\n  --pm-note-title-leading: 1.2;\n  --pm-note-h1-size: 1.6em;\n  --pm-note-h2-size: 1.28em;\n  --pm-note-h3-size: 1.07em;\n  --pm-note-heading-leading: 1.3;\n  --pm-note-code-size: 0.86em;\n  --pm-note-code-leading: 1.55;\n  /* A callout's type and title, in the interface font. */\n  --pm-note-callout-type-size: 0.92rem;\n  --pm-note-callout-title-size: 0.95rem;\n  /*\n   * The gutter's symbols (A1680): one size on every line, a little under the note's text, so\n   * the gutter's three slots hold a heading's too; their line height is the line's own, so they\n   * sit level with its text. Their \"+N\" in em of them.\n   */\n  --pm-note-symbol-size: calc(var(--pm-note-size, 16px) * 0.9);\n  --pm-note-symbol-leading: 1lh;\n  --pm-note-symbol-more-size: 0.7em;\n  --pm-note-symbol-badge-size: 0.6em;\n  /* A gutter slot in em of the note's text: a glyph's 1.1em and its gap, an emoji's width. */\n  --pm-note-symbol-slot: 1.125em;\n  /* The widget's padding and the gap it keeps from the text. */\n  --pm-note-symbol-gutter-gap: calc(0.2em + 0.3rem);\n  /* An agent's name on its edit. */\n  --pm-note-agent-label-size: 0.7em;\n  /* Appearance's preview of a note, a little under the note's own sizes. */\n  --pm-note-preview-title-size: calc(var(--pm-note-size, 16px) * 1.15);\n  --pm-note-preview-text-size: calc(var(--pm-note-size, 16px) * 0.875);\n  --pm-note-preview-code-size: calc(var(--pm-note-size, 16px) * 0.85);\n}\n\n/* Phones: titles a step smaller, and the note's title a little under the desktop's (A554). */\n@media (max-width: 700px) {\n  :root {\n    --pm-text-page-title: var(--pm-text-3xl);\n    --pm-note-title-size: calc(var(--pm-note-size, 16px) * 1.85);\n  }\n}\n\n/* Touch: the sidebar's rows a step larger, and fields at 16 px so iOS never zooms into them. */\n@media (max-width: 700px), (pointer: coarse) {\n  :root {\n    --pm-text-sidebar-item: var(--pm-text-md);\n    --pm-text-field: var(--pm-text-lg);\n  }\n}\n\n/*\n * The roles as classes, for an element whose stylesheet has nothing else to say about it\n * (`<p className=\"t-help\">`). Each sets the role's size, weight, line height and colour.\n */\n.t-page-title {\n  font-size: var(--pm-text-page-title);\n  font-weight: var(--pm-weight-page-title);\n  line-height: var(--pm-leading-page-title);\n}\n\n.t-bar-title {\n  font-size: var(--pm-text-bar-title);\n  font-weight: var(--pm-weight-bar-title);\n  line-height: var(--pm-leading-bar-title);\n}\n\n.t-section-head {\n  font-size: var(--pm-text-section-head);\n  font-weight: var(--pm-weight-section-head);\n  line-height: var(--pm-leading-section-head);\n}\n\n.t-group-head {\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n  line-height: var(--pm-leading-group-head);\n}\n\n.t-dialog-title {\n  font-size: var(--pm-text-dialog-title);\n  font-weight: var(--pm-weight-dialog-title);\n  line-height: var(--pm-leading-dialog-title);\n}\n\n.t-body {\n  font-size: var(--pm-text-body);\n  font-weight: var(--pm-weight-body);\n  line-height: var(--pm-leading-body);\n}\n\n.t-row-label {\n  font-size: var(--pm-text-row-label);\n  font-weight: var(--pm-weight-row-label);\n  line-height: var(--pm-leading-row-label);\n}\n\n.t-item {\n  font-size: var(--pm-text-item);\n  font-weight: var(--pm-weight-item);\n  line-height: var(--pm-leading-item);\n}\n\n.t-help {\n  color: var(--pm-color-help);\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-help);\n  line-height: var(--pm-leading-help);\n}\n\n.t-meta {\n  color: var(--pm-color-meta);\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-meta);\n  line-height: var(--pm-leading-meta);\n}\n\n.t-list-head {\n  color: var(--pm-color-list-head);\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n  line-height: var(--pm-leading-list-head);\n}\n\n.t-badge {\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-badge);\n  line-height: var(--pm-leading-badge);\n}\n\n.t-code {\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-code);\n  line-height: var(--pm-leading-code);\n}\n\n/* apps/web/src/shell/shell.css */\n/* Notes shell (T6): sidebar with the note list, and the open note. Loosely after prototype/. */\n.notes-app {\n  display: grid;\n  /* The sidebar's width, dragged by its edge (A1122): set on the element, 17rem until then. */\n  grid-template-columns: var(--pm-sidebar-width, 17rem) minmax(0, 1fr);\n  height: 100vh;\n  height: 100dvh;\n}\n\n/*\n * The page is a column the window's height (the T39 review, T41): whatever sits above the\n * notes (the \"Sign in again\" banner) takes its own height and the notes take the rest, so the\n * page never scrolls as a whole. Other screens (Settings pages, sign-in approval) keep their\n * own height and the page scrolls past it as before.\n */\n#root {\n  display: flex;\n  flex-direction: column;\n  height: 100vh;\n  height: 100dvh;\n}\n\n#root > .notes-app {\n  flex: 1 1 0;\n  min-height: 0;\n  height: auto;\n}\n\n#root > .app-shell,\n#root > .settings-shell {\n  box-sizing: border-box;\n  width: 100%;\n}\n\n/*\n * A window with none of the app in it yet (the wait for the notebooks, the first run; FirstRun.tsx):\n * what it shows scrolls in `.window-bare`, under `.window-drag`, a strip across the window's top\n * that drags it with the compact title bar (Ryan's review of #192, finding 1). Without that title\n * bar the strip takes no room.\n */\n#root > .window-drag {\n  display: none;\n}\n\n:root[data-titlebar='compact'] #root > .window-drag {\n  display: block;\n  flex: none;\n  height: var(--pm-titlebar-row);\n}\n\n#root > .window-bare {\n  flex: 1 1 0;\n  min-height: 0;\n  overflow-y: auto;\n}\n\n.window-bare > .app-shell {\n  box-sizing: border-box;\n}\n\n.sidebar {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  min-height: 0;\n  background: var(--pm-sidebar);\n  border-right: 1px solid var(--pm-border);\n}\n\n.sb-head {\n  display: flex;\n  align-items: center;\n  gap: 0.25rem;\n  padding: 0.75rem 0.5rem 0.4rem 0.875rem;\n}\n\n.brand {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n  margin: 0;\n  color: var(--pm-fg);\n  font-size: var(--pm-text-md);\n  font-weight: var(--pm-weight-semibold);\n  letter-spacing: -0.01em;\n}\n\n/* The logo (A402): its light tile, or its dark one in dark mode (data-mode, else the system's). */\n.brand-mark {\n  display: flex;\n  flex: none;\n}\n\n.brand-mark > img {\n  display: block;\n}\n\n.brand-mark > .brand-mark-dark,\n:root[data-mode='dark'] .brand-mark > .brand-mark-light {\n  display: none;\n}\n\n:root[data-mode='dark'] .brand-mark > .brand-mark-dark {\n  display: block;\n}\n\n@media (prefers-color-scheme: dark) {\n  :root:not([data-mode]) .brand-mark > .brand-mark-light {\n    display: none;\n  }\n\n  :root:not([data-mode]) .brand-mark > .brand-mark-dark {\n    display: block;\n  }\n}\n\n/* Only in the phone's drawer (below); the specificity outranks .icon-btn's display. */\n.sb-head .drawer-close {\n  display: none;\n}\n\n.sb-actions {\n  display: grid;\n  gap: 1px;\n  padding: 0.25rem 0.5rem 0.5rem;\n}\n\n/*\n * New Note, then Search, Today, This Week, Graph, Notebooks and Commands, and \u22EF at the end: one\n * row of icons (T51, A932; T52; T53). The icons give up a little width rather than wrap: with\n * no `min-width` the row, a grid item, kept its icons' full widths and ran past the sidebar's\n * edge, cutting \u22EF off (T53 pass).\n */\n.sb-shortcuts {\n  display: flex;\n  min-width: 0;\n  gap: 2px;\n}\n\n.sb-shortcuts .sb-shortcut:not(.new-note) {\n  flex: 0 1 var(--pm-control);\n  min-width: 1.5rem;\n}\n\n/* New Note leads the row in the accent's fill, as the primary button did (T52). */\n.sb-shortcut.new-note {\n  margin-inline-end: 0.3rem;\n  background: var(--pm-accent);\n  color: var(--pm-on-accent);\n}\n\n.sb-shortcut.new-note:hover:not(:disabled) {\n  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 12%);\n  color: var(--pm-on-accent);\n}\n\n.sb-shortcut.new-note:active:not(:disabled) {\n  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 20%);\n  color: var(--pm-on-accent);\n}\n\n.sb-shortcut[aria-current='page'],\n.sb-foot .icon-btn[aria-current='page'] {\n  background: var(--pm-active);\n  color: var(--pm-fg);\n}\n\n/* Back and Forward at the start of the sidebar's head, the window's first row (T51, A943). */\n.history-nav {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 2px;\n}\n\n/*\n * Back and Forward as one compact pair (T52): two half-width buttons on one quiet chip, a hairline\n * between them, each still 28 px tall with its own hover, focus ring and disabled state.\n */\n.history-pair {\n  display: inline-flex;\n  flex: none;\n  height: var(--pm-control-sm);\n  border-radius: 0;\n  background: color-mix(in oklab, var(--pm-fg) 5%, transparent);\n}\n\n.history-pair .history-half {\n  position: relative;\n  width: 1.375rem;\n  height: 100%;\n  border-radius: 0;\n}\n\n.history-pair .history-half:first-child {\n  border-radius: 0;\n}\n\n.history-pair .history-half:last-child {\n  border-radius: 0;\n}\n\n.history-pair .history-half + .history-half::before {\n  position: absolute;\n  top: 25%;\n  bottom: 25%;\n  left: 0;\n  width: 1px;\n  background: var(--pm-border);\n  content: '';\n}\n\n/* The ring above the other half. */\n.history-pair .history-half:focus-visible {\n  z-index: 1;\n}\n\n@media (max-width: 700px), (pointer: coarse) {\n  .history-pair {\n    height: var(--pm-hit);\n  }\n\n  .history-pair .history-half {\n    width: 2.25rem;\n    height: 100%;\n  }\n}\n\n/*\n * Buttons (T36): one height, radius and set of states, light and dark. Border-box, so a link\n * drawn as a button is the height of a real one, not 2px taller (A988).\n */\n.btn {\n  display: inline-flex;\n  flex: none;\n  box-sizing: border-box;\n  align-items: center;\n  justify-content: center;\n  gap: 0.4rem;\n  height: var(--pm-control);\n  padding: 0 0.75rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  box-shadow: var(--pm-shadow-1);\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-item);\n  font-weight: var(--pm-weight-medium);\n  white-space: nowrap;\n  text-decoration: none;\n  cursor: pointer;\n  transition:\n    background var(--pm-fast),\n    border-color var(--pm-fast),\n    color var(--pm-fast);\n}\n\n.btn:hover {\n  border-color: var(--pm-border-strong);\n}\n\n.btn:active {\n  background: color-mix(in oklab, var(--pm-raised), var(--pm-fg) 6%);\n}\n\n.btn:disabled,\n.icon-btn:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n\n.btn.primary {\n  border-color: var(--pm-accent);\n  background: var(--pm-accent);\n  color: var(--pm-on-accent);\n}\n\n.btn.primary:hover:not(:disabled) {\n  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 12%);\n}\n\n.btn.danger {\n  color: var(--pm-danger);\n}\n\n.btn.danger:hover:not(:disabled) {\n  border-color: color-mix(in oklab, var(--pm-danger) 45%, transparent);\n  background: var(--pm-danger-soft);\n}\n\n/* Solid red: an action that deletes (Delete Model\u2026, a confirm's Delete; A1595). */\n.btn.danger-fill {\n  border-color: var(--pm-danger);\n  background: var(--pm-danger);\n  color: var(--pm-on-accent);\n}\n\n.btn.danger-fill:hover:not(:disabled) {\n  border-color: color-mix(in oklab, var(--pm-danger), var(--pm-fg) 12%);\n  background: color-mix(in oklab, var(--pm-danger), var(--pm-fg) 12%);\n}\n\n.btn kbd {\n  font-family: var(--pm-font);\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-medium);\n  line-height: var(--pm-leading-none);\n  opacity: 0.8;\n}\n\n/* On the accent, a key is outlined in the button's own text colour (4.5:1, not faded). */\n.btn.primary .keys kbd {\n  border-color: color-mix(in oklab, var(--pm-on-accent) 45%, transparent);\n  background: transparent;\n  color: var(--pm-on-accent);\n  opacity: 1;\n}\n\n.btn .i,\n.icon-btn .i,\n.sb-item .i,\n.menu-item .i {\n  flex: none;\n}\n\n:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 1px;\n}\n\n/* Sidebar rows (T36, after the prototype): an icon, a label, and keys on hover or focus. */\n.sb-item {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  width: 100%;\n  min-height: var(--pm-control-sm);\n  padding: 0 0.5rem;\n  border: 0;\n  border-radius: 0;\n  background: none;\n  color: var(--pm-muted);\n  font: inherit;\n  font-size: var(--pm-text-sidebar-item);\n  text-align: left;\n  text-decoration: none;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.sb-item:hover {\n  background: var(--pm-hover);\n  color: var(--pm-fg);\n}\n\n.sb-item:focus-visible {\n  outline-offset: -2px;\n}\n\n.sb-item[aria-current='page'] {\n  background: var(--pm-active);\n  color: var(--pm-fg);\n  font-weight: var(--pm-weight-medium);\n}\n\n.sb-item .label {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.sb-list {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-height: 0;\n  overflow-y: auto;\n  padding: 0;\n}\n\n.list-empty {\n  margin: 0.5rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n}\n\n.note-list {\n  list-style: none;\n  margin: 0;\n  padding: 0;\n}\n\n/* apps/web/src/shell/controls.css */\n/*\n * The note's header (T36): the note's folders, then its actions, after the prototype's editor bar.\n * Its end padding is the tab strip's (links.css), so the last action sits over the strip's icons,\n * on one column (A988). In the sidebar's colour, so the title bar reads apart from the text in\n * every theme, light and dark (PEN-135 item 7).\n */\n.note-top {\n  position: sticky;\n  top: 0;\n  z-index: 2;\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  height: 3rem;\n  padding: 0 0.3rem 0 1rem;\n  border-bottom: 1px solid var(--pm-border-soft);\n  background: var(--pm-sidebar);\n}\n\n/*\n * Beside the rail, Back, Forward and the pin start the note's title bar (PEN-135 item 6), flush\n * and as tall as the row, as in the sidebar's head (A1135): from the rail's edge, or after the\n * traffic lights' room in the Mac app, a hairline either side.\n */\n.note-top:has(> .note-top-lead) {\n  padding-left: 0;\n}\n\n.note-top-lead {\n  display: flex;\n  flex: none;\n  align-self: stretch;\n  border-right: 1px solid var(--pm-border-soft);\n}\n\n.note-top-lead .history-nav {\n  align-self: stretch;\n}\n\n.note-top-lead .history-pair {\n  height: 100%;\n  background: none;\n}\n\n.note-top-lead .history-pair .history-half {\n  width: 2rem;\n}\n\n.note-top-lead .history-half + .history-half::before {\n  top: 0;\n  bottom: 0;\n  background: var(--pm-border-soft);\n}\n\n.note-top-lead > .icon-btn {\n  width: 2.5rem;\n  height: 100%;\n  border-left: 1px solid var(--pm-border-soft);\n}\n\n.note-top-lead + .crumbs {\n  margin-left: 0.5rem;\n}\n\n.crumbs {\n  flex: 1;\n  min-width: 0;\n}\n\n.crumbs ol {\n  display: flex;\n  align-items: center;\n  margin: 0;\n  padding: 0;\n  overflow: hidden;\n  list-style: none;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n  white-space: nowrap;\n}\n\n.crumbs li {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.3rem;\n  margin-right: 0.3rem;\n}\n\n.crumbs li .i {\n  opacity: 0.6;\n}\n\n.crumbs li.crumb-notebook .i:first-child {\n  opacity: 1;\n  color: var(--pm-accent);\n}\n\n.crumbs li[aria-current='page'] {\n  flex: 0 1 auto;\n  min-width: 0;\n  display: block;\n  overflow: hidden;\n  color: var(--pm-fg);\n  text-overflow: ellipsis;\n}\n\n.note-actions {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 2px;\n}\n\n.note-top .sep {\n  width: 1px;\n  height: 1.1rem;\n  margin: 0 0.3rem;\n  background: var(--pm-border-strong);\n}\n\n/* Pressed is the accent's tint, so an open panel or the source view reads at a glance. */\n.note-actions .icon-btn[aria-pressed='true'] {\n  background: var(--pm-accent-soft);\n  color: var(--pm-accent);\n}\n\n.btn.quiet {\n  height: var(--pm-control-sm);\n  padding: 0 0.6rem;\n  border-color: transparent;\n  background: transparent;\n  box-shadow: none;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n}\n\n.btn.quiet:hover:not(:disabled) {\n  background: var(--pm-hover);\n  color: var(--pm-fg);\n}\n\n/* A quiet destructive action (Delete for good) is red too, without a fill. */\n.btn.quiet.danger,\n.btn.quiet.danger:hover:not(:disabled) {\n  color: var(--pm-danger);\n}\n\n/*\n * Beside a full button (Cancel by Save, Delete for Good by Restore) a quiet one is as tall, so\n * its hover box is not 4px shorter than its neighbour; as are a symbol's icon buttons, in a row\n * of full-height controls (A988). A minimum, so touch keeps its 44px.\n */\n:is(.capture, .feedback-dlg, .trash, .settings-content)\n  .btn.quiet:is(.btn:not(.quiet) ~ *, :has(~ .btn:not(.quiet))),\n.symbol-actions .btn.quiet {\n  min-height: var(--pm-control);\n}\n\n/* The note header's Copy menu (T15). */\n.menu-anchor {\n  position: relative;\n}\n\n.menu {\n  position: absolute;\n  top: calc(100% + 0.25rem);\n  right: 0;\n  z-index: 40;\n  display: flex;\n  flex-direction: column;\n  min-width: 14rem;\n  padding: 0.25rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  box-shadow: var(--pm-popover-shadow);\n  animation: pm-rise var(--pm-medium) var(--pm-ease);\n}\n\n.menu-item {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  min-height: var(--pm-control);\n  padding: 0 0.6rem;\n  border: 0;\n  border-radius: 0;\n  background: transparent;\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-item);\n  text-align: left;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.menu-item .i {\n  color: var(--pm-muted);\n}\n\n.menu-item:hover,\n.menu-item:focus {\n  outline: none;\n  background: var(--pm-hover);\n}\n\n.menu-item:focus-visible {\n  box-shadow: inset 0 0 0 2px var(--pm-focus);\n}\n\n.menu-item.danger,\n.menu-item.danger .i {\n  color: var(--pm-danger);\n}\n\n/* The tree's context menu (A570): fixed at the pointer, not under a button. */\n.menu.context-menu {\n  position: fixed;\n  right: auto;\n  z-index: 60;\n}\n\n/* The notes a context menu acts on (review S1): named above its items. */\n.menu-caption {\n  max-width: 18rem;\n  margin: 0;\n  padding: 0.3rem 0.6rem 0.4rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  overflow-wrap: anywhere;\n}\n\n/* Selected notes in the tree (A570), and folders picked with them (T68, #230). */\n.tree-row.note-row[aria-selected='true'],\n.tree-row.folder-row[data-picked] {\n  background: var(--pm-accent-soft);\n}\n\n/* The note's actions menu (A575): label, then the command's keys, then On for a toggle. */\n.menu-item .menu-label {\n  flex: 1;\n}\n\n.menu-keys {\n  display: inline-flex;\n  margin-left: 1rem;\n  color: var(--pm-muted);\n}\n\n.menu[data-sheet] .menu-keys {\n  display: none;\n}\n\n.menu-item[aria-checked='true']::after {\n  margin-left: auto;\n  padding-left: 1rem;\n  color: var(--pm-accent);\n  content: 'On';\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-badge);\n}\n\n/*\n * A menu with toggles keeps a column for On at the end of every item, empty when off, so the\n * keys line up whether an item is on or not; On used to push its row's keys left (A988).\n */\n.menu:has(> .menu-item[role='menuitemcheckbox']) > .menu-item::after {\n  flex: none;\n  box-sizing: border-box;\n  width: 2.25rem;\n  margin-left: 0;\n  padding-left: 1rem;\n  text-align: right;\n}\n\n.menu:has(> .menu-item[role='menuitemcheckbox']) > .menu-item:not([aria-checked='true'])::after {\n  content: '';\n}\n\n/* A choice (the sort order, T52): a check before the one in use, not On after it. */\n.menu-item[role='menuitemradio'][aria-checked='true']::after {\n  content: none;\n}\n\n.menu-check {\n  display: inline-grid;\n  flex: none;\n  place-items: center;\n  width: 1rem;\n}\n\n.menu-check .i {\n  color: var(--pm-accent);\n}\n\n.menu-sep {\n  height: 1px;\n  margin: 0.3rem 0.5rem;\n  background: var(--pm-border);\n}\n\n.menu-scrim {\n  display: none;\n}\n\n/*\n * The window's toasts (PEN-63): one stack at the bottom centre, newest at the bottom, 8 px\n * apart, at most three. It never takes the pointer; only a toast with controls does (A558).\n */\n.toast-stack {\n  position: fixed;\n  z-index: 80;\n  bottom: calc(1.25rem + env(safe-area-inset-bottom));\n  left: 50%;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 0.5rem;\n  width: max-content;\n  max-width: min(28rem, calc(100vw - 2rem));\n  translate: -50% 0;\n  pointer-events: none;\n}\n\n.toast-slot {\n  display: contents;\n}\n\n/* A raised card in the theme's own colours, square (A976). */\n.toast {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  box-sizing: border-box;\n  max-width: 100%;\n  min-height: 2.5rem;\n  margin: 0;\n  padding: 0.5rem 1rem 0.5rem 0.875rem;\n  overflow-wrap: anywhere;\n  border: 1px solid var(--pm-border-strong);\n  border-radius: 0;\n  background: var(--pm-raised);\n  box-shadow: var(--pm-popover-shadow);\n  color: var(--pm-fg);\n  font-size: var(--pm-text-item);\n  line-height: var(--pm-leading-snug);\n  animation: pm-toast-in var(--pm-medium) var(--pm-ease);\n}\n\n/* Only a toast with controls takes the pointer: a text toast lets a click or drop through. */\n.toast:has(button, a) {\n  pointer-events: auto;\n}\n\n.toast .i {\n  flex: none;\n  color: var(--pm-muted);\n}\n\n/* A check for a success, in the accent; a warning for a refusal or failure, in danger. */\n.toast[data-tone='done'] .toast-glyph,\n.toast .toast-glyph[data-icon='check'] {\n  color: var(--pm-accent);\n}\n\n.toast[data-tone='error'] .toast-glyph,\n.toast .toast-glyph[data-icon='warning'] {\n  color: var(--pm-danger);\n}\n\n/* A toast with an action (A524): Undo after Move to Trash. */\n.toast-with-action {\n  padding-right: 0.25rem;\n}\n\n.toast-action,\n.toast-close {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  min-height: 2rem;\n  border: 0;\n  border-radius: 0;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  cursor: pointer;\n}\n\n.toast-action {\n  padding: 0 0.6rem;\n  color: var(--pm-accent);\n  font-weight: var(--pm-weight-semibold);\n}\n\n.toast-close {\n  width: 2rem;\n  color: var(--pm-muted);\n}\n\n.toast-close .i {\n  color: inherit;\n}\n\n.toast-action:hover,\n.toast-close:hover {\n  background: var(--pm-hover);\n}\n\n.toast-close:hover {\n  color: var(--pm-fg);\n}\n\n.toast-action:focus-visible,\n.toast-close:focus-visible {\n  outline: none;\n  box-shadow: var(--pm-ring);\n}\n\n@keyframes pm-toast-in {\n  from {\n    opacity: 0;\n    transform: translateY(8px);\n  }\n}\n\n/* Going: it fades. */\n.toast[data-leaving] {\n  opacity: 0;\n  transition: opacity var(--pm-fast) var(--pm-ease);\n}\n\n.note-main:focus {\n  outline: none;\n}\n\n/* Tooltips (T36, A189): one layer, after a control's data-tip (shell/Tooltip.tsx). */\n.tooltip {\n  position: fixed;\n  z-index: 120;\n  max-width: min(18rem, calc(100vw - 1rem));\n  padding: 0.3rem 0.55rem;\n  border-radius: 0;\n  background: var(--pm-fg);\n  box-shadow: var(--pm-popover-shadow);\n  color: var(--pm-bg);\n  font-family: var(--pm-font);\n  font-size: var(--pm-text-tooltip);\n  font-weight: var(--pm-weight-tooltip);\n  line-height: var(--pm-leading-tooltip);\n  pointer-events: none;\n  animation: pm-fade var(--pm-fast) var(--pm-ease);\n}\n\n/* Touch screens have no hover: a control's label is in its sheet, drawer or app bar instead. */\n@media (hover: none) {\n  .tooltip {\n    display: none;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .tooltip,\n  .toast {\n    animation: none;\n  }\n\n  .toast[data-leaving] {\n    opacity: 0;\n    transition: none;\n  }\n}\n\n@keyframes pm-rise {\n  from {\n    opacity: 0;\n    transform: translateY(4px);\n  }\n}\n\n@keyframes pm-pulse {\n  50% {\n    opacity: 0.35;\n  }\n}\n\n/*\n * An inline confirmation's question (ConfirmBlock, PEN-137): a line of its own, in the row\n * label's weight, above the sentence; in a row of buttons it takes the whole first line.\n */\n[role='alertdialog'] > .confirm-block-title {\n  flex-basis: 100%;\n  margin: 0 0 0.25rem;\n  color: var(--pm-fg);\n  font-weight: var(--pm-weight-row-label);\n}\n\n/* apps/web/src/theme/look-settings.css */\n/*\n * Settings \u2192 Look and Feel (PEN-146): Appearance, Sidebar, Note and Symbols. Appearance, Sidebar\n * and Note are two tabs, Settings (the controls in groups of rows) and Preview (a live preview of\n * what they change, A1633). The theme editor is its controls beside its preview; on a narrow\n * window (the page's own width under 40rem) the preview goes under them. Every colour is a token.\n */\n.lf-page {\n  container-type: inline-size;\n}\n\n.lf-split {\n  --lf-preview: 20rem;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) var(--lf-preview);\n  gap: 1.5rem;\n  align-items: start;\n  margin-top: 1rem;\n}\n\n/*\n * Settings and Preview (A1633), as Android's Appearance draws them (A1619): two tabs across the\n * page under its header, each with its icon, a line above and below and one between. The one\n * shown has the page's background and the accent under it; the other is darker. They hold still\n * under the pinned header while the page scrolls under them.\n */\n.lf-tabs {\n  --lf-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 5%);\n\n  position: sticky;\n  z-index: 3;\n  top: calc(var(--pm-hit) + 1px);\n  display: grid;\n  grid-auto-columns: minmax(0, 1fr);\n  grid-auto-flow: column;\n  margin-top: 1rem;\n  border-block: 1px solid var(--pm-border-soft);\n  background: var(--pm-bg);\n}\n\n:root[data-mode='dark'] .lf-tabs {\n  --lf-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 25%);\n}\n\n.lf-tab {\n  position: relative;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 0.5rem;\n  min-height: var(--pm-hit);\n  padding: 0 1rem;\n  border: 0;\n  border-radius: 0;\n  background: var(--lf-tab-off);\n  color: var(--pm-muted);\n  font: inherit;\n  font-size: var(--pm-text-item);\n  font-weight: var(--pm-weight-semibold);\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.lf-tab + .lf-tab {\n  border-left: 1px solid var(--pm-border-soft);\n}\n\n.lf-tab:hover {\n  color: var(--pm-fg);\n}\n\n.lf-tab[aria-selected='true'] {\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n}\n\n.lf-tab[aria-selected='true']::after {\n  position: absolute;\n  inset: auto 0 -1px;\n  height: 2px;\n  background: var(--pm-accent);\n  content: '';\n}\n\n.lf-tab:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: -2px;\n}\n\n.lf-tabpanel {\n  min-width: 0;\n  margin-top: 1rem;\n}\n\n.lf-tabpanel[hidden] {\n  display: none;\n}\n\n/* The Preview tab: a line naming what it shows, then the preview as large as the page allows. */\n.lf-preview-panel {\n  --preview-zoom-height: calc(100vh - 16rem);\n\n  display: grid;\n  gap: 0.75rem;\n}\n\n.lf-preview-panel > .lf-help {\n  margin: 0;\n  font-size: var(--pm-text-help);\n}\n\n.lf-preview-panel .app-preview {\n  margin: 0 auto;\n}\n\n.lf-controls {\n  min-width: 0;\n}\n\n/* A group's subhead, its rule running to the column's edge. */\n.lf-sub {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.35rem 0.5rem;\n  margin: 1.5rem 0 0.5rem;\n  color: var(--pm-fg);\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n}\n\n.lf-sub::after {\n  flex: 1 1 2rem;\n  height: 1px;\n  background: var(--pm-border-soft);\n  content: '';\n}\n\n.lf-controls > .lf-sub:first-child {\n  margin-top: 0;\n}\n\n/*\n * The group's name, a heading inside the subhead (A1559). The subhead keeps the place and size\n * `.settings-section h3` gave it while it was the heading itself; the name inside only inherits.\n */\n.settings-section .lf-sub {\n  margin: 2rem 0 0.5rem;\n  font-size: var(--pm-text-lg);\n}\n\n.lf-sub > .lf-sub-name {\n  margin: 0;\n  font: inherit;\n}\n\n.lf-sub-hint {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-help);\n}\n\n/*\n * A setting kept on this device alone (A1559): a laptop, its words in the tooltip. Beside the\n * row's label (`lf-row-name`) or after a group's name.\n */\n.lf-row-name {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem;\n}\n\n.lf-scope {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  color: var(--pm-muted);\n  cursor: help;\n}\n\n.lf-scope:hover {\n  color: var(--pm-fg);\n}\n\n/* A bordered list of rows. */\n.lf-group {\n  min-width: 0;\n  margin: 0;\n  padding: 0;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  list-style: none;\n}\n\n.lf-group > * + * {\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n/* Two columns of rows (the title bar's buttons); one on a narrow page. */\n.lf-group-two {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);\n}\n\n.lf-group-two > * {\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.lf-group-two > :nth-child(-n + 2) {\n  border-top: 0;\n}\n\n.lf-group-two > :nth-child(even) {\n  border-left: 1px solid var(--pm-border-soft);\n}\n\n/* Each cell one line at any width: icon, name, then its switch at the end. */\n.lf-group-two > .lf-row {\n  flex-wrap: nowrap;\n}\n\n.lf-group-two > .lf-row > .lf-row-text {\n  flex: 1 1 0;\n}\n\n.lf-group-two > .lf-row > .lf-row-control {\n  flex: none;\n}\n\n/* A long name wraps beside its icon, never under it. */\n.lf-group-two .lf-row-label {\n  flex-wrap: nowrap;\n  align-items: flex-start;\n}\n\n.lf-group-two .lf-row-label > .i {\n  flex: none;\n  margin-top: 0.15rem;\n}\n\n.lf-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem 0.75rem;\n  min-height: var(--pm-control);\n  padding: 0.5rem 0.75rem;\n}\n\n.lf-row-text {\n  display: grid;\n  flex: 1 1 10rem;\n  gap: 0.15rem;\n  min-width: 0;\n}\n\n.lf-row-label {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem;\n  color: var(--pm-fg);\n  font-size: var(--pm-text-row-label);\n  font-weight: var(--pm-weight-row-label);\n}\n\n.lf-row-label .i {\n  color: var(--pm-muted);\n}\n\n.lf-row-help {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n.lf-row-control {\n  display: flex;\n  flex: 0 1 auto;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 0.5rem;\n  min-width: 0;\n  margin-left: auto;\n}\n\n.lf-row-control > .pm-select {\n  width: 12rem;\n}\n\n/* A row's own status or alert, under its help (SettingRow's `extra`). */\n.lf-row-note {\n  margin: 0.2rem 0 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n.lf-row-note[role='alert'] {\n  color: var(--pm-danger);\n}\n\n/* A control's empty value (no hotkey). */\n.lf-none {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n}\n\n/* A choice that fills its row (Quick Capture's Saves To): the whole row is the radio's label. */\n.lf-choice {\n  cursor: pointer;\n}\n\n.lf-choice:hover {\n  background: var(--pm-hover);\n}\n\n.lf-choice input {\n  flex: none;\n  margin: 0;\n  accent-color: var(--pm-accent);\n}\n\n.lf-choice:has(input:focus-visible) {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: -2px;\n}\n\n.lf-help {\n  margin: 0.5rem 0 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n.lf-actions {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem 0.75rem;\n  margin-top: 0.75rem;\n}\n\n.lf-actions > .lf-help {\n  margin: 0;\n}\n\n/* A switch: a native checkbox drawn as on and off. */\n.lf-switch {\n  position: relative;\n  flex: none;\n  width: 2.1rem;\n  height: 1.2rem;\n  margin: 0;\n  border: 1px solid var(--pm-border-strong);\n  background: var(--pm-sidebar);\n  cursor: pointer;\n  appearance: none;\n  -webkit-appearance: none;\n  transition:\n    background var(--pm-fast),\n    border-color var(--pm-fast);\n}\n\n.lf-switch::before {\n  position: absolute;\n  top: 2px;\n  left: 2px;\n  width: calc(1.2rem - 6px);\n  height: calc(1.2rem - 6px);\n  background: var(--pm-muted);\n  content: '';\n  transition: transform var(--pm-fast);\n}\n\n.lf-switch:checked {\n  border-color: var(--pm-accent);\n  background: var(--pm-accent);\n}\n\n.lf-switch:checked::before {\n  background: var(--pm-on-accent);\n  transform: translateX(0.9rem);\n}\n\n.lf-switch:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 2px;\n}\n\n.lf-switch:disabled {\n  cursor: default;\n  opacity: 0.5;\n}\n\n/* An option under a row's name (Show Notebook Names under Quick Access). */\n.lf-suboption {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.35rem;\n  color: var(--pm-fg);\n  cursor: pointer;\n}\n\n.lf-suboption input {\n  margin: 0;\n  accent-color: var(--pm-accent);\n}\n\n/* \u2212 10 + */\n.lf-stepper {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.15rem;\n}\n\n.lf-stepper-value {\n  min-width: 1.75rem;\n  font-size: var(--pm-text-item);\n  font-variant-numeric: tabular-nums;\n  text-align: center;\n}\n\n/* Fields turned on and off as chips; the checkbox covers its chip, so a click lands on it. */\n.lf-chips {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.4rem;\n}\n\n.lf-chip {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  gap: 0.3rem;\n  min-height: var(--pm-control-sm);\n  padding: 0 0.65rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n  transition:\n    background var(--pm-fast),\n    border-color var(--pm-fast),\n    color var(--pm-fast);\n}\n\n.lf-chip input {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  margin: 0;\n  cursor: pointer;\n  opacity: 0;\n}\n\n.lf-chip:hover {\n  border-color: var(--pm-border-strong);\n  color: var(--pm-fg);\n}\n\n.lf-chip:has(input:checked) {\n  border-color: var(--pm-accent-line);\n  background: var(--pm-accent-soft);\n  color: var(--pm-fg);\n}\n\n.lf-chip:has(input:checked) .i {\n  color: var(--pm-accent);\n}\n\n.lf-chip:has(input:focus-visible) {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 2px;\n}\n\n.lf-chip:has(input:disabled) {\n  opacity: 0.6;\n}\n\n.lf-chip:has(input:disabled) input {\n  cursor: not-allowed;\n}\n\n/* Rows that reorder: a handle, and a line where a dragged row will land. */\n.lf-grip {\n  flex: none;\n  color: var(--pm-muted);\n  cursor: grab;\n}\n\n.lf-grip:active {\n  cursor: grabbing;\n}\n\n[data-reorder-id][data-dragging] {\n  opacity: 0.5;\n}\n\n[data-reorder-id][data-drop='before'] {\n  box-shadow: inset 0 2px 0 var(--pm-accent);\n}\n\n[data-reorder-id][data-drop='after'] {\n  box-shadow: inset 0 -2px 0 var(--pm-accent);\n}\n\n.lf-reorder-item > .lf-row {\n  padding-left: 0.35rem;\n}\n\n/* The preview beside the controls, in sight as the page scrolls, under the pinned header. */\n.lf-preview-col {\n  position: sticky;\n  top: calc(var(--pm-hit) + 0.75rem);\n  display: grid;\n  gap: 0.5rem;\n  min-width: 0;\n}\n\n.lf-label {\n  margin: 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n}\n\n.lf-preview-col > .lf-help {\n  margin: 0;\n  font-size: var(--pm-text-help);\n}\n\n.lf-preview-col .app-preview,\n.lf-preview-col .theme-contrast {\n  margin: 0;\n}\n\n.lf-controls .theme-grid {\n  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));\n  margin-top: 0.75rem;\n}\n\n/* The Sidebar's preview's frame (the Note's is AppPreview's), in the theme's colours. */\n.lf-preview {\n  overflow: hidden;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n  font-family: var(--pm-font);\n}\n\n/*\n * Settings \u2192 Sidebar's preview (A1564): the sidebar itself, at its real size and own width on the\n * Preview tab (A1633), cut off at a height with its foot fading out, as a window's sidebar runs on.\n */\n.lf-sidebar-preview {\n  display: block;\n  width: max-content;\n  max-width: 100%;\n  max-height: min(40rem, calc(100vh - 16rem));\n  margin-inline: auto;\n  padding: 0;\n  background: var(--pm-sidebar);\n  mask-image: linear-gradient(to bottom, currentcolor 85%, transparent);\n}\n\n.lf-sidebar-preview > .sidebar {\n  width: var(--lf-sidebar-width);\n  border-right: 0;\n}\n\n/* Settings \u2192 Symbols (Show the Keys): each row its handle, keys, glyph, colour and Remove. */\n.symbol-list.lf-group {\n  display: block;\n  margin: 1rem 0;\n}\n\n.symbol-list.lf-group > .symbol-row {\n  flex-wrap: nowrap;\n  padding: 0.35rem 0.6rem 0.35rem 0.35rem;\n}\n\n.symbol-row .glyph-trigger {\n  justify-content: center;\n  width: 2.5rem;\n  padding: 0;\n}\n\n.symbol-row .colour-trigger {\n  justify-content: flex-start;\n  width: 9.5rem;\n}\n\n/* A list item's row (A1632): its icon where a glyph goes, then its name and what it does. */\n.symbol-row .symbol-kind-icon {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  width: 2.5rem;\n  height: var(--pm-control);\n}\n\n.symbol-row .symbol-kind-name {\n  flex: none;\n  width: 9.5rem;\n}\n\n.symbol-row .symbol-kind-does {\n  flex: 0 1 auto;\n  min-width: 0;\n  margin: 0;\n}\n\n/* An emoji's colour can't be changed (A1588): the note beside its disabled colour. */\n.symbol-row .symbol-colour-note {\n  flex: 0 1 auto;\n  min-width: 0;\n  margin: 0;\n}\n\n.symbol-row .symbol-actions {\n  margin-left: auto;\n}\n\n.symbol-foot {\n  flex-wrap: wrap;\n  gap: 0.5rem 0.75rem;\n}\n\n/* Add \u25BE opens from the button's left edge: the column clips what hangs left of it (A1632). */\n.symbol-foot .menu {\n  right: auto;\n  left: 0;\n}\n\n.symbol-foot > .lf-help {\n  margin: 0;\n  font-variant-numeric: tabular-nums;\n}\n\n.symbol-foot-end {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.25rem;\n  margin-left: auto;\n}\n\n/* The Text group's rows. */\n.font-control {\n  display: grid;\n  gap: 0.25rem;\n  width: 12rem;\n}\n\n.font-control .pm-select {\n  width: 100%;\n}\n\n.lf-row .font-size-row {\n  flex-wrap: nowrap;\n}\n\n.lf-row .font-size-range {\n  width: 6.5rem;\n  min-width: 0;\n  flex: none;\n}\n\n@container (max-width: 40rem) {\n  .lf-split {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .lf-preview-col {\n    position: static;\n  }\n\n  .lf-group-two {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .lf-group-two > :nth-child(2) {\n    border-top: 1px solid var(--pm-border-soft);\n  }\n\n  .lf-group-two > :nth-child(even) {\n    border-left: 0;\n  }\n\n  .symbol-list.lf-group > .symbol-row {\n    flex-wrap: wrap;\n  }\n}\n\n@media (max-width: 700px), (pointer: coarse) {\n  .lf-row {\n    min-height: var(--pm-hit);\n  }\n\n  .lf-chip {\n    min-height: var(--pm-hit);\n  }\n}\n\n/*\n * The fonts at their real size (A1582), under a preview: each sample is the app's own text (a\n * type role's class, or the note's `.note-body .ProseMirror` and `.doc-title`), its label under\n * it. Nothing here sets a size: the samples take theirs from the roles and the note's scale.\n */\n.type-specimen {\n  display: grid;\n  gap: 0.75rem;\n  min-width: 0;\n  padding: 0.75rem 0.9rem;\n  border: 1px solid var(--pm-border-soft);\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n}\n\n.type-specimen-group {\n  display: grid;\n  gap: 0.5rem;\n  min-width: 0;\n}\n\n.type-specimen-row {\n  display: grid;\n  gap: 0.1rem;\n  min-width: 0;\n}\n\n.type-specimen-row > :first-child {\n  min-width: 0;\n  margin: 0;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n\n.type-specimen-row [data-specimen-label] {\n  color: var(--pm-muted);\n}\n\n/* The sidebar's rows' size (the touch layout's step larger, A1561). */\n.type-specimen-sidebar {\n  font-size: var(--pm-text-sidebar-item);\n}\n\n/* The note's samples in the note's own rules, without a note's height or margins. */\n.type-specimen-note .ProseMirror {\n  display: grid;\n  gap: 0.5rem;\n  min-height: 0;\n}\n\n.type-specimen-note .ProseMirror > .type-specimen-row {\n  margin: 0;\n}\n\n.type-specimen-note .ProseMirror > .type-specimen-row > :first-child,\n.type-specimen-note .ProseMirror p {\n  margin: 0;\n}\n\n.type-specimen-note .doc-title {\n  field-sizing: initial;\n}\n\n/*\n * A preview that opens larger (A1589): one button over the inert preview, the magnifying glass\n * over a soft dim on hover and on keyboard focus; the dialog draws the preview as large as the\n * window leaves room for (`--preview-zoom-height`), at its real size at most.\n */\n.preview-zoom {\n  position: relative;\n  min-width: 0;\n}\n\n.preview-zoom-button {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  padding: 0;\n  border: 0;\n  border-radius: 0;\n  background: transparent;\n  color: var(--pm-fg);\n  cursor: zoom-in;\n  transition: background-color var(--pm-fast) var(--pm-ease);\n}\n\n.preview-zoom-icon {\n  display: grid;\n  place-items: center;\n  width: 2.75rem;\n  height: 2.75rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  box-shadow: var(--pm-shadow);\n  opacity: 0;\n  transform: scale(0.92);\n  transition:\n    opacity var(--pm-fast) var(--pm-ease),\n    transform var(--pm-fast) var(--pm-ease);\n}\n\n.preview-zoom-button:hover,\n.preview-zoom-button:focus-visible {\n  background: color-mix(in oklab, var(--pm-scrim) 55%, transparent);\n}\n\n.preview-zoom-button:hover .preview-zoom-icon,\n.preview-zoom-button:focus-visible .preview-zoom-icon {\n  opacity: 1;\n  transform: none;\n}\n\n.preview-zoom-overlay {\n  align-items: center;\n  padding: 1rem;\n}\n\n.dialog.preview-zoom-dialog {\n  width: min(100%, 68rem);\n  max-height: calc(100vh - 2rem);\n}\n\n.preview-zoom-body {\n  --preview-zoom-height: calc(100vh - 8rem);\n\n  min-height: 0;\n  padding: 1rem;\n  overflow: auto;\n  background: var(--pm-bg);\n}\n\n.badge-preview-places.large {\n  display: flex;\n  justify-content: center;\n  zoom: 2;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .preview-zoom-button,\n  .preview-zoom-icon {\n    transition: none;\n  }\n}\n\n/* apps/web/src/pages/settings.css */\n/* Settings (T36 layout): back to the notes, the sections beside the open one. */\n.settings-shell {\n  max-width: 64rem;\n  margin: 0 auto;\n  padding: max(1rem, env(safe-area-inset-top)) 1.5rem 4rem;\n}\n\n.settings-bar {\n  display: flex;\n  align-items: center;\n  min-height: var(--pm-bar);\n}\n\n.settings-layout {\n  display: grid;\n  grid-template-columns: 14rem minmax(0, 1fr);\n  gap: 2.5rem;\n  align-items: start;\n}\n\n.settings-nav {\n  /* An entry's padding, its icon and the gap after it: Analytics Data's entry is set in by them. */\n  --settings-nav-pad: 0.6rem;\n  --settings-nav-icon: 16px;\n  --settings-nav-gap: 0.6rem;\n\n  position: sticky;\n  top: 1rem;\n  display: grid;\n  gap: 2px;\n}\n\n.settings-nav a {\n  display: flex;\n  align-items: center;\n  gap: var(--settings-nav-gap);\n  min-height: var(--pm-control);\n  padding: 0 var(--settings-nav-pad);\n  border-radius: 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n  text-decoration: none;\n}\n\n.settings-nav a:hover {\n  background: var(--pm-hover);\n  color: var(--pm-fg);\n}\n\n.settings-nav a[aria-current='page'] {\n  background: var(--pm-active);\n  color: var(--pm-fg);\n  font-weight: var(--pm-weight-semibold);\n}\n\n.settings-nav a[aria-current='page'] .i {\n  color: var(--pm-accent);\n}\n\n.settings-content {\n  min-width: 0;\n}\n\n/* Search Settings over the nav (PEN-146). */\n.settings-side {\n  display: grid;\n  align-content: start;\n  gap: 0.75rem;\n  min-width: 0;\n}\n\n.settings-search {\n  position: relative;\n  display: flex;\n  align-items: center;\n}\n\n.settings-search > .i {\n  position: absolute;\n  left: 0.6rem;\n  color: var(--pm-muted);\n  pointer-events: none;\n}\n\n.settings-search > .input {\n  padding-left: 1.85rem;\n}\n\n/* The nav's five groups, each under its heading; This Mac's says it is not synced. */\n.settings-nav-group {\n  display: grid;\n  gap: 2px;\n}\n\n.settings-nav-group + .settings-nav-group {\n  margin-top: 0.75rem;\n}\n\n.settings-nav-heading {\n  margin: 0 0 0.15rem;\n  padding: 0 0.6rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n}\n\n.settings-nav-scope {\n  font-weight: var(--pm-weight-regular);\n}\n\n/* The results while there is a query: each a label (its match marked) over its place. */\n.setting-results {\n  display: grid;\n  margin: 1rem 0 0;\n  padding: 0;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  list-style: none;\n}\n\n.setting-results li + li {\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.setting-results a {\n  display: grid;\n  gap: 0.15rem;\n  padding: 0.6rem 0.8rem;\n  color: var(--pm-fg);\n  text-decoration: none;\n}\n\n.setting-results a:hover {\n  background: var(--pm-hover);\n}\n\n.setting-results a:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: -2px;\n}\n\n.setting-result-label {\n  font-size: var(--pm-text-row-label);\n  font-weight: var(--pm-weight-row-label);\n}\n\n.setting-result-label mark {\n  background: var(--pm-accent-soft);\n  color: inherit;\n}\n\n.setting-result-place {\n  font-size: var(--pm-text-meta);\n}\n\n/* The setting a result opened, marked for a moment on its page. */\n.settings-content [data-setting][data-found] {\n  outline: 2px solid var(--pm-accent-line);\n  outline-offset: -2px;\n  background: var(--pm-accent-softer);\n  transition: background-color var(--pm-fast);\n}\n\n/* This Mac's pages (GitHub, Semantic Search, Updates): their groups and cards apart. */\n.settings-content .settings-section > :is(.lf-group, .updates-card, .github-token) {\n  margin-top: 1rem;\n}\n\n.settings-content .settings-section > .lf-group + .lf-group {\n  margin-top: 1rem;\n}\n\n.settings-content .settings-section > .repo-sign-in {\n  margin-top: 1rem;\n}\n\n/* A progress bar (Semantic Search's indexing): a track, its fill, and the percentage. */\n.settings-progress {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.5rem;\n  width: 15rem;\n  max-width: 100%;\n}\n\n.settings-progress-track {\n  position: relative;\n  flex: 1;\n  height: 6px;\n  overflow: hidden;\n  background: var(--pm-border);\n}\n\n.settings-progress-fill {\n  position: absolute;\n  inset: 0 auto 0 0;\n  background: var(--pm-accent);\n  transition: width var(--pm-fast);\n}\n\n.settings-progress-value {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  font-variant-numeric: tabular-nums;\n}\n\n/* Updates' version card: the version, its chip and Check Now, then the channel and last check. */\n.updates-card {\n  padding: 0.85rem 1rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n}\n\n.updates-card-head {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem 0.75rem;\n}\n\n.updates-card-name {\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n}\n\n.updates-card-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.5rem;\n  margin-left: auto;\n}\n\n.updates-card-line,\n.updates-card .updates-status {\n  margin: 0.35rem 0 0;\n  font-size: var(--pm-text-meta);\n}\n\n/* A segmented control's group inside a row: no frame of its own. */\n.seg-field {\n  min-width: 0;\n  margin: 0;\n  padding: 0;\n  border: 0;\n}\n\n.updates-whats-new .release-notes {\n  margin-top: 0;\n}\n\n/* Back and Forward before \"\u2190 Notes\" (T51, A943). */\n.settings-bar {\n  gap: 0.75rem;\n}\n\n/*\n * Settings scrolls only its content (T51, A942): the bar, the heading and the sections' list\n * stay put, and the list scrolls on its own only in a short window. The page fills the window\n * under anything above it (#root is a column the window's height); the content column scrolls,\n * its scrollbar at the window's edge, and the 64rem column stays centred by its gutters. A phone\n * keeps its sticky bar and its row of tabs over a page that scrolls (below).\n */\n@media (min-width: 701px) {\n  .settings-shell {\n    --settings-gutter: max(1.5rem, calc((100vw - 64rem) / 2 + 1.5rem));\n    display: flex;\n    flex: 1 1 0;\n    flex-direction: column;\n    min-height: 0;\n    max-width: none;\n    margin: 0;\n    padding: max(1rem, env(safe-area-inset-top)) 0 0;\n  }\n\n  .settings-bar {\n    flex: none;\n    padding-inline: var(--settings-gutter);\n  }\n\n  .settings-page {\n    display: flex;\n    flex: 1 1 0;\n    flex-direction: column;\n    min-height: 0;\n  }\n\n  .settings-layout {\n    flex: 1 1 0;\n    grid-template-rows: minmax(0, 1fr);\n    align-items: stretch;\n    min-height: 0;\n    padding-left: var(--settings-gutter);\n  }\n\n  .settings-nav {\n    position: static;\n    align-self: start;\n    max-height: 100%;\n    box-sizing: border-box;\n    overflow-y: auto;\n    padding: 2px 2px 1rem;\n  }\n\n  /* Search Settings stays over the nav; in a short window the nav alone scrolls (PEN-146). */\n  .settings-side {\n    display: flex;\n    flex-direction: column;\n    gap: 0.75rem;\n    min-height: 0;\n  }\n\n  .settings-side > .settings-search {\n    flex: none;\n    padding: 2px 2px 0;\n  }\n\n  .settings-side > .settings-nav {\n    flex: 0 1 auto;\n    align-self: stretch;\n    min-height: 0;\n    max-height: none;\n  }\n\n  .settings-content {\n    min-height: 0;\n    overflow-y: auto;\n    /* Room for focus rings at its left edge, which the scroll box would clip. */\n    margin-left: -4px;\n    padding: 0 var(--settings-gutter) 4rem 4px;\n  }\n\n  /* The pinned row runs to the content column's edges, its words where the page's are. */\n  .settings-head-bar {\n    margin-inline: -4px calc(-1 * var(--settings-gutter));\n    padding-inline: 4px var(--settings-gutter);\n  }\n}\n\n/*\n * Every page's header (A1560): \"Settings (i)\" in a row that pins to the top of the content\n * column, the page's title large under it, and one line. Scrolled past the title, the row takes\n * a hairline, a soft shadow and the title, small, after a slash. The row is the same height\n * either way, so nothing below it moves; only the crumb fades in.\n */\n.settings-head,\n.settings-head-bar {\n  --settings-page-title: var(--pm-text-page-title);\n  --settings-bar-title: var(--pm-text-bar-title);\n}\n\n.settings-head-bar {\n  position: sticky;\n  z-index: 4;\n  top: 0;\n  display: flex;\n  align-items: center;\n  gap: 0.4rem;\n  min-height: var(--pm-hit);\n  border-bottom: 1px solid transparent;\n  background: var(--pm-bg);\n  transition:\n    border-color var(--pm-medium) var(--pm-ease),\n    box-shadow var(--pm-medium) var(--pm-ease);\n}\n\n.settings-head-bar[data-pinned] {\n  border-bottom-color: var(--pm-border-soft);\n  box-shadow: 0 2px 8px color-mix(in oklab, var(--pm-shadow-color) 6%, transparent);\n}\n\n.settings-head-root {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-md);\n}\n\n.settings-head-crumb {\n  display: inline-flex;\n  align-items: baseline;\n  gap: 0.6rem;\n  min-width: 0;\n  overflow: hidden;\n  color: var(--pm-fg);\n  font-size: var(--settings-bar-title);\n  font-weight: var(--pm-weight-bar-title);\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  visibility: hidden;\n  opacity: 0;\n  transform: translateY(0.3rem);\n  transition:\n    opacity var(--pm-medium) var(--pm-ease),\n    transform var(--pm-medium) var(--pm-ease),\n    visibility 0s linear var(--pm-medium);\n}\n\n.settings-head-bar[data-pinned] .settings-head-crumb {\n  visibility: visible;\n  opacity: 1;\n  transform: none;\n  transition:\n    opacity var(--pm-medium) var(--pm-ease),\n    transform var(--pm-medium) var(--pm-ease),\n    visibility 0s;\n}\n\n.settings-head-slash {\n  color: var(--pm-border-strong);\n  font-weight: var(--pm-weight-regular);\n}\n\n.settings-head {\n  margin: 0 0 1.25rem;\n}\n\n.settings-head-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem 0.75rem;\n}\n\n.settings-head-title {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  min-width: 0;\n  margin: 0.15rem 0 0;\n  color: var(--pm-fg);\n  font-size: var(--settings-page-title);\n  font-weight: var(--pm-weight-page-title);\n  line-height: var(--pm-leading-page-title);\n  letter-spacing: -0.02em;\n}\n\n.settings-head-actions {\n  display: flex;\n  margin-left: auto;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem;\n}\n\n.settings-head-intro {\n  margin: 0.35rem 0 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-body);\n  line-height: var(--pm-leading-body);\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .settings-head-bar,\n  .settings-head-crumb,\n  .settings-head-bar[data-pinned] .settings-head-crumb {\n    transition: none;\n  }\n\n  .settings-head-crumb {\n    transform: none;\n  }\n}\n\n/* The (i): where settings are kept, in the tooltip's own colours, with a link that works. */\n.settings-info {\n  position: relative;\n  display: inline-flex;\n}\n\n.settings-info-button {\n  color: var(--pm-muted);\n}\n\n.settings-info-tip {\n  position: absolute;\n  z-index: 6;\n  top: calc(100% + 0.35rem);\n  left: -0.5rem;\n  width: max-content;\n  max-width: min(19rem, calc(100vw - 2rem));\n  padding: 0.55rem 0.7rem;\n  background: var(--pm-fg);\n  box-shadow: var(--pm-popover-shadow);\n  color: var(--pm-bg);\n  font-family: var(--pm-font);\n  font-size: var(--pm-text-sm);\n  font-weight: var(--pm-weight-tooltip);\n  line-height: var(--pm-leading-tooltip);\n  animation: pm-fade var(--pm-fast) var(--pm-ease);\n}\n\n.settings-info-tip[hidden] {\n  display: none;\n}\n\n.settings-info-tip a {\n  color: inherit;\n  font-weight: var(--pm-weight-semibold);\n  text-decoration: underline;\n  text-underline-offset: 2px;\n}\n\n.settings-info-laptop {\n  display: inline-flex;\n  vertical-align: -0.15em;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .settings-info-tip {\n    animation: none;\n  }\n}\n\n.settings-section h2,\n.settings > h2 {\n  margin: 0 0 0.35rem;\n  font-size: var(--pm-text-section-head);\n  font-weight: var(--pm-weight-section-head);\n  line-height: var(--pm-leading-section-head);\n}\n\n.settings-section > p {\n  margin: 0 0 0.8rem;\n}\n\n/* A section's explanations read the same in every section (T36). */\n.settings-content :is(.settings, .settings-section) > p {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-body);\n  line-height: var(--pm-leading-body);\n}\n\n/*\n * One rhythm for a section's controls (A988): each field, list of toggles or group of choices\n * starts 1.5rem under what is above it, and a hint sits 0.5rem under its control, in the\n * hint's size on every page. They were 13, 16 or 24px apart by kind, and a hint was 13 or 14px\n * and 0 to 16px under its control.\n */\n.settings-content\n  :is(.settings, .settings-section)\n  > :is(.settings-field, .display-toggles, .display-toggle) {\n  margin: 1.5rem 0 0;\n}\n\n.settings-content :is(.settings, .settings-section) > p.settings-help {\n  margin: 0.5rem 0 0;\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n/* Sections stacked on one page (Status, Devices) stand as far apart; one touched the next. */\n.settings-content > section + section {\n  margin-top: 2rem;\n}\n\n.input,\n.app-shell input:not([type]) {\n  box-sizing: border-box;\n  width: 100%;\n  height: var(--pm-control);\n  padding: 0 0.65rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-field);\n  font-weight: var(--pm-weight-regular);\n  transition:\n    border-color var(--pm-fast),\n    box-shadow var(--pm-fast);\n}\n\n.input:focus,\n.app-shell input:not([type]):focus {\n  border-color: var(--pm-accent-line);\n  outline: none;\n  box-shadow: var(--pm-ring);\n}\n\n.input:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 0;\n}\n\n/*\n * The one select (T51 item 13, A941; packages/ui/src/controls/Select.tsx): a native select\n * with a text field's box and a chevron of its own, drawn as two strokes in the muted colour\n * so it follows the theme. `.pm-select-sm` for toolbars and filters; `.pm-select-quiet` shows\n * its frame only on hover and focus, inside something already framed.\n */\n.pm-select {\n  --pm-select-chevron: var(--pm-muted);\n  box-sizing: border-box;\n  width: 100%;\n  max-width: 100%;\n  height: var(--pm-control);\n  margin: 0;\n  padding: 0 1.75rem 0 0.65rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background-color: var(--pm-raised);\n  background-image:\n    linear-gradient(\n      45deg,\n      transparent calc(50% - 0.75px),\n      var(--pm-select-chevron) calc(50% - 0.75px) calc(50% + 0.75px),\n      transparent calc(50% + 0.75px)\n    ),\n    linear-gradient(\n      135deg,\n      transparent calc(50% - 0.75px),\n      var(--pm-select-chevron) calc(50% - 0.75px) calc(50% + 0.75px),\n      transparent calc(50% + 0.75px)\n    );\n  background-position:\n    right 15px center,\n    right 10px center;\n  background-size: 5px 5px;\n  background-repeat: no-repeat;\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-field);\n  font-weight: var(--pm-weight-regular);\n  line-height: normal;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  cursor: pointer;\n  appearance: none;\n  -webkit-appearance: none;\n  transition:\n    background-color var(--pm-fast),\n    border-color var(--pm-fast),\n    box-shadow var(--pm-fast);\n}\n\n.pm-select:hover:not(:disabled) {\n  --pm-select-chevron: var(--pm-fg);\n  border-color: var(--pm-border-strong);\n}\n\n.pm-select:focus {\n  border-color: var(--pm-accent-line);\n  outline: none;\n  box-shadow: var(--pm-ring);\n}\n\n.pm-select:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 0;\n}\n\n.pm-select:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n\n.pm-select option,\n.pm-select optgroup {\n  background: var(--pm-raised);\n  color: var(--pm-fg);\n}\n\n.pm-select-sm {\n  width: auto;\n  height: var(--pm-control-sm);\n  padding: 0 1.5rem 0 0.5rem;\n  background-position:\n    right 12px center,\n    right 7px center;\n}\n\n.pm-select-quiet {\n  border-color: transparent;\n  background-color: transparent;\n  box-shadow: none;\n}\n\n.pm-select-quiet:hover:not(:disabled),\n.pm-select-quiet:focus {\n  border-color: var(--pm-border);\n  background-color: var(--pm-raised);\n}\n\n.chip {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.25rem;\n  padding: 0.1rem 0.5rem;\n  border: 1px solid transparent;\n  border-radius: 0;\n  background: var(--pm-accent-softer);\n  color: var(--pm-fg);\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-medium);\n}\n\n.kb-conflict,\n.kb-error,\n.kb-done {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem;\n  margin-top: 0.35rem;\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-regular);\n}\n\n.kb-conflict,\n.kb-error {\n  color: var(--pm-danger);\n}\n\n.kb-done {\n  color: var(--pm-muted);\n}\n\n.kb-conflict .btn {\n  height: 1.6rem;\n}\n\n/*\n * A narrow window (PEN-146): the search over a row of tabs; the groups' headings go, and their\n * entries run on in the one row.\n */\n@media (max-width: 700px) {\n  .settings-nav-group {\n    display: contents;\n  }\n\n  .settings-nav-heading {\n    display: none;\n  }\n}\n";
 
 // src/version.ts
-var relayVersion = "aa0d81d (27 Nov 2026)" ? "aa0d81d (27 Nov 2026)" : "development";
+var relayVersion = "a171d98 (27 Nov 2026)" ? "a171d98 (27 Nov 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/agents/claude-ai/#update-your-relay";
 
 // src/pages.ts
-var escape2 = /* @__PURE__ */ __name((text6) => text6.replace(
+var escape2 = /* @__PURE__ */ __name((text7) => text7.replace(
   /[&<>"']/g,
   (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
 ), "escape");
@@ -6126,58 +6746,112 @@ async function listPage(url, session, store, now) {
 }
 __name(listPage, "listPage");
 var cancel = /* @__PURE__ */ __name(() => linkButton("/notebooks", "Cancel"), "cancel");
-async function addPage(session, store, status = 200, trouble = null, typed = {}) {
-  const reachable = await store.reachable();
-  const access = typed.access === "token" ? "token" : "app";
-  const options = reachable.map((repository) => `<option value="${escape2(repository)}"></option>`).join("");
-  const radio = /* @__PURE__ */ __name((value2, label) => `<label class="relay-choice"><input type="radio" name="access" value="${value2}"${access === value2 ? " checked" : ""}> ${escape2(label)}</label>`, "radio");
+var folderWords = /* @__PURE__ */ __name((folder) => folder ? `${folder}/` : "Root", "folderWords");
+function addLink(path, query) {
+  const params2 = new URLSearchParams();
+  if (query.p) params2.set("p", query.p);
+  if (query.r) params2.set("r", query.r);
+  if (query.b) params2.set("b", query.b);
+  const search2 = params2.toString();
+  return search2 ? `${path}?${search2}` : path;
+}
+__name(addLink, "addLink");
+var trouble = /* @__PURE__ */ __name((title, text7) => text7 ? problem(title, escape2(text7)) : "", "trouble");
+var repoRows = /* @__PURE__ */ __name((repos, pending, empty2) => repos.length ? repos.map(
+  (repo) => row(
+    repo.fullName,
+    repo.private === null ? "GitHub App" : repo.private ? "Private" : "Public",
+    linkButton(addLink("/notebooks/add/repo", { p: pending, r: repo.fullName }), "Choose")
+  )
+) : [row(empty2[0], empty2[1])], "repoRows");
+async function addPage(session, store, status = 200, problemText = null) {
+  const [choices, install] = await Promise.all([store.repoChoices(null), store.installUrl()]);
+  const repos = "problem" in choices ? [] : choices.repos;
   return ownPage(
     session,
     status,
     "Add Notebook",
-    (trouble ? problem("This Notebook Can\u2019t Be Added", escape2(trouble)) : "") + `<form method="post" action="/notebooks/add" class="relay-form"><input type="hidden" name="csrf" value="${escape2(session.csrf)}">` + group([
-      row(
-        "Repository",
-        reachable.length ? `The repository that holds the notebook, as owner/name. The App can reach ${reachable.map((each) => escape2(each)).join(", ")}.` : "The repository that holds the notebook, as owner/name.",
-        `<input class="input" name="repository" list="relay-repositories" placeholder="owner/name" autocomplete="off" required value="${escape2(typed.repository ?? "")}"><datalist id="relay-repositories">${options}</datalist>`
-      ),
-      row(
-        "Reached By",
-        "The relay\u2019s GitHub App, or a fine-grained token of this notebook\u2019s own, for a repository the App can\u2019t be installed on.",
-        `<div class="relay-choices">${radio("app", "GitHub App")}${radio("token", "Token")}</div>`
-      ),
+    trouble("This Token Can\u2019t Be Used", problemText) + para("Choose the repository that holds the notebook. The relay finds the notebooks in it.") + group(
+      repoRows(repos, null, [
+        "The App Reaches No Repositories",
+        "Install it on the repositories that hold your notebooks."
+      ])
+    ) + (install ? `<div class="relay-actions">${linkButton(install, "Install on More Repositories\u2026")}</div>` : "") + para(
+      "A repository the App can\u2019t be installed on, such as an organisation\u2019s, is reached with a fine-grained token that has Contents: Read and Write on it."
+    ) + `<form method="post" action="/notebooks/add/token" class="relay-form"><input type="hidden" name="csrf" value="${escape2(session.csrf)}">` + group([
       row(
         "Token",
-        "For Token: a fine-grained token with Contents: Read and Write on this repository only. Kept by the relay; only its last four characters are shown.",
-        '<input class="input" type="password" name="token" autocomplete="off">'
+        "Kept by the relay; only its last four characters are shown again.",
+        '<input class="input" type="password" name="token" autocomplete="off" required>'
       )
-    ]) + `<div class="relay-actions"><button type="submit" class="btn primary">Continue</button>${cancel()}</div></form>`
+    ]) + `<div class="relay-actions"><button type="submit" class="btn">Show Its Repositories</button>${cancel()}</div></form>`
   );
 }
 __name(addPage, "addPage");
-function branchPage(session, pending, repository, branches, status = 200, trouble = null) {
-  const options = branches.map((branch) => `<option value="${escape2(branch)}">${escape2(branch)}</option>`).join("");
+async function tokenReposPage(session, store, pending) {
+  const choices = await store.repoChoices(pending);
+  if ("problem" in choices) return addPage(session, store, 400, choices.problem);
+  return ownPage(
+    session,
+    200,
+    "Add Notebook",
+    para(
+      "Choose the repository that holds the notebook. These are the ones the token can write to."
+    ) + group(
+      repoRows(choices.repos, pending, [
+        "This Token Can\u2019t Write to Any Repository",
+        "Give it Contents: Read and Write on the notebook\u2019s repository, then paste it again."
+      ])
+    ) + `<div class="relay-actions">${linkButton("/notebooks/add", "Back")}${cancel()}</div>`
+  );
+}
+__name(tokenReposPage, "tokenReposPage");
+async function repoPage(session, store, pending, repository, branch, status = 200, problemText = null) {
+  const back = pending ? addLink("/notebooks/add/token", { p: pending }) : "/notebooks/add";
+  const read = await store.notebooksIn(pending, repository, branch);
+  if ("problem" in read) {
+    return ownPage(
+      session,
+      400,
+      "Add Notebook",
+      trouble("This Repository Can\u2019t Be Read", read.problem) + `<div class="relay-actions">${linkButton(back, "Back", true)}${cancel()}</div>`
+    );
+  }
+  const fields = /* @__PURE__ */ __name((each) => ({
+    csrf: session.csrf,
+    ...pending ? { p: pending } : {},
+    r: read.repository,
+    b: each.branch,
+    f: each.folder
+  }), "fields");
+  const rows = read.found.length ? read.found.map(
+    (each) => row(
+      each.name,
+      `${escape2(each.branch)} \xB7 ${escape2(folderWords(each.folder))}`,
+      each.served ? '<span class="relay-state">Added</span>' : buttonForm("/notebooks/add/finish", "Add", fields(each), { primary: true })
+    )
+  ) : [
+    row(
+      "No Notebooks Found",
+      `None on ${read.looked.map((each) => `<code>${escape2(each)}</code>`).join(", ")}. A notebook made in Penmoss has a <code>.penmoss/notebook.json</code> once it syncs.`
+    )
+  ];
+  const others = read.branches.filter((each) => !(branch === null && read.looked.includes(each)));
+  const branchForm = others.length > 0 && read.branches.length > 1 ? `<form method="get" action="/notebooks/add/repo" class="relay-form">${pending ? `<input type="hidden" name="p" value="${escape2(pending)}">` : ""}<input type="hidden" name="r" value="${escape2(read.repository)}">` + group([
+    row(
+      "Another Branch",
+      branch === null ? `Notebooks on ${read.looked.length === read.branches.length ? "every branch" : `its first ${read.looked.length} branches`} are shown.` : `Notebooks on <code>${escape2(branch)}</code> are shown.`,
+      `<select class="pm-select" name="b">${read.branches.map((each) => `<option value="${escape2(each)}"${each === branch ? " selected" : ""}>${escape2(each)}</option>`).join("")}</select>`
+    )
+  ]) + `<div class="relay-actions"><button type="submit" class="btn">Look There</button></div></form>` : "";
   return ownPage(
     session,
     status,
     "Add Notebook",
-    (trouble ? problem("This Notebook Can\u2019t Be Added", escape2(trouble)) : "") + para(
-      `In <code>${escape2(repository)}</code>: which branch, and which folder holds the notebook.`
-    ) + `<form method="post" action="/notebooks/add/finish" class="relay-form"><input type="hidden" name="csrf" value="${escape2(session.csrf)}"><input type="hidden" name="pending" value="${escape2(pending)}">` + group([
-      row(
-        "Branch",
-        "The repository\u2019s default branch is first.",
-        `<select class="pm-select" name="branch">${options}</select>`
-      ),
-      row(
-        "Folder",
-        "Where the notebook is in the repository, as Penmoss for Mac shows it. Leave it empty for the top.",
-        '<input class="input" name="folder" placeholder="The top" autocomplete="off">'
-      )
-    ]) + `<div class="relay-actions"><button type="submit" class="btn primary">Add Notebook</button>${cancel()}</div></form>`
+    trouble("This Notebook Can\u2019t Be Added", problemText) + para(`The notebooks in <code>${escape2(read.repository)}</code>.`) + group(rows) + branchForm + `<div class="relay-actions">${linkButton(back, "Back")}${cancel()}</div>`
   );
 }
-__name(branchPage, "branchPage");
+__name(repoPage, "repoPage");
 async function named(store, key) {
   if (!key) return null;
   return (await store.notebooks()).find((each) => each.key === key) ?? null;
@@ -6189,23 +6863,23 @@ var missing = /* @__PURE__ */ __name((session) => ownPage(
   "No Such Notebook",
   para("It may have been removed already.") + linkButton("/notebooks", "Notebooks")
 ), "missing");
-function removePage(session, notebook, status = 200, trouble = null) {
+function removePage(session, notebook, status = 200, trouble2 = null) {
   return ownPage(
     session,
     status,
     `Remove \u201C${notebook.name}\u201D?`,
-    (trouble ? problem(`\u201C${notebook.name}\u201D Wasn\u2019t Removed`, escape2(trouble)) : "") + para(
+    (trouble2 ? problem(`\u201C${notebook.name}\u201D Wasn\u2019t Removed`, escape2(trouble2)) : "") + para(
       `Its notes stay in <code>${escape2(notebook.repository)}</code>. Claude no longer reaches them through this relay, and the relay\u2019s copy is deleted. Edits Claude made that aren\u2019t pushed yet are pushed first.`
     ) + `<form method="post" action="${escape2(keyLink("/notebooks/remove", notebook.key))}" class="relay-actions"><input type="hidden" name="csrf" value="${escape2(session.csrf)}"><button type="submit" class="btn danger-fill">Remove Notebook</button>${cancel()}</form>`
   );
 }
 __name(removePage, "removePage");
-function tokenPage(session, notebook, status = 200, trouble = null) {
+function tokenPage(session, notebook, status = 200, trouble2 = null) {
   return ownPage(
     session,
     status,
     `Replace Token for \u201C${notebook.name}\u201D`,
-    (trouble ? problem("This Token Wasn\u2019t Saved", escape2(trouble)) : "") + para(
+    (trouble2 ? problem("This Token Wasn\u2019t Saved", escape2(trouble2)) : "") + para(
       `The relay reaches <code>${escape2(notebook.repository)}</code> with a token ending ${escape2(notebook.tokenEnd ?? "")}. A new one needs Contents: Read and Write on this repository.`
     ) + `<form method="post" action="${escape2(keyLink("/notebooks/token", notebook.key))}" class="relay-form"><input type="hidden" name="csrf" value="${escape2(session.csrf)}">` + group([
       row(
@@ -6217,7 +6891,7 @@ function tokenPage(session, notebook, status = 200, trouble = null) {
   );
 }
 __name(tokenPage, "tokenPage");
-var text = /* @__PURE__ */ __name((form, name) => {
+var text2 = /* @__PURE__ */ __name((form, name) => {
   const value2 = form.get(name);
   return typeof value2 === "string" ? value2 : "";
 }, "text");
@@ -6227,6 +6901,17 @@ async function notebooksRoute(request, session, store, now) {
   if (request.method === "GET") {
     if (path === "/notebooks") return listPage(url, session, store, now);
     if (path === "/notebooks/add") return addPage(session, store);
+    const pending = url.searchParams.get("p");
+    if (path === "/notebooks/add/token" && pending) return tokenReposPage(session, store, pending);
+    if (path === "/notebooks/add/repo") {
+      return repoPage(
+        session,
+        store,
+        pending,
+        url.searchParams.get("r") ?? "",
+        url.searchParams.get("b") || null
+      );
+    }
     if (path === "/notebooks/remove" || path === "/notebooks/token") {
       const notebook2 = await named(store, url.searchParams.get("n"));
       if (!notebook2) return missing(session);
@@ -6237,9 +6922,12 @@ async function notebooksRoute(request, session, store, now) {
     return null;
   }
   if (request.method !== "POST") return null;
-  if (!["/notebooks/add", "/notebooks/add/finish", "/notebooks/remove", "/notebooks/token"].includes(
-    path
-  ))
+  if (![
+    "/notebooks/add/token",
+    "/notebooks/add/finish",
+    "/notebooks/remove",
+    "/notebooks/token"
+  ].includes(path))
     return null;
   const form = await request.formData();
   if (!formIsOwn(request, form, session)) {
@@ -6251,35 +6939,20 @@ async function notebooksRoute(request, session, store, now) {
     );
   }
   const done = /* @__PURE__ */ __name(() => new Response(null, { status: 303, headers: { location: "/notebooks" } }), "done");
-  if (path === "/notebooks/add") {
-    const access = text(form, "access");
-    const token2 = text(form, "token").trim();
-    const typed = { repository: text(form, "repository"), access };
-    if (access === "token" && !token2)
-      return addPage(
-        session,
-        store,
-        400,
-        "Paste the notebook\u2019s token, or choose GitHub App.",
-        typed
-      );
-    const started = await store.startAdd({
-      repository: typed.repository,
-      token: access === "token" ? token2 : null
+  if (path === "/notebooks/add/token") {
+    const started = await store.startToken(text2(form, "token"));
+    if ("problem" in started) return addPage(session, store, 400, started.problem);
+    return new Response(null, {
+      status: 303,
+      headers: { location: addLink("/notebooks/add/token", { p: started.pending }) }
     });
-    if ("problem" in started) return addPage(session, store, 400, started.problem, typed);
-    return branchPage(session, started.pending, started.repository, started.branches);
   }
   if (path === "/notebooks/add/finish") {
-    const pending = text(form, "pending");
-    const added = await store.finishAdd(pending, text(form, "branch"), text(form, "folder"));
+    const pending = text2(form, "p") || null;
+    const repository = text2(form, "r");
+    const added = await store.finishAdd(pending, repository, text2(form, "b"), text2(form, "f"));
     if ("problem" in added) {
-      return ownPage(
-        session,
-        400,
-        "This Notebook Can\u2019t Be Added",
-        problem("This Notebook Can\u2019t Be Added", escape2(added.problem)) + `<div class="relay-actions">${linkButton("/notebooks/add", "Start Again", true)}${cancel()}</div>`
-      );
+      return repoPage(session, store, pending, repository, null, 400, added.problem);
     }
     return done();
   }
@@ -6289,7 +6962,7 @@ async function notebooksRoute(request, session, store, now) {
     const removed = await store.remove(notebook.key);
     return "problem" in removed ? removePage(session, notebook, 409, removed.problem) : done();
   }
-  const replaced = await store.replaceToken(notebook.key, text(form, "token").trim());
+  const replaced = await store.replaceToken(notebook.key, text2(form, "token").trim());
   return "problem" in replaced ? tokenPage(session, notebook, 400, replaced.problem) : done();
 }
 __name(notebooksRoute, "notebooksRoute");
@@ -7021,18 +7694,18 @@ function normaliseTag(raw) {
   return name;
 }
 __name(normaliseTag, "normaliseTag");
-function inlineTags(text6) {
+function inlineTags(text7) {
   const found2 = /* @__PURE__ */ new Set();
-  for (const match of text6.matchAll(INLINE_TAG)) {
+  for (const match of text7.matchAll(INLINE_TAG)) {
     const tag = normaliseTag(match[2]);
     if (tag) found2.add(tag);
   }
   return [...found2];
 }
 __name(inlineTags, "inlineTags");
-function inlineTagRanges(text6) {
+function inlineTagRanges(text7) {
   const out = [];
-  for (const match of text6.matchAll(INLINE_TAG)) {
+  for (const match of text7.matchAll(INLINE_TAG)) {
     const tag = normaliseTag(match[2]);
     if (tag) out.push({ index: match.index + match[1].length, length: match[2].length + 1, tag });
   }
@@ -7063,9 +7736,9 @@ function renamedTag(tag, from3, to, nested = true) {
   return null;
 }
 __name(renamedTag, "renamedTag");
-function inlineTagEdits(text6, from3, to, nested = true) {
+function inlineTagEdits(text7, from3, to, nested = true) {
   const edits = [];
-  for (const match of text6.matchAll(INLINE_TAG)) {
+  for (const match of text7.matchAll(INLINE_TAG)) {
     const raw = match[2];
     const tag = normaliseTag(raw);
     if (!tag) continue;
@@ -7106,8 +7779,8 @@ function describeTags(notes, descriptions, wanted) {
   }, "walk");
   walk(tagTree(notes));
   const described2 = /* @__PURE__ */ __name((tag) => {
-    const text6 = Object.hasOwn(descriptions, tag) ? descriptions[tag] : "";
-    return text6.trim() === "" ? null : text6.trim();
+    const text7 = Object.hasOwn(descriptions, tag) ? descriptions[tag] : "";
+    return text7.trim() === "" ? null : text7.trim();
   }, "described");
   const names = /* @__PURE__ */ new Set();
   if (wanted === void 0) for (const tag of counts.keys()) names.add(tag);
@@ -7122,8 +7795,8 @@ function describeTags(notes, descriptions, wanted) {
     description: described2(name),
     notes: counts.get(name) ?? 0,
     ancestors: tagAncestors(name).slice(0, -1).flatMap((parent) => {
-      const text6 = described2(parent);
-      return text6 === null ? [] : [{ name: parent, description: text6 }];
+      const text7 = described2(parent);
+      return text7 === null ? [] : [{ name: parent, description: text7 }];
     })
   }));
 }
@@ -7197,8 +7870,8 @@ function plainDate(year, month, day) {
   return Object.freeze({ year, month, day, toString: /* @__PURE__ */ __name(() => iso3, "toString") });
 }
 __name(plainDate, "plainDate");
-function parsePlainDate(text6) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text6);
+function parsePlainDate(text7) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text7);
   if (!match) return null;
   try {
     return plainDate(Number(match[1]), Number(match[2]), Number(match[3]));
@@ -7225,8 +7898,8 @@ function isoWeekday(date) {
 }
 __name(isoWeekday, "isoWeekday");
 function isoWeekOf(year, week) {
-  const text6 = `${String(year).padStart(4, "0")}-W${pad2(week)}`;
-  return Object.freeze({ year, week, toString: /* @__PURE__ */ __name(() => text6, "toString") });
+  const text7 = `${String(year).padStart(4, "0")}-W${pad2(week)}`;
+  return Object.freeze({ year, week, toString: /* @__PURE__ */ __name(() => text7, "toString") });
 }
 __name(isoWeekOf, "isoWeekOf");
 function isoWeek(date) {
@@ -7239,8 +7912,8 @@ function weeksInYear(year) {
   return isoWeek(plainDate(year, 12, 28)).week;
 }
 __name(weeksInYear, "weeksInYear");
-function parseIsoWeek(text6) {
-  const match = /^(\d{4})-W(\d{2})$/.exec(text6);
+function parseIsoWeek(text7) {
+  const match = /^(\d{4})-W(\d{2})$/.exec(text7);
   if (!match) return null;
   const year = Number(match[1]);
   const week = Number(match[2]);
@@ -8426,7 +9099,7 @@ Uint8Array.prototype.toBase64 === "function" ? (bytes) => (
   return btoa(s);
 })();
 var toBase64Node = /* @__PURE__ */ __name((bytes) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64"), "toBase64Node");
-var toBase64 = /* @__PURE__ */ (() => isBrowser ? toBase64Browser : toBase64Node)();
+var toBase642 = /* @__PURE__ */ (() => isBrowser ? toBase64Browser : toBase64Node)();
 var copyUint8Array = /* @__PURE__ */ __name((uint8Array) => {
   const newBuf = createUint8ArrayFromLen(uint8Array.byteLength);
   newBuf.set(uint8Array);
@@ -8448,7 +9121,7 @@ var shiftNBitsLeft = /* @__PURE__ */ __name((bs, N) => {
 var StandardIrreducible32 = /* @__PURE__ */ new Uint8Array([1, 149, 183, 205, 191]);
 var StandardIrreducible128 = /* @__PURE__ */ new Uint8Array([1, 94, 109, 166, 228, 6, 222, 102, 239, 27, 128, 184, 13, 50, 112, 169, 199]);
 var _precomputedFingerprintCache = /* @__PURE__ */ new Map();
-var ensureCache = /* @__PURE__ */ __name((m) => setIfUndefined(_precomputedFingerprintCache, toBase64(m), () => {
+var ensureCache = /* @__PURE__ */ __name((m) => setIfUndefined(_precomputedFingerprintCache, toBase642(m), () => {
   const byteLen = m.byteLength;
   const cache = new Uint8Array(256 * byteLen);
   cache.set(m, byteLen);
@@ -8509,7 +9182,7 @@ var fingerprint = /* @__PURE__ */ __name((irreducible, data) => {
 // ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/trait/fingerprint.js
 var FingerprintTraitSymbol = /* @__PURE__ */ Symbol.for("0:fingerprint");
 var fingerprint2 = /* @__PURE__ */ __name((a) => a != null && /** @type {any} */
-a[FingerprintTraitSymbol]?.() || toBase64(fingerprint(StandardIrreducible128, encode((encoder7) => {
+a[FingerprintTraitSymbol]?.() || toBase642(fingerprint(StandardIrreducible128, encode((encoder7) => {
   writeUint32(encoder7, 2380383349);
   writeAny(encoder7, a);
 }))), "fingerprint");
@@ -13598,7 +14271,7 @@ var TextOp = class _TextOp extends ListNode {
     return this.insert.length;
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase64(encode((encoder7) => {
+    return this._fingerprint || (this._fingerprint = toBase642(encode((encoder7) => {
       writeVarUint(encoder7, 0);
       writeVarString(encoder7, this.insert);
       writeAny(encoder7, this.format);
@@ -13687,7 +14360,7 @@ var InsertOp = class _InsertOp extends ListNode {
     return d;
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase64(encode((encoder7) => {
+    return this._fingerprint || (this._fingerprint = toBase642(encode((encoder7) => {
       writeVarUint(encoder7, 1);
       writeVarUint(encoder7, this.insert.length);
       this.insert.forEach((ins) => {
@@ -13765,7 +14438,7 @@ var DeleteOp = class _DeleteOp extends ListNode {
     return this.delete;
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase64(encode((encoder7) => {
+    return this._fingerprint || (this._fingerprint = toBase642(encode((encoder7) => {
       writeVarUint(encoder7, 2);
       writeVarUint(encoder7, this.delete);
     })));
@@ -13832,7 +14505,7 @@ var RetainOp = class _RetainOp extends ListNode {
     return this.retain;
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase64(encode((encoder7) => {
+    return this._fingerprint || (this._fingerprint = toBase642(encode((encoder7) => {
       writeVarUint(encoder7, 3);
       writeVarUint(encoder7, this.retain);
       writeAny(encoder7, this.format);
@@ -13911,7 +14584,7 @@ var ModifyOp = class _ModifyOp extends ListNode {
     return modValue(this);
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase64(encode((encoder7) => {
+    return this._fingerprint || (this._fingerprint = toBase642(encode((encoder7) => {
       writeVarUint(encoder7, 4);
       writeVarString(encoder7, this.value.fingerprint);
       writeAny(encoder7, this.format);
@@ -13997,7 +14670,7 @@ var SetAttrOp = class _SetAttrOp {
     return modValue(this);
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase64(encode((encoder7) => {
+    return this._fingerprint || (this._fingerprint = toBase642(encode((encoder7) => {
       writeVarUint(encoder7, 5);
       writeAny(encoder7, this.key);
       if ($deltaAny.check(this.value)) {
@@ -14075,7 +14748,7 @@ var DeleteAttrOp = class _DeleteAttrOp {
     return void 0;
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase64(encode((encoder7) => {
+    return this._fingerprint || (this._fingerprint = toBase642(encode((encoder7) => {
       writeVarUint(encoder7, 6);
       writeAny(encoder7, this.key);
       writeAny(encoder7, this.attribution);
@@ -14141,7 +14814,7 @@ var ModifyAttrOp = class _ModifyAttrOp {
     return "modify";
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase64(encode((encoder7) => {
+    return this._fingerprint || (this._fingerprint = toBase642(encode((encoder7) => {
       writeVarUint(encoder7, 7);
       writeAny(encoder7, this.key);
       writeVarString(encoder7, this.value.fingerprint);
@@ -14314,7 +14987,7 @@ var Delta = class extends DeltaData {
    * @type {string}
    */
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase64(fingerprint(StandardIrreducible32, encode((encoder7) => {
+    return this._fingerprint || (this._fingerprint = toBase642(fingerprint(StandardIrreducible32, encode((encoder7) => {
       writeUint32(encoder7, 4071511680);
       writeAny(encoder7, this.name);
       const keys3 = [];
@@ -15684,7 +16357,7 @@ var $Delta = class extends Schema {
   }
 };
 var $delta = /* @__PURE__ */ __name((optsOrName, opts) => {
-  const { name, attrs, children: children3, text: text6, formats, recursiveChildren: recursive } = $string.check(optsOrName) ? { ...opts, name: optsOrName } : optsOrName;
+  const { name, attrs, children: children3, text: text7, formats, recursiveChildren: recursive } = $string.check(optsOrName) ? { ...opts, name: optsOrName } : optsOrName;
   return (
     /** @type {any} */
     new $Delta(
@@ -15694,7 +16367,7 @@ var $delta = /* @__PURE__ */ __name((optsOrName, opts) => {
       attrs == null ? $object({}) : $(attrs),
       /** @type {any} */
       children3 == null ? $never : $(children3),
-      text6 ?? false,
+      text7 ?? false,
       recursive ?? false,
       formats == null ? $any : $(formats)
     )
@@ -15811,14 +16484,14 @@ var commonLen = /* @__PURE__ */ __name((c, max2, back) => {
   return len;
 }, "commonLen");
 var interiorTokens = /* @__PURE__ */ __name((op, off, len, tokens) => {
-  let text6 = "";
+  let text7 = "";
   for (; op !== null && len > 0; op = op.next, off = 0) {
     const stop = min(off + len, op.length);
     if ($textOp.check(op)) {
-      text6 += op.insert.slice(off, stop);
+      text7 += op.insert.slice(off, stop);
     } else if ($insertOp.check(op)) {
-      text6.length > 0 && tokens.push(text6);
-      text6 = "";
+      text7.length > 0 && tokens.push(text7);
+      text7 = "";
       for (let i = off; i < stop; i++) {
         const item = op.insert[i];
         tokens.push(typeof item === "string" ? new _DiffStringWrapper(item) : item);
@@ -15828,7 +16501,7 @@ var interiorTokens = /* @__PURE__ */ __name((op, off, len, tokens) => {
     }
     len -= stop - off;
   }
-  text6.length > 0 && tokens.push(text6);
+  text7.length > 0 && tokens.push(text7);
 }, "interiorTokens");
 var childOptions = /* @__PURE__ */ __name((options, step) => {
   const hint = options.hint;
@@ -19968,14 +20641,14 @@ var DEFAULT_SYMBOLS = [
   { glyph: "\u2192", name: "Next", colour: "accent" },
   kindSymbol("strike")
 ];
-function withoutLeadingSymbols(text6) {
-  const trimmed = text6.trim();
+function withoutLeadingSymbols(text7) {
+  const trimmed = text7.trim();
   const rest = trimmed.replace(/^(?:[^\p{L}\p{N}\s]+[ \t]+)+/u, "");
   return rest.length > 0 ? rest : trimmed;
 }
 __name(withoutLeadingSymbols, "withoutLeadingSymbols");
-var headingKey = /* @__PURE__ */ __name((text6) => withoutLeadingSymbols(text6).toLowerCase(), "headingKey");
-var exactHeadingKey = /* @__PURE__ */ __name((text6) => text6.trim().toLowerCase(), "exactHeadingKey");
+var headingKey = /* @__PURE__ */ __name((text7) => withoutLeadingSymbols(text7).toLowerCase(), "headingKey");
+var exactHeadingKey = /* @__PURE__ */ __name((text7) => text7.trim().toLowerCase(), "exactHeadingKey");
 
 // ../../packages/core/src/links.ts
 var CONTEXT_RADIUS = 100;
@@ -20081,13 +20754,13 @@ function trimContext(parts2, index3) {
   return out;
 }
 __name(trimContext, "trimContext");
-function cutWord(text6, side) {
+function cutWord(text7, side) {
   if (side === "start") {
-    const space2 = text6.search(/\s/);
-    return space2 > 0 && space2 < 20 ? text6.slice(space2 + 1) : text6;
+    const space2 = text7.search(/\s/);
+    return space2 > 0 && space2 < 20 ? text7.slice(space2 + 1) : text7;
   }
-  const space = text6.search(/\s\S*$/);
-  return space > text6.length - 20 && space > 0 ? text6.slice(0, space) : text6;
+  const space = text7.search(/\s\S*$/);
+  return space > text7.length - 20 && space > 0 ? text7.slice(0, space) : text7;
 }
 __name(cutWord, "cutWord");
 function linkLabel(ref2, title) {
@@ -20155,12 +20828,12 @@ function regexCheck(regex) {
 __name(regexCheck, "regexCheck");
 
 // ../../packages/core/src/markdown/table-pipes.ts
-function toTableCell(text6) {
-  return text6.replace(/(\\*)\|/g, (_match, slashes) => `${slashes}${slashes}\\|`);
+function toTableCell(text7) {
+  return text7.replace(/(\\*)\|/g, (_match, slashes) => `${slashes}${slashes}\\|`);
 }
 __name(toTableCell, "toTableCell");
-function fromTableCell(text6) {
-  return text6.replace(
+function fromTableCell(text7) {
+  return text7.replace(
     /(\\*)\|/g,
     (match, slashes) => slashes.length % 2 === 1 ? `${slashes.slice(0, (slashes.length - 1) / 2)}|` : match
   );
@@ -20268,11 +20941,11 @@ function parseWikiReference(raw, inTableCell = false) {
 }
 __name(parseWikiReference, "parseWikiReference");
 function escapePart(value2, escapeHash) {
-  const text6 = value2.replace(/[\r\n]+/g, " ");
+  const text7 = value2.replace(/[\r\n]+/g, " ");
   let out = "";
-  for (let i = 0; i < text6.length; i++) {
-    const char = text6[i];
-    const next = text6[i + 1];
+  for (let i = 0; i < text7.length; i++) {
+    const char = text7[i];
+    const next = text7[i + 1];
     if (char === "\\") {
       out += next === void 0 || ESCAPABLE.has(next) ? "\\\\" : "\\";
     } else if (char === "[" || char === "]" || char === "|" || char === "#" && escapeHash) {
@@ -20285,10 +20958,10 @@ function escapePart(value2, escapeHash) {
 }
 __name(escapePart, "escapePart");
 function formatWikiReference(reference2, inTableCell) {
-  let text6 = escapePart(reference2.target, true);
-  if (reference2.heading !== null) text6 += `#${escapePart(reference2.heading, false)}`;
-  if (reference2.alias !== null) text6 += `|${escapePart(reference2.alias, false)}`;
-  return inTableCell ? toTableCell(text6) : text6;
+  let text7 = escapePart(reference2.target, true);
+  if (reference2.heading !== null) text7 += `#${escapePart(reference2.heading, false)}`;
+  if (reference2.alias !== null) text7 += `|${escapePart(reference2.alias, false)}`;
+  return inTableCell ? toTableCell(text7) : text7;
 }
 __name(formatWikiReference, "formatWikiReference");
 function wikiLinkFromMarkdown() {
@@ -20352,7 +21025,7 @@ function editDistance(a, b) {
   return previous3[b.length];
 }
 __name(editDistance, "editDistance");
-var compared = /* @__PURE__ */ __name((text6) => text6.length <= COMPARED_CHARS ? text6 : text6.slice(0, COMPARED_CHARS / 2) + text6.slice(-COMPARED_CHARS / 2), "compared");
+var compared = /* @__PURE__ */ __name((text7) => text7.length <= COMPARED_CHARS ? text7 : text7.slice(0, COMPARED_CHARS / 2) + text7.slice(-COMPARED_CHARS / 2), "compared");
 function similarity(a, b) {
   const x = compared(a);
   const y = compared(b);
@@ -20361,32 +21034,32 @@ function similarity(a, b) {
   return 1 - editDistance(x, y) / longest;
 }
 __name(similarity, "similarity");
-function occurrences(text6, piece) {
+function occurrences(text7, piece) {
   const found2 = [];
   if (!piece) return found2;
-  for (let at = text6.indexOf(piece); at >= 0 && found2.length < MAX_OCCURRENCES; ) {
+  for (let at = text7.indexOf(piece); at >= 0 && found2.length < MAX_OCCURRENCES; ) {
     found2.push(at);
-    at = text6.indexOf(piece, at + 1);
+    at = text7.indexOf(piece, at + 1);
   }
   return found2;
 }
 __name(occurrences, "occurrences");
-function contextScore(text6, target, start, end) {
+function contextScore(text7, target, start, end) {
   const { prefix, suffix } = target;
   const total = prefix.length + suffix.length;
   if (total === 0) return null;
-  const before = text6.slice(Math.max(0, start - prefix.length), start);
-  const after = text6.slice(end, end + suffix.length);
+  const before = text7.slice(Math.max(0, start - prefix.length), start);
+  const after = text7.slice(end, end + suffix.length);
   return (similarity(before, prefix) * prefix.length + similarity(after, suffix) * suffix.length) / total;
 }
 __name(contextScore, "contextScore");
-function findAnchorText(text6, target) {
-  return target.quote ? findRange(text6, target) : findPoint(text6, target);
+function findAnchorText(text7, target) {
+  return target.quote ? findRange(text7, target) : findPoint(text7, target);
 }
 __name(findAnchorText, "findAnchorText");
-function findRange(text6, target) {
+function findRange(text7, target) {
   const { quote: quote2, prefix, suffix } = target;
-  const exact = occurrences(text6, quote2);
+  const exact = occurrences(text7, quote2);
   if (exact.length === 1) {
     return { start: exact[0], end: exact[0] + quote2.length, how: "exact", similarity: 1 };
   }
@@ -20394,7 +21067,7 @@ function findRange(text6, target) {
     let best2 = exact[0];
     let bestScore2 = -1;
     for (const at of exact) {
-      const score = contextScore(text6, target, at, at + quote2.length) ?? 0;
+      const score = contextScore(text7, target, at, at + quote2.length) ?? 0;
       if (score > bestScore2) [best2, bestScore2] = [at, score];
     }
     return { start: best2, end: best2 + quote2.length, how: "exact-context", similarity: 1 };
@@ -20406,23 +21079,23 @@ function findRange(text6, target) {
   const offsets = /* @__PURE__ */ new Set([0, Math.max(0, length3 - piece)]);
   for (let i = 1; i < 6; i++) offsets.add(Math.floor((length3 - piece) * i / 6));
   for (const offset of offsets) {
-    for (const at of occurrences(text6, quote2.slice(offset, offset + piece))) {
+    for (const at of occurrences(text7, quote2.slice(offset, offset + piece))) {
       starts.add(Math.max(0, at - offset));
-      ends.add(Math.min(text6.length, at - offset + length3));
+      ends.add(Math.min(text7.length, at - offset + length3));
     }
   }
   const fromPrefix = /* @__PURE__ */ new Set();
   const fromSuffix = /* @__PURE__ */ new Set();
   if (prefix.length >= 4) {
     const tail = prefix.slice(-PIECE);
-    for (const at of occurrences(text6, tail)) fromPrefix.add(at + tail.length);
+    for (const at of occurrences(text7, tail)) fromPrefix.add(at + tail.length);
   }
   if (suffix.length >= 4) {
-    for (const at of occurrences(text6, suffix.slice(0, PIECE))) fromSuffix.add(at);
+    for (const at of occurrences(text7, suffix.slice(0, PIECE))) fromSuffix.add(at);
   }
   for (const at of fromPrefix) {
     starts.add(at);
-    ends.add(Math.min(text6.length, at + length3));
+    ends.add(Math.min(text7.length, at + length3));
   }
   for (const at of fromSuffix) {
     ends.add(at);
@@ -20438,7 +21111,7 @@ function findRange(text6, target) {
   }, "add");
   const sortedEnds = [...ends].sort((a, b) => a - b);
   for (const start of starts) {
-    add(start, Math.min(text6.length, start + length3));
+    add(start, Math.min(text7.length, start + length3));
     for (const end of sortedEnds) {
       if (end <= start + length3 / 2) continue;
       if (end > start + length3 * 2 + 20) break;
@@ -20454,8 +21127,8 @@ function findRange(text6, target) {
   let best = null;
   let bestScore = -1;
   for (const span of spans.values()) {
-    const close3 = similarity(text6.slice(span.start, span.end), quote2);
-    const context = contextScore(text6, target, span.start, span.end) ?? 0;
+    const close3 = similarity(text7.slice(span.start, span.end), quote2);
+    const context = contextScore(text7, target, span.start, span.end) ?? 0;
     let how = null;
     if (close3 >= MIN_QUOTE_SIMILARITY) how = "fuzzy";
     else if (span.between && context >= MIN_CONTEXT_SIMILARITY) how = "context";
@@ -20469,17 +21142,17 @@ function findRange(text6, target) {
   return best;
 }
 __name(findRange, "findRange");
-function findPoint(text6, target) {
+function findPoint(text7, target) {
   const { prefix, suffix } = target;
   if (!prefix && !suffix) return null;
   const tail = prefix.slice(-PIECE);
   const head = suffix.slice(0, PIECE);
-  const joined = occurrences(text6, tail + head).map((at) => at + tail.length);
+  const joined = occurrences(text7, tail + head).map((at) => at + tail.length);
   const pick3 = /* @__PURE__ */ __name((candidates3) => {
     let best = null;
     let bestScore = -1;
     for (const at of candidates3) {
-      const score = contextScore(text6, target, at, at) ?? 0;
+      const score = contextScore(text7, target, at, at) ?? 0;
       if (score > bestScore) [best, bestScore] = [at, score];
     }
     return best === null ? null : { at: best, score: bestScore };
@@ -20494,8 +21167,8 @@ function findPoint(text6, target) {
     };
   }
   const candidates2 = /* @__PURE__ */ new Set();
-  if (tail) for (const at of occurrences(text6, tail)) candidates2.add(at + tail.length);
-  if (head) for (const at of occurrences(text6, head)) candidates2.add(at);
+  if (tail) for (const at of occurrences(text7, tail)) candidates2.add(at + tail.length);
+  if (head) for (const at of occurrences(text7, head)) candidates2.add(at);
   const found2 = pick3(candidates2);
   if (!found2 || found2.score < MIN_CONTEXT_SIMILARITY) return null;
   return { start: found2.at, end: found2.at, how: "context", similarity: found2.score };
@@ -20565,12 +21238,12 @@ var strings = /* @__PURE__ */ __name((value2) => Array.isArray(value2) ? value2.
 function contextOf(value2) {
   if (typeof value2 !== "object" || value2 === null) return null;
   const { prefix, suffix, headings, block } = value2;
-  const { ordinal, text: text6 } = typeof block === "object" && block !== null ? block : {};
+  const { ordinal, text: text7 } = typeof block === "object" && block !== null ? block : {};
   return {
     prefix: str3(prefix) ?? "",
     suffix: str3(suffix) ?? "",
     headings: strings(headings),
-    block: { ordinal: num(ordinal) ?? 0, text: str3(text6) ?? "" }
+    block: { ordinal: num(ordinal) ?? 0, text: str3(text7) ?? "" }
   };
 }
 __name(contextOf, "contextOf");
@@ -20641,8 +21314,8 @@ function readThread(doc2, id2) {
   return node2 ? threadOf(id2, node2) : null;
 }
 __name(readThread, "readThread");
-function keptQuote(text6) {
-  const trimmed = text6.replace(/^\s*\n|\n\s*$/g, "");
+function keptQuote(text7) {
+  const trimmed = text7.replace(/^\s*\n|\n\s*$/g, "");
   return trimmed.length > MAX_QUOTE_CHARS ? `${trimmed.slice(0, MAX_QUOTE_CHARS - 1).trimEnd()}\u2026` : trimmed;
 }
 __name(keptQuote, "keptQuote");
@@ -20816,12 +21489,12 @@ function inlineText2(node2, links) {
 }
 __name(inlineText2, "inlineText");
 function bodyText(doc2, links = "label") {
-  let text6 = "";
+  let text7 = "";
   const chars2 = [];
   const add = /* @__PURE__ */ __name((part, at) => {
     for (const char of part) {
-      if (char === "\n" && (text6.length === 0 || text6.endsWith("\n"))) continue;
-      text6 += char;
+      if (char === "\n" && (text7.length === 0 || text7.endsWith("\n"))) continue;
+      text7 += char;
       for (let unit = 0; unit < char.length; unit++) chars2.push(at ? { path: at } : null);
     }
   }, "add");
@@ -20836,7 +21509,7 @@ function bodyText(doc2, links = "label") {
       if (typeof op.insert === "string") {
         start();
         for (let i = 0; i < op.insert.length; i++) {
-          text6 += op.insert[i];
+          text7 += op.insert[i];
           chars2.push({ path: [...path, index3 + i] });
         }
         index3 += op.insert.length;
@@ -20855,23 +21528,23 @@ function bodyText(doc2, links = "label") {
     }
   }, "walk");
   walk(doc2.get(NOTE_ROOT).toDeltaDeep().toJSON(), []);
-  return collapseBlankLines({ text: text6, chars: chars2 });
+  return collapseBlankLines({ text: text7, chars: chars2 });
 }
 __name(bodyText, "bodyText");
 var BLANK_LINES = /\n(?:[ \t]*\n)+/g;
 function collapseBlankLines(body) {
-  let text6 = "";
+  let text7 = "";
   const chars2 = [];
   let from3 = 0;
   for (const run of body.text.matchAll(BLANK_LINES)) {
     const keep = run.index + 1;
-    text6 += body.text.slice(from3, keep);
+    text7 += body.text.slice(from3, keep);
     chars2.push(...body.chars.slice(from3, keep));
     from3 = run.index + run[0].length;
   }
-  text6 += body.text.slice(from3);
+  text7 += body.text.slice(from3);
   chars2.push(...body.chars.slice(from3));
-  return { text: text6, chars: chars2 };
+  return { text: text7, chars: chars2 };
 }
 __name(collapseBlankLines, "collapseBlankLines");
 function anchorPositions(doc2, positions) {
@@ -21131,14 +21804,14 @@ __name(headingLevel, "headingLevel");
 function textBlocks(doc2) {
   const blocks = [];
   const own7 = /* @__PURE__ */ __name((node2) => {
-    let text6 = "";
+    let text7 = "";
     for (const op of node2.children ?? []) {
-      if (typeof op.insert === "string") text6 += op.insert;
+      if (typeof op.insert === "string") text7 += op.insert;
       else if (Array.isArray(op.insert)) {
-        for (const child2 of op.insert) text6 += inlineText2(child2, "label");
+        for (const child2 of op.insert) text7 += inlineText2(child2, "label");
       }
     }
-    return text6;
+    return text7;
   }, "own");
   const walk = /* @__PURE__ */ __name((node2, path) => {
     let index3 = 0;
@@ -21186,10 +21859,10 @@ function headingsAbove(blocks, index3) {
     while (stack.length > 0 && stack[stack.length - 1].level >= block.heading) stack.pop();
     stack.push({ level: block.heading, text: block.text.trim() });
   }
-  return stack.map((each) => each.text).filter((text6) => text6 !== "");
+  return stack.map((each) => each.text).filter((text7) => text7 !== "");
 }
 __name(headingsAbove, "headingsAbove");
-var clip = /* @__PURE__ */ __name((text6, max2) => text6.length > max2 ? `${text6.slice(0, max2 - 1).trimEnd()}\u2026` : text6, "clip");
+var clip = /* @__PURE__ */ __name((text7, max2) => text7.length > max2 ? `${text7.slice(0, max2 - 1).trimEnd()}\u2026` : text7, "clip");
 function textSpan(body, resolved) {
   const from3 = resolved.from.path;
   if (!resolved.to) {
@@ -21255,12 +21928,12 @@ function locateThreads(doc2, threads) {
     }
     const point3 = thread.anchor?.to == null;
     const resolved = resolveAnchor(doc2, thread.anchor);
-    const { body: text6, blocks } = body();
+    const { body: text7, blocks } = body();
     const place = /* @__PURE__ */ __name((span2, path) => {
-      const now = contextAt(text6, blocks, span2, path);
+      const now = contextAt(text7, blocks, span2, path);
       const index3 = now.block.ordinal - 1;
       const blockText3 = blocks[index3]?.text ?? "";
-      const at = text6.text.slice(span2.start, span2.end);
+      const at = text7.text.slice(span2.start, span2.end);
       return {
         text: at,
         matches: point3 ? thread.quote === "" || blockText3.includes(thread.quote) : sameText(at, thread.quote),
@@ -21269,15 +21942,15 @@ function locateThreads(doc2, threads) {
       };
     }, "place");
     if (!resolved.orphaned) {
-      return { found: "anchor", ...place(textSpan(text6, resolved), resolved.from.path) };
+      return { found: "anchor", ...place(textSpan(text7, resolved), resolved.from.path) };
     }
     const context = thread.context;
     const quote2 = matchable(thread.quote).replace(BLANK_LINES, "\n");
-    const match = context ? findAnchorText(text6.text, {
+    const match = context ? findAnchorText(text7.text, {
       quote: point3 ? "" : quote2,
       prefix: context.prefix,
       suffix: context.suffix
-    }) : quote2 ? findAnchorText(text6.text, { quote: quote2, prefix: "", suffix: "" }) : null;
+    }) : quote2 ? findAnchorText(text7.text, { quote: quote2, prefix: "", suffix: "" }) : null;
     if (!match) {
       return { found: "lost", text: "", matches: false, headings: [], block: null };
     }
@@ -21593,9 +22266,9 @@ function merge3(base, ours, theirs) {
   return { lines, conflicts };
 }
 __name(merge3, "merge3");
-function splitLines(text6) {
-  if (text6 === "") return [];
-  const lines = text6.split("\n");
+function splitLines(text7) {
+  if (text7 === "") return [];
+  const lines = text7.split("\n");
   if (lines.at(-1) === "") lines.pop();
   return lines;
 }
@@ -21648,7 +22321,7 @@ function plainLine(line) {
   return line.trim().replace(/^(?:>\s*)+/, "").replace(/^(?:[-*+]|\d+[.)])\s+/, "").replace(/^\[[ xX]\]\s+/, "").replace(/^#{1,6}\s+/, "").replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2").replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/(\*\*|__|~~|==|`)/g, "").replace(/\s+/g, " ").trim();
 }
 __name(plainLine, "plainLine");
-var quote = /* @__PURE__ */ __name((text6) => `\u201C${text6.length > GIST_QUOTE ? `${text6.slice(0, GIST_QUOTE - 1).trimEnd()}\u2026` : text6}\u201D`, "quote");
+var quote = /* @__PURE__ */ __name((text7) => `\u201C${text7.length > GIST_QUOTE ? `${text7.slice(0, GIST_QUOTE - 1).trimEnd()}\u2026` : text7}\u201D`, "quote");
 function taskState(line) {
   const match = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s/.exec(line);
   return match ? match[1] !== " " : null;
@@ -21690,7 +22363,7 @@ function gist(before, after) {
   if (lines.length === 1 && isImage(lines[0])) {
     return verb === "Added" ? "Added an image" : "Removed an image";
   }
-  const first = lines.map(plainLine).find((text6) => text6 !== "");
+  const first = lines.map(plainLine).find((text7) => text7 !== "");
   if (!first) return `${verb} ${lines.length === 1 ? "a line" : `${lines.length} lines`}`;
   const more = lines.length - 1;
   return more > 0 ? `${verb} ${quote(first)} and ${more} more` : `${verb} ${quote(first)}`;
@@ -21932,18 +22605,18 @@ var Fragment = class _Fragment {
   [`Node`](https://prosemirror.net/docs/ref/#model.Node.textBetween).
   */
   textBetween(from3, to, blockSeparator, leafText) {
-    let text6 = "", first = true;
+    let text7 = "", first = true;
     this.nodesBetween(from3, to, (node2, pos) => {
       let nodeText = node2.isText ? node2.text.slice(Math.max(from3, pos) - pos, to - pos) : !node2.isLeaf ? "" : leafText ? typeof leafText === "function" ? leafText(node2) : leafText : node2.type.spec.leafText ? node2.type.spec.leafText(node2) : "";
       if (node2.isBlock && (node2.isLeaf && nodeText || node2.isTextblock) && blockSeparator) {
         if (first)
           first = false;
         else
-          text6 += blockSeparator;
+          text7 += blockSeparator;
       }
-      text6 += nodeText;
+      text7 += nodeText;
     }, 0);
-    return text6;
+    return text7;
   }
   /**
   Create a new fragment containing the combined content of this
@@ -23337,10 +24010,10 @@ var TextNode = class _TextNode extends Node {
   mark(marks) {
     return marks == this.marks ? this : new _TextNode(this.type, this.attrs, this.text, marks);
   }
-  withText(text6) {
-    if (text6 == this.text)
+  withText(text7) {
+    if (text7 == this.text)
       return this;
-    return new _TextNode(this.type, this.attrs, text6, this.marks);
+    return new _TextNode(this.type, this.attrs, text7, this.marks);
   }
   cut(from3 = 0, to = this.text.length) {
     if (from3 == 0 && to == this.text.length)
@@ -24188,9 +24861,9 @@ var Schema2 = class {
   Create a text node in the schema. Empty text nodes are not
   allowed.
   */
-  text(text6, marks) {
+  text(text7, marks) {
     let type = this.nodes.text;
-    return new TextNode(type, type.defaultAttrs, text6, Mark2.setFrom(marks));
+    return new TextNode(type, type.defaultAttrs, text7, Mark2.setFrom(marks));
   }
   /**
   Create a mark with the given type and attributes.
@@ -25250,14 +25923,14 @@ var lineComment = /* @__PURE__ */ __name((str4, indent2, comment) => str4.endsWi
 var FOLD_FLOW = "flow";
 var FOLD_BLOCK = "block";
 var FOLD_QUOTED = "quoted";
-function foldFlowLines(text6, indent2, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
+function foldFlowLines(text7, indent2, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
   if (!lineWidth || lineWidth < 0)
-    return text6;
+    return text7;
   if (lineWidth < minContentWidth)
     minContentWidth = 0;
   const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent2.length);
-  if (text6.length <= endStep)
-    return text6;
+  if (text7.length <= endStep)
+    return text7;
   const folds = [];
   const escapedFolds = {};
   let end = lineWidth - indent2.length;
@@ -25274,14 +25947,14 @@ function foldFlowLines(text6, indent2, mode = "flow", { indentAtStart, lineWidth
   let escStart = -1;
   let escEnd = -1;
   if (mode === FOLD_BLOCK) {
-    i = consumeMoreIndentedLines(text6, i, indent2.length);
+    i = consumeMoreIndentedLines(text7, i, indent2.length);
     if (i !== -1)
       end = i + endStep;
   }
-  for (let ch; ch = text6[i += 1]; ) {
+  for (let ch; ch = text7[i += 1]; ) {
     if (mode === FOLD_QUOTED && ch === "\\") {
       escStart = i;
-      switch (text6[i + 1]) {
+      switch (text7[i + 1]) {
         case "x":
           i += 3;
           break;
@@ -25298,12 +25971,12 @@ function foldFlowLines(text6, indent2, mode = "flow", { indentAtStart, lineWidth
     }
     if (ch === "\n") {
       if (mode === FOLD_BLOCK)
-        i = consumeMoreIndentedLines(text6, i, indent2.length);
+        i = consumeMoreIndentedLines(text7, i, indent2.length);
       end = i + indent2.length + endStep;
       split = void 0;
     } else {
       if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
-        const next = text6[i + 1];
+        const next = text7[i + 1];
         if (next && next !== " " && next !== "\n" && next !== "	")
           split = i;
       }
@@ -25315,12 +25988,12 @@ function foldFlowLines(text6, indent2, mode = "flow", { indentAtStart, lineWidth
         } else if (mode === FOLD_QUOTED) {
           while (prev === " " || prev === "	") {
             prev = ch;
-            ch = text6[i += 1];
+            ch = text7[i += 1];
             overflow = true;
           }
           const j = i > escEnd + 1 ? i - 2 : escStart - 1;
           if (escapedFolds[j])
-            return text6;
+            return text7;
           folds.push(j);
           escapedFolds[j] = true;
           end = j + endStep;
@@ -25335,40 +26008,40 @@ function foldFlowLines(text6, indent2, mode = "flow", { indentAtStart, lineWidth
   if (overflow && onOverflow)
     onOverflow();
   if (folds.length === 0)
-    return text6;
+    return text7;
   if (onFold)
     onFold();
-  let res = text6.slice(0, folds[0]);
+  let res = text7.slice(0, folds[0]);
   for (let i2 = 0; i2 < folds.length; ++i2) {
     const fold = folds[i2];
-    const end2 = folds[i2 + 1] || text6.length;
+    const end2 = folds[i2 + 1] || text7.length;
     if (fold === 0)
       res = `
-${indent2}${text6.slice(0, end2)}`;
+${indent2}${text7.slice(0, end2)}`;
     else {
       if (mode === FOLD_QUOTED && escapedFolds[fold])
-        res += `${text6[fold]}\\`;
+        res += `${text7[fold]}\\`;
       res += `
-${indent2}${text6.slice(fold + 1, end2)}`;
+${indent2}${text7.slice(fold + 1, end2)}`;
     }
   }
   return res;
 }
 __name(foldFlowLines, "foldFlowLines");
-function consumeMoreIndentedLines(text6, i, indent2) {
+function consumeMoreIndentedLines(text7, i, indent2) {
   let end = i;
   let start = i + 1;
-  let ch = text6[start];
+  let ch = text7[start];
   while (ch === " " || ch === "	") {
     if (i < start + indent2) {
-      ch = text6[++i];
+      ch = text7[++i];
     } else {
       do {
-        ch = text6[++i];
+        ch = text7[++i];
       } while (ch && ch !== "\n");
       end = i;
       start = i + 1;
-      ch = text6[start];
+      ch = text7[start];
     }
   }
   return end;
@@ -30894,8 +31567,8 @@ function canonicalOrder(meta) {
   return ordered;
 }
 __name(canonicalOrder, "canonicalOrder");
-function ensureFinalNewline(text6) {
-  return text6 === "" || text6.endsWith("\n") ? text6 : `${text6}
+function ensureFinalNewline(text7) {
+  return text7 === "" || text7.endsWith("\n") ? text7 : `${text7}
 `;
 }
 __name(ensureFinalNewline, "ensureFinalNewline");
@@ -33671,7 +34344,7 @@ function resolveAllAttention(events, context) {
             },
             end
           };
-          const text6 = {
+          const text7 = {
             type: use > 1 ? "strongText" : "emphasisText",
             start: {
               ...events[open][1].end
@@ -33699,9 +34372,9 @@ function resolveAllAttention(events, context) {
           if (events[open][1].end.offset - events[open][1].start.offset) {
             nextEvents = push(nextEvents, [["enter", events[open][1], context], ["exit", events[open][1], context]]);
           }
-          nextEvents = push(nextEvents, [["enter", group2, context], ["enter", openingSequence, context], ["exit", openingSequence, context], ["enter", text6, context]]);
+          nextEvents = push(nextEvents, [["enter", group2, context], ["enter", openingSequence, context], ["exit", openingSequence, context], ["enter", text7, context]]);
           nextEvents = push(nextEvents, resolveAll(context.parser.constructs.insideSpan.null, events.slice(open + 1, index3), context));
-          nextEvents = push(nextEvents, [["exit", text6, context], ["enter", closingSequence, context], ["exit", closingSequence, context], ["exit", group2, context]]);
+          nextEvents = push(nextEvents, [["exit", text7, context], ["enter", closingSequence, context], ["exit", closingSequence, context], ["exit", group2, context]]);
           let offset = 0;
           if (events[index3][1].end.offset - events[index3][1].start.offset) {
             offset = 2;
@@ -35282,13 +35955,13 @@ function resolveHeadingAtx(events, context) {
       start: events[contentStart][1].start,
       end: events[contentEnd][1].end
     };
-    const text6 = {
+    const text7 = {
       type: "chunkText",
       start: events[contentStart][1].start,
       end: events[contentEnd][1].end,
       contentType: "text"
     };
-    splice(events, contentStart, contentEnd - contentStart + 1, [["enter", content3, context], ["enter", text6, context], ["exit", text6, context], ["exit", content3, context]]);
+    splice(events, contentStart, contentEnd - contentStart + 1, [["enter", content3, context], ["enter", text7, context], ["exit", text7, context], ["exit", content3, context]]);
   }
   return events;
 }
@@ -36230,7 +36903,7 @@ function resolveToLabelEnd(events, context) {
       ...events[close3][1].end
     }
   };
-  const text6 = {
+  const text7 = {
     type: "labelText",
     start: {
       ...events[open + offset + 2][1].end
@@ -36241,9 +36914,9 @@ function resolveToLabelEnd(events, context) {
   };
   media = [["enter", group2, context], ["enter", label, context]];
   media = push(media, events.slice(open + 1, open + offset + 3));
-  media = push(media, [["enter", text6, context]]);
+  media = push(media, [["enter", text7, context]]);
   media = push(media, resolveAll(context.parser.constructs.insideSpan.null, events.slice(open + offset + 4, close3 - 3), context));
-  media = push(media, [["exit", text6, context], events[close3 - 2], events[close3 - 1], ["exit", label, context]]);
+  media = push(media, [["exit", text7, context], events[close3 - 2], events[close3 - 1], ["exit", label, context]]);
   media = push(media, events.slice(close3 + 1));
   media = push(media, [["exit", group2, context]]);
   splice(events, open, events.length, media);
@@ -36690,7 +37363,7 @@ function resolveToSetextUnderline(events, context) {
   const editMap = new EditMap();
   let index3 = events.length;
   let content3;
-  let text6;
+  let text7;
   let definition3;
   while (index3--) {
     if (events[index3][0] === "enter") {
@@ -36699,7 +37372,7 @@ function resolveToSetextUnderline(events, context) {
         break;
       }
       if (events[index3][1].type === "paragraph") {
-        text6 = index3;
+        text7 = index3;
       }
     } else {
       if (events[index3][1].type === "content") {
@@ -36719,9 +37392,9 @@ function resolveToSetextUnderline(events, context) {
       ...events[events.length - 1][1].end
     }
   };
-  events[text6][1].type = "setextHeadingText";
+  events[text7][1].type = "setextHeadingText";
   if (definition3) {
-    editMap.add(text6, 0, [["enter", heading2, context]]);
+    editMap.add(text7, 0, [["enter", heading2, context]]);
     editMap.add(definition3 + 1, 0, [["exit", events[content3][1], context]]);
     events[content3][1].end = {
       ...events[definition3][1].end
@@ -36826,7 +37499,7 @@ var resolver = {
   resolveAll: createResolver()
 };
 var string2 = initializeFactory("string");
-var text3 = initializeFactory("text");
+var text4 = initializeFactory("text");
 function initializeFactory(field) {
   return {
     resolveAll: createResolver(field === "text" ? resolveAllLineSuffixes : void 0),
@@ -36835,10 +37508,10 @@ function initializeFactory(field) {
   function initializeText(effects) {
     const self = this;
     const constructs2 = this.parser.constructs[field];
-    const text6 = effects.attempt(constructs2, start, notText);
+    const text7 = effects.attempt(constructs2, start, notText);
     return start;
     function start(code3) {
-      return atBreak(code3) ? text6(code3) : notText(code3);
+      return atBreak(code3) ? text7(code3) : notText(code3);
     }
     __name(start, "start");
     function notText(code3) {
@@ -36854,7 +37527,7 @@ function initializeFactory(field) {
     function data(code3) {
       if (atBreak(code3)) {
         effects.exit("data");
-        return text6(code3);
+        return text7(code3);
       }
       effects.consume(code3);
       return data;
@@ -36983,7 +37656,7 @@ __export(constructs_exports, {
   flowInitial: () => flowInitial,
   insideSpan: () => insideSpan,
   string: () => string3,
-  text: () => text4
+  text: () => text5
 });
 var document3 = {
   [42]: list,
@@ -37023,7 +37696,7 @@ var string3 = {
   [38]: characterReference,
   [92]: characterEscape
 };
-var text4 = {
+var text5 = {
   [-5]: lineEnding,
   [-4]: lineEnding,
   [-3]: lineEnding,
@@ -37416,7 +38089,7 @@ function parse2(options) {
     flow: create11(flow),
     lazy: {},
     string: create11(string2),
-    text: create11(text3)
+    text: create11(text4)
   };
   return parser;
   function create11(initial) {
@@ -38020,7 +38693,7 @@ function compiler(options) {
     const siblings = node2.children;
     let tail = siblings[siblings.length - 1];
     if (!tail || tail.type !== "text") {
-      tail = text6();
+      tail = text7();
       tail.position = {
         start: point2(token2.start),
         // @ts-expect-error: we’ll add `end` later.
@@ -38314,14 +38987,14 @@ function compiler(options) {
     };
   }
   __name(strong2, "strong");
-  function text6() {
+  function text7() {
     return {
       type: "text",
       value: "",
       position: void 0
     };
   }
-  __name(text6, "text");
+  __name(text7, "text");
   function thematicBreak3() {
     return {
       type: "thematicBreak",
@@ -39308,12 +39981,12 @@ function linkReference(node2, _, state, info) {
   let subexit = state.enter("label");
   const tracker = state.createTracker(info);
   let value2 = tracker.move("[");
-  const text6 = state.containerPhrasing(node2, {
+  const text7 = state.containerPhrasing(node2, {
     before: value2,
     after: "]",
     ...tracker.current()
   });
-  value2 += tracker.move(text6 + "][");
+  value2 += tracker.move(text7 + "][");
   subexit();
   const stack = state.stack;
   state.stack = stack.filter(function(d) {
@@ -39328,7 +40001,7 @@ function linkReference(node2, _, state, info) {
   subexit();
   state.stack = stack;
   exit3();
-  if (type === "full" || !text6 || text6 !== reference2) {
+  if (type === "full" || !text7 || text7 !== reference2) {
     value2 += tracker.move(reference2 + "]");
   } else if (type === "shortcut") {
     value2 = value2.slice(0, -1);
@@ -39545,7 +40218,7 @@ function peek2(_, _1, state) {
 __name(peek2, "peek");
 
 // ../../node_modules/.pnpm/mdast-util-to-markdown@2.2.0/node_modules/mdast-util-to-markdown/lib/handle/text.js
-function text5(node2, parent, state, info) {
+function text6(node2, parent, state, info) {
   const siblings = parent ? parent.children : [];
   const index3 = siblings.indexOf(node2);
   return state.safe(node2.value, {
@@ -39554,7 +40227,7 @@ function text5(node2, parent, state, info) {
     beforeNode: siblings[index3 - 1]
   });
 }
-__name(text5, "text");
+__name(text6, "text");
 
 // ../../node_modules/.pnpm/mdast-util-to-markdown@2.2.0/node_modules/mdast-util-to-markdown/lib/util/check-rule-repetition.js
 function checkRuleRepetition(state) {
@@ -39595,7 +40268,7 @@ var handle = {
   paragraph,
   root,
   strong,
-  text: text5,
+  text: text6,
   thematicBreak: thematicBreak2
 };
 
@@ -41988,17 +42661,17 @@ function gfmStrikethrough(options) {
               start: Object.assign({}, events[open][1].start),
               end: Object.assign({}, events[index3][1].end)
             };
-            const text6 = {
+            const text7 = {
               type: "strikethroughText",
               start: Object.assign({}, events[open][1].end),
               end: Object.assign({}, events[index3][1].start)
             };
-            const nextEvents = [["enter", strikethrough, context], ["enter", events[open][1], context], ["exit", events[open][1], context], ["enter", text6, context]];
+            const nextEvents = [["enter", strikethrough, context], ["enter", events[open][1], context], ["exit", events[open][1], context], ["enter", text7, context]];
             const insideSpan2 = context.parser.constructs.insideSpan.null;
             if (insideSpan2) {
               splice(nextEvents, nextEvents.length, 0, resolveAll(insideSpan2, events.slice(open + 1, index3), context));
             }
-            splice(nextEvents, nextEvents.length, 0, [["exit", text6, context], ["enter", events[index3][1], context], ["exit", events[index3][1], context], ["exit", strikethrough, context]]);
+            splice(nextEvents, nextEvents.length, 0, [["exit", text7, context], ["enter", events[index3][1], context], ["exit", events[index3][1], context], ["exit", strikethrough, context]]);
             splice(events, open - 1, index3 - open + 3, nextEvents);
             index3 = open + nextEvents.length - 2;
             break;
@@ -42988,7 +43661,7 @@ var resolveAllHighlight = /* @__PURE__ */ __name((events, context) => {
             start: { ...opener2[1].start },
             end: { ...closer[1].end }
           };
-          const text6 = {
+          const text7 = {
             type: "highlightText",
             start: { ...opener2[1].end },
             end: { ...closer[1].start }
@@ -42997,7 +43670,7 @@ var resolveAllHighlight = /* @__PURE__ */ __name((events, context) => {
             ["enter", highlight2, context],
             ["enter", opener2[1], context],
             ["exit", opener2[1], context],
-            ["enter", text6, context]
+            ["enter", text7, context]
           ];
           const insideSpan2 = context.parser.constructs.insideSpan.null;
           if (insideSpan2) {
@@ -43009,7 +43682,7 @@ var resolveAllHighlight = /* @__PURE__ */ __name((events, context) => {
             );
           }
           splice(nextEvents, nextEvents.length, 0, [
-            ["exit", text6, context],
+            ["exit", text7, context],
             ["enter", closer[1], context],
             ["exit", closer[1], context],
             ["exit", highlight2, context]
@@ -43185,10 +43858,10 @@ var handleText = /* @__PURE__ */ __name((node2, parent, state, info) => {
   });
   return head + escaped + tail;
 }, "handleText");
-function escapeText(text6, node2, state, info) {
+function escapeText(text7, node2, state, info) {
   const before = info.before.slice(-1);
   const after = info.after.slice(0, 1);
-  let value2 = `${before}${safeText(text6, state, info)}${after}`;
+  let value2 = `${before}${safeText(text7, state, info)}${after}`;
   for (const [pattern, replacement] of UNESCAPES) value2 = value2.replace(pattern, replacement);
   value2 = value2.slice(before.length, value2.length - after.length);
   if (before === "=" && value2.startsWith("=")) {
@@ -43662,10 +44335,10 @@ var MdastToDoc = class {
         out.push(node2);
         return;
       }
-      let text6 = node2.text;
-      if (kept.has(content3[index3 + 1])) text6 = text6.replace(/[ \t]+$/, "");
-      if (kept.has(content3[index3 - 1])) text6 = text6.replace(/^[ \t]+/, "");
-      if (text6) out.push(text6 === node2.text ? node2 : schema.text(text6, node2.marks));
+      let text7 = node2.text;
+      if (kept.has(content3[index3 + 1])) text7 = text7.replace(/[ \t]+$/, "");
+      if (kept.has(content3[index3 - 1])) text7 = text7.replace(/^[ \t]+/, "");
+      if (text7) out.push(text7 === node2.text ? node2 : schema.text(text7, node2.marks));
     });
     return out;
   }
@@ -43972,12 +44645,12 @@ function splitEdgeWhitespace(parent) {
   while (children3[children3.length - 1]?.type.name === "hardBreak") children3.pop();
   const pieces = [];
   for (const node2 of children3) {
-    const text6 = node2.text ?? "";
-    if (!node2.isText || isCode(node2.marks) || !text6) {
+    const text7 = node2.text ?? "";
+    if (!node2.isText || isCode(node2.marks) || !text7) {
       pieces.push({ node: node2, marks: node2.marks, space: false });
       continue;
     }
-    const [, lead = "", middle = "", trail = ""] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text6) ?? [];
+    const [, lead = "", middle = "", trail = ""] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text7) ?? [];
     for (const [part, space] of [
       [lead, true],
       [middle, false],
@@ -44009,11 +44682,11 @@ function trimBlockEdges(pieces) {
   const trim = /* @__PURE__ */ __name((index3, pattern) => {
     const piece = pieces[index3];
     if (!piece?.node.isText || isCode(piece.marks)) return false;
-    const text6 = (piece.node.text ?? "").replace(pattern, "");
-    if (text6)
-      pieces[index3] = { node: piece.node.type.schema.text(text6, piece.marks), marks: piece.marks };
+    const text7 = (piece.node.text ?? "").replace(pattern, "");
+    if (text7)
+      pieces[index3] = { node: piece.node.type.schema.text(text7, piece.marks), marks: piece.marks };
     else pieces.splice(index3, 1);
-    return !text6;
+    return !text7;
   }, "trim");
   while (trim(0, /^[ \t]+/)) ;
   while (trim(pieces.length - 1, /[ \t]+$/)) ;
@@ -44140,7 +44813,7 @@ function parseAttachmentPath(path) {
 }
 __name(parseAttachmentPath, "parseAttachmentPath");
 var startsWith = /* @__PURE__ */ __name((bytes, offset, signature) => bytes.length >= offset + signature.length && signature.every((byte, index3) => bytes[offset + index3] === byte), "startsWith");
-var ascii = /* @__PURE__ */ __name((text6) => [...text6].map((char) => char.charCodeAt(0)), "ascii");
+var ascii = /* @__PURE__ */ __name((text7) => [...text7].map((char) => char.charCodeAt(0)), "ascii");
 var AVIF_BRANDS = /* @__PURE__ */ new Set(["avif", "avis"]);
 function isAvif(bytes) {
   if (!startsWith(bytes, 4, ascii("ftyp"))) return false;
@@ -44193,8 +44866,8 @@ async function sha256Hex2(bytes) {
   return hex2;
 }
 __name(sha256Hex2, "sha256Hex");
-function sha256HexText(text6) {
-  return sha256Hex2(new Uint8Array(new TextEncoder().encode(text6)));
+function sha256HexText(text7) {
+  return sha256Hex2(new Uint8Array(new TextEncoder().encode(text7)));
 }
 __name(sha256HexText, "sha256HexText");
 
@@ -44212,26 +44885,26 @@ function sectionsOf(doc2) {
   blocks.forEach((block, index3) => {
     if (block.type.name !== "heading") return;
     const level = Number(block.attrs["level"] ?? 1);
-    const text6 = headingsOf({ type: "doc", content: [block.toJSON()] })[0]?.text ?? "";
+    const text7 = headingsOf({ type: "doc", content: [block.toJSON()] })[0]?.text ?? "";
     let end = index3 + 1;
     while (end < blocks.length) {
       const next = blocks[end];
       if (next.type.name === "heading" && Number(next.attrs["level"] ?? 1) <= level) break;
       end++;
     }
-    out.push({ heading: index3, level, text: text6, start: index3 + 1, end });
+    out.push({ heading: index3, level, text: text7, start: index3 + 1, end });
   });
   return out;
 }
 __name(sectionsOf, "sectionsOf");
 function findSection(doc2, ref2) {
-  const { level, text: text6 } = parseHeadingRef(ref2);
+  const { level, text: text7 } = parseHeadingRef(ref2);
   const all3 = sectionsOf(doc2);
   const atLevel = all3.filter((section) => level === null || section.level === level);
   const exact = atLevel.filter(
-    (section) => exactHeadingKey(section.text) === exactHeadingKey(text6)
+    (section) => exactHeadingKey(section.text) === exactHeadingKey(text7)
   );
-  const matches = exact.length ? exact : atLevel.filter((section) => headingKey(section.text) === headingKey(text6));
+  const matches = exact.length ? exact : atLevel.filter((section) => headingKey(section.text) === headingKey(text7));
   if (matches.length === 1) return { ok: true, section: matches[0] };
   return matches.length === 0 ? { ok: false, reason: "not-found", matches: all3 } : { ok: false, reason: "ambiguous", matches };
 }
@@ -44288,19 +44961,19 @@ function blocksOf(doc2) {
   return out;
 }
 __name(blocksOf, "blocksOf");
-function markdownOccurrences(text6, find, options = {}) {
+function markdownOccurrences(text7, find, options = {}) {
   if (!find) return [];
-  const skip = options.textOnly ? linkRanges(text6) : [];
+  const skip = options.textOnly ? linkRanges(text7) : [];
   const out = [];
-  let at = text6.indexOf(find);
+  let at = text7.indexOf(find);
   while (at >= 0) {
     const end = at + find.length;
     if (!skip.some(([from3, to]) => at < to && end > from3)) {
-      const start = text6.lastIndexOf("\n", at - 1) + 1;
-      const newline = text6.indexOf("\n", end);
-      out.push({ index: at, lines: text6.slice(start, newline === -1 ? text6.length : newline) });
+      const start = text7.lastIndexOf("\n", at - 1) + 1;
+      const newline = text7.indexOf("\n", end);
+      out.push({ index: at, lines: text7.slice(start, newline === -1 ? text7.length : newline) });
     }
-    at = text6.indexOf(find, end);
+    at = text7.indexOf(find, end);
   }
   return out;
 }
@@ -44318,9 +44991,9 @@ function linkRanges(markdown) {
     switch (node2.type) {
       case "link":
       case "linkReference": {
-        const text6 = node2.children.at(-1)?.position?.end.offset;
+        const text7 = node2.children.at(-1)?.position?.end.offset;
         const autolink2 = node2.type === "link" && markdown[from3] === "<";
-        out.push([autolink2 || text6 === void 0 ? from3 : text6, to]);
+        out.push([autolink2 || text7 === void 0 ? from3 : text7, to]);
         break;
       }
       case "image":
@@ -44540,7 +45213,7 @@ function stemTerm(term) {
   return out + stemmed.slice(used);
 }
 __name(stemTerm, "stemTerm");
-function tokenize(text6, options = {}) {
+function tokenize(text7, options = {}) {
   const stem = options.stem ?? true;
   const tokens = [];
   let term = "";
@@ -44550,17 +45223,17 @@ function tokenize(text6, options = {}) {
     term = "";
     start = -1;
   }, "flush");
-  for (let i = 0; i < text6.length; ) {
-    const code3 = text6.charCodeAt(i);
+  for (let i = 0; i < text7.length; ) {
+    const code3 = text7.charCodeAt(i);
     if (code3 < 128) {
       if (asciiTokenChar(code3)) {
         if (start === -1) start = i;
-        term += code3 <= 90 && code3 >= 65 ? String.fromCharCode(code3 + 32) : text6[i];
+        term += code3 <= 90 && code3 >= 65 ? String.fromCharCode(code3 + 32) : text7[i];
       } else flush(i);
       i++;
       continue;
     }
-    const cp = text6.codePointAt(i);
+    const cp = text7.codePointAt(i);
     const width = cp > 65535 ? 2 : 1;
     if (isSeparator(cp)) flush(i);
     else {
@@ -44569,7 +45242,7 @@ function tokenize(text6, options = {}) {
     }
     i += width;
   }
-  flush(text6.length);
+  flush(text7.length);
   return tokens;
 }
 __name(tokenize, "tokenize");
@@ -44632,12 +45305,12 @@ function parseQuery(input, options = {}) {
       clauses.push({ kind: "phrase", texts, ...extra });
       return;
     }
-    const text6 = texts[0];
+    const text7 = texts[0];
     const wantsPrefix = !part.negated && (starred || !part.quoted && typingLast && index3 === all3.length - 1);
     clauses.push({
       kind: "term",
-      text: text6,
-      prefix: wantsPrefix && text6.length >= MIN_PREFIX_LENGTH,
+      text: text7,
+      prefix: wantsPrefix && text7.length >= MIN_PREFIX_LENGTH,
       ...extra
     });
   });
@@ -44650,7 +45323,7 @@ function queryMatcher(query, column) {
   for (const clause of query.clauses) {
     if (clause.negated) continue;
     if (column !== void 0 && clause.column !== void 0 && clause.column !== column) continue;
-    if (clause.kind === "phrase") for (const text6 of clause.texts) exact.add(stemTerm(text6));
+    if (clause.kind === "phrase") for (const text7 of clause.texts) exact.add(stemTerm(text7));
     else {
       if (clause.prefix) prefixes.push(stemTerm(clause.text));
       else exact.add(stemTerm(clause.text));
@@ -44726,14 +45399,14 @@ __name(withCompletions, "withCompletions");
 var MATCH_START = "";
 var MATCH_END = "";
 var ELLIPSIS = "\u2026";
-function searchText(text6) {
-  return text6.includes(MATCH_START) || text6.includes(MATCH_END) ? text6.replaceAll(MATCH_START, " ").replaceAll(MATCH_END, " ") : text6;
+function searchText(text7) {
+  return text7.includes(MATCH_START) || text7.includes(MATCH_END) ? text7.replaceAll(MATCH_START, " ").replaceAll(MATCH_END, " ") : text7;
 }
 __name(searchText, "searchText");
 function snippet(raw, matches, size2 = 16) {
-  const text6 = searchText(raw);
-  const tokens = tokenize(text6);
-  if (tokens.length === 0) return text6.slice(0, 200);
+  const text7 = searchText(raw);
+  const tokens = tokenize(text7);
+  if (tokens.length === 0) return text7.slice(0, 200);
   const hits = tokens.map((token2) => matches(token2.term));
   let best = 0;
   let bestCount = -1;
@@ -44761,24 +45434,24 @@ function snippet(raw, matches, size2 = 16) {
   for (let i = start; i <= end; i++) {
     const token2 = tokens[i];
     if (!hits[i]) continue;
-    out += text6.slice(at, token2.start) + MATCH_START + text6.slice(token2.start, token2.end) + MATCH_END;
+    out += text7.slice(at, token2.start) + MATCH_START + text7.slice(token2.start, token2.end) + MATCH_END;
     at = token2.end;
   }
-  out += text6.slice(at, tokens[end].end);
+  out += text7.slice(at, tokens[end].end);
   if (end < tokens.length - 1) out += ELLIPSIS;
   return out;
 }
 __name(snippet, "snippet");
 function highlight(raw, matches) {
-  const text6 = searchText(raw);
+  const text7 = searchText(raw);
   let out = "";
   let at = 0;
-  for (const token2 of tokenize(text6)) {
+  for (const token2 of tokenize(text7)) {
     if (!matches(token2.term)) continue;
-    out += text6.slice(at, token2.start) + MATCH_START + text6.slice(token2.start, token2.end) + MATCH_END;
+    out += text7.slice(at, token2.start) + MATCH_START + text7.slice(token2.start, token2.end) + MATCH_END;
     at = token2.end;
   }
-  return out + text6.slice(at);
+  return out + text7.slice(at);
 }
 __name(highlight, "highlight");
 
@@ -44824,10 +45497,10 @@ function noteSections(doc2) {
   for (const block of doc2.content ?? []) {
     if (block.type === "heading") {
       const level = Number(block.attrs?.["level"] ?? 1);
-      const text6 = inlineText3(block);
+      const text7 = inlineText3(block);
       while (trail.length > 0 && trail.at(-1).level >= level) trail.pop();
-      trail.push({ level, text: text6 });
-      sections.push({ heading: text6, path: trail.map((entry) => entry.text), lines: [] });
+      trail.push({ level, text: text7 });
+      sections.push({ heading: text7, path: trail.map((entry) => entry.text), lines: [] });
       continue;
     }
     blockLines(block, sections.at(-1).lines);
@@ -44866,7 +45539,7 @@ function fuseHybrid(textHits, meaningHits, floor2) {
   const fused = reciprocalRankFusion([
     textHits.map((hit) => hit.id),
     meaningHits.map((hit) => hit.id)
-  ]).map(({ id: id2 }) => ({ id: id2, text: byText.get(id2), meaning: byMeaning.get(id2) })).filter(({ text: text6, meaning }) => text6 !== void 0 || (meaning?.score ?? -Infinity) >= floor2);
+  ]).map(({ id: id2 }) => ({ id: id2, text: byText.get(id2), meaning: byMeaning.get(id2) })).filter(({ text: text7, meaning }) => text7 !== void 0 || (meaning?.score ?? -Infinity) >= floor2);
   const inTitle = /* @__PURE__ */ __name((hit) => hit.text?.titleHighlighted?.includes(MATCH_START) ?? false, "inTitle");
   return [...fused.filter(inTitle), ...fused.filter((hit) => !inTitle(hit))];
 }
@@ -44921,28 +45594,28 @@ function setFrontmatterTag(doc2, raw, on, origin = null) {
 }
 __name(setFrontmatterTag, "setFrontmatterTag");
 function blockText(node2) {
-  let text6 = "";
+  let text7 = "";
   const runs = [];
   const children3 = [];
   for (const op of node2.children ?? []) {
     if (typeof op.insert === "string") {
-      runs.push({ start: text6.length, format: op.format ?? null });
-      text6 += isCode2(op.format) ? " ".repeat(op.insert.length) : op.insert;
+      runs.push({ start: text7.length, format: op.format ?? null });
+      text7 += isCode2(op.format) ? " ".repeat(op.insert.length) : op.insert;
     } else if (Array.isArray(op.insert)) {
       for (const child2 of op.insert) {
-        children3.push({ index: text6.length, node: child2 });
-        text6 += " ";
+        children3.push({ index: text7.length, node: child2 });
+        text7 += " ";
       }
     }
   }
-  return { text: text6, runs, children: children3 };
+  return { text: text7, runs, children: children3 };
 }
 __name(blockText, "blockText");
 function proseRuns(node2, out) {
   if (node2.name && CODE_BLOCKS.has(node2.name)) return;
-  const { text: text6, children: children3 } = blockText(node2);
+  const { text: text7, children: children3 } = blockText(node2);
   for (const child2 of children3) proseRuns(child2.node, out);
-  if (text6.trim()) out.push(text6);
+  if (text7.trim()) out.push(text7);
 }
 __name(proseRuns, "proseRuns");
 function bodyTags(doc2) {
@@ -45003,24 +45676,24 @@ function changeTagInDoc(doc2, change, origin = null) {
         });
       }
     }, "visit");
-    const renames = /* @__PURE__ */ __name((text6) => inlineTagEdits(text6, from3, to ?? from3, nested).map((edit2) => ({ ...edit2, after: "" })), "renames");
+    const renames = /* @__PURE__ */ __name((text7) => inlineTagEdits(text7, from3, to ?? from3, nested).map((edit2) => ({ ...edit2, after: "" })), "renames");
     visit4(doc2.get(NOTE_ROOT), void 0);
   }, origin);
   return removed.length + inline2.length > 0 ? { removed, added, inline: inline2 } : null;
 }
 __name(changeTagInDoc, "changeTagInDoc");
-function inlineTagRemovals(text6, tag, nested) {
-  return inlineTagRanges(text6).filter((range) => range.tag === tag || nested && range.tag.startsWith(`${tag}/`)).map((range) => ({
+function inlineTagRemovals(text7, tag, nested) {
+  return inlineTagRanges(text7).filter((range) => range.tag === tag || nested && range.tag.startsWith(`${tag}/`)).map((range) => ({
     index: range.index,
     length: 1,
     text: "",
-    after: text6.slice(range.index + 1, range.index + range.length)
+    after: text7.slice(range.index + 1, range.index + range.length)
   }));
 }
 __name(inlineTagRemovals, "inlineTagRemovals");
 
 // ../../node_modules/.pnpm/@y+prosemirror@2.0.0-15_@y+protocols@1.0.6-rc.1_@y+y@14.0.0-rc.29__prosemirror-model@1._7bb76cc71b0059e1ac43ab6f685c0c39/node_modules/@y/prosemirror/src/utils.js
-var hashOfJSON = /* @__PURE__ */ __name((json2) => toBase64(fingerprint(StandardIrreducible32, encodeAny(json2))), "hashOfJSON");
+var hashOfJSON = /* @__PURE__ */ __name((json2) => toBase642(fingerprint(StandardIrreducible32, encodeAny(json2))), "hashOfJSON");
 
 // ../../node_modules/.pnpm/@y+prosemirror@2.0.0-15_@y+protocols@1.0.6-rc.1_@y+y@14.0.0-rc.29__prosemirror-model@1._7bb76cc71b0059e1ac43ab6f685c0c39/node_modules/@y/prosemirror/src/sync-utils.js
 var $prosemirrorDelta = $delta({ name: $string, attrs: $record($string, $any), text: true, recursiveChildren: true });
@@ -47113,12 +47786,12 @@ function textLines(node2, out) {
 }
 __name(textLines, "textLines");
 function textOf(node2) {
-  let text6 = "";
+  let text7 = "";
   for (const op of node2.children ?? []) {
-    if (typeof op.insert === "string") text6 += op.insert;
-    else if (Array.isArray(op.insert)) for (const child2 of op.insert) text6 += textOf(child2);
+    if (typeof op.insert === "string") text7 += op.insert;
+    else if (Array.isArray(op.insert)) for (const child2 of op.insert) text7 += textOf(child2);
   }
-  return text6;
+  return text7;
 }
 __name(textOf, "textOf");
 function emptyDoc() {
@@ -47227,8 +47900,8 @@ __name(ensureWriter, "ensureWriter");
 
 // ../../packages/git-notebook/src/sessions.ts
 var sessionKey = /* @__PURE__ */ __name((session) => `${session.client}\0${session.session}`, "sessionKey");
-var clean = /* @__PURE__ */ __name((text6, max2) => text6.replace(/[^A-Za-z0-9._:-]/g, "").slice(0, max2), "clean");
-var cleanClient = /* @__PURE__ */ __name((text6) => text6.replace(/["\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Agent", "cleanClient");
+var clean = /* @__PURE__ */ __name((text7, max2) => text7.replace(/[^A-Za-z0-9._:-]/g, "").slice(0, max2), "clean");
+var cleanClient = /* @__PURE__ */ __name((text7) => text7.replace(/["\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Agent", "cleanClient");
 function sessionTrailers(sessions) {
   return sessions.map((each) => {
     const id2 = clean(each.session, 80) || "unknown";
@@ -47586,8 +48259,8 @@ var changedSince = /* @__PURE__ */ __name((message2) => ({
 }), "changedSince");
 function shownValue(value2) {
   if (value2 === null || value2 === void 0) return "its default";
-  const text6 = typeof value2 === "string" ? `\u201C${value2}\u201D` : JSON.stringify(value2);
-  return text6.length > 60 ? `${text6.slice(0, 57)}\u2026` : text6;
+  const text7 = typeof value2 === "string" ? `\u201C${value2}\u201D` : JSON.stringify(value2);
+  return text7.length > 60 ? `${text7.slice(0, 57)}\u2026` : text7;
 }
 __name(shownValue, "shownValue");
 var activityId = /* @__PURE__ */ __name((commit) => Number.parseInt(commit.slice(0, 13), 16), "activityId");
@@ -48293,14 +48966,14 @@ __name(actorLabel, "actorLabel");
 // ../../packages/core/src/invisible.ts
 var KEPT = /\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,30}\u{E007F}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)+/gu;
 var INVISIBLE = /(?!\u200C)[\p{Cf}\u2028\u2029]/gu;
-function stripInvisible(text6, by = "") {
+function stripInvisible(text7, by = "") {
   let out = "";
   let from3 = 0;
-  for (const match of text6.matchAll(KEPT)) {
-    out += text6.slice(from3, match.index).replace(INVISIBLE, by) + match[0];
+  for (const match of text7.matchAll(KEPT)) {
+    out += text7.slice(from3, match.index).replace(INVISIBLE, by) + match[0];
     from3 = match.index + match[0].length;
   }
-  return out + text6.slice(from3).replace(INVISIBLE, by);
+  return out + text7.slice(from3).replace(INVISIBLE, by);
 }
 __name(stripInvisible, "stripInvisible");
 
@@ -48335,21 +49008,21 @@ function noteName(title) {
   return trimEdges(cutToChars(sanitizeName(title), MAX_NOTE_NAME_CHARS)) || "Untitled";
 }
 __name(noteName, "noteName");
-function cutToChars(text6, max2) {
-  if (text6.length <= max2) return text6;
+function cutToChars(text7, max2) {
+  if (text7.length <= max2) return text7;
   let out = "";
-  for (const char of text6) {
+  for (const char of text7) {
     if (out.length + char.length > max2) break;
     out += char;
   }
   return out;
 }
 __name(cutToChars, "cutToChars");
-function cutToBytes(text6, max2) {
-  if (encoder3.encode(text6).byteLength <= max2) return text6;
+function cutToBytes(text7, max2) {
+  if (encoder3.encode(text7).byteLength <= max2) return text7;
   let out = "";
   let bytes = 0;
-  for (const char of text6) {
+  for (const char of text7) {
     const size2 = encoder3.encode(char).byteLength;
     if (bytes + size2 > max2) break;
     out += char;
@@ -48393,8 +49066,8 @@ function cutName(base, id2, max2, attempt = 0) {
   return `${head}~${shortHash(attempt === 0 ? id2 : `${id2}#${attempt}`)}`;
 }
 __name(cutName, "cutName");
-function shortHash(text6) {
-  return fnv1a(text6).toString(36).padStart(7, "0").slice(-6);
+function shortHash(text7) {
+  return fnv1a(text7).toString(36).padStart(7, "0").slice(-6);
 }
 __name(shortHash, "shortHash");
 function assignFolders(folders, previous3, reserved = () => false) {
@@ -48852,34 +49525,6 @@ function renderSet(input) {
 }
 __name(renderSet, "renderSet");
 
-// ../../packages/git-notebook/src/transport.ts
-var GitTransportError = class extends Error {
-  constructor(code3, message2, hostMessage) {
-    super(message2);
-    this.code = code3;
-    this.hostMessage = hostMessage;
-    this.name = "GitTransportError";
-  }
-  code;
-  hostMessage;
-  static {
-    __name(this, "GitTransportError");
-  }
-};
-var GitRefused = class extends Error {
-  constructor(code3, message2, hostMessage) {
-    super(message2);
-    this.code = code3;
-    this.hostMessage = hostMessage;
-    this.name = "GitRefused";
-  }
-  code;
-  hostMessage;
-  static {
-    __name(this, "GitRefused");
-  }
-};
-
 // ../../packages/git-notebook/src/engine/copies.ts
 function withheldCopies(replica) {
   return replica.state.withheld;
@@ -48973,11 +49618,11 @@ function dropOrphans(replica, log, unpushed) {
 }
 __name(dropOrphans, "dropOrphans");
 function base64(bytes) {
-  let text6 = "";
+  let text7 = "";
   for (let at = 0; at < bytes.length; at += 32768) {
-    text6 += String.fromCharCode(...bytes.subarray(at, at + 32768));
+    text7 += String.fromCharCode(...bytes.subarray(at, at + 32768));
   }
-  return btoa(text6);
+  return btoa(text7);
 }
 __name(base64, "base64");
 
@@ -50710,320 +51355,14 @@ var NotebookOps = class {
   }
 };
 
-// ../../packages/git-notebook/src/github.ts
-var COMPARE_FILE_LIMIT = 300;
-var LOG_MAX_COMMITS = 1e3;
-var PAGE = 100;
-var encodePath = /* @__PURE__ */ __name((path) => path.split("/").map(encodeURIComponent).join("/"), "encodePath");
-function toBase642(bytes) {
-  let text6 = "";
-  for (let i = 0; i < bytes.length; i += 32768) {
-    text6 += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  }
-  return btoa(text6);
-}
-__name(toBase642, "toBase64");
-function fromBase64(text6) {
-  const raw = atob(text6.replace(/\s/g, ""));
-  const out = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
-  return out;
-}
-__name(fromBase64, "fromBase64");
-var GitHubTransport = class {
-  constructor(options) {
-    this.options = options;
-    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(options.repository)) {
-      throw new GitTransportError("not_found", `Not a GitHub repository: ${options.repository}`);
-    }
-    if (options.root && !options.root.endsWith("/")) {
-      throw new GitTransportError("git", `A notebook directory ends with /: ${options.root}`);
-    }
-    this.root = options.root;
-    this.api = (options.api ?? "https://api.github.com").replace(/\/$/, "");
-    this.call = options.fetch ?? ((input, init) => fetch(input, init));
-  }
-  options;
-  static {
-    __name(this, "GitHubTransport");
-  }
-  root;
-  api;
-  call;
-  blobs = /* @__PURE__ */ new Map();
-  listed = null;
-  trees = /* @__PURE__ */ new Map();
-  stats = { requests: 0, blobReads: 0 };
-  get repo() {
-    return `${this.api}/repos/${this.options.repository}`;
-  }
-  /** One API call: the response when its status is in `ok`, else a typed error. */
-  async request(path, init = {}, ok4 = [200, 201]) {
-    const token2 = await this.options.token();
-    const headers3 = {
-      authorization: `Bearer ${token2}`,
-      accept: init.accept ?? "application/vnd.github+json",
-      "x-github-api-version": "2022-11-28",
-      "user-agent": "penmoss-relay"
-    };
-    if (init.body !== void 0) headers3["content-type"] = "application/json";
-    let response;
-    this.stats.requests++;
-    try {
-      response = await this.call(path.startsWith("http") ? path : `${this.repo}${path}`, {
-        method: init.method ?? "GET",
-        headers: headers3,
-        ...init.body !== void 0 ? { body: JSON.stringify(init.body) } : {}
-      });
-    } catch (error) {
-      throw new GitTransportError(
-        "network",
-        `GitHub could not be reached: ${error instanceof Error ? error.message : String(error)}`
-      );
-    }
-    if (ok4.includes(response.status)) return response;
-    throw await this.failure(response);
-  }
-  async failure(response) {
-    const text6 = await response.text().catch(() => "");
-    let message2 = text6;
-    try {
-      const parsed = JSON.parse(text6);
-      if (typeof parsed.message === "string") message2 = parsed.message;
-    } catch {
-    }
-    const said = message2.slice(0, 500);
-    let code3 = "git";
-    if (response.status === 401) code3 = "auth";
-    else if (response.status === 403 && /rate limit/i.test(message2)) code3 = "network";
-    else if (response.status === 403) code3 = "auth";
-    else if (response.status === 404) code3 = "not_found";
-    else if (response.status >= 500) code3 = "network";
-    else if (/protected branch/i.test(message2)) code3 = "protected";
-    else if (/rule|secret/i.test(message2)) code3 = "rules";
-    return new GitTransportError(code3, `GitHub answered ${response.status}: ${said}`, said);
-  }
-  async json(path) {
-    return await (await this.request(path)).json();
-  }
-  async fetch() {
-    const response = await this.request(
-      `/git/ref/heads/${encodePath(this.options.branch)}`,
-      {},
-      [200, 404, 409]
-    );
-    if (response.status !== 200) {
-      await response.body?.cancel();
-      if (response.status === 404) await (await this.request("")).body?.cancel();
-      return null;
-    }
-    const ref2 = await response.json();
-    return typeof ref2.object?.sha === "string" ? ref2.object.sha : null;
-  }
-  async treeOf(commit) {
-    const known = this.trees.get(commit);
-    if (known) return known;
-    const data = await this.json(`/git/commits/${commit}`);
-    this.trees.set(commit, data.tree.sha);
-    return data.tree.sha;
-  }
-  async listing(head) {
-    if (this.listed?.head === head) return this.listed;
-    const tree = await this.treeOf(head);
-    const data = await this.json(
-      `/git/trees/${tree}?recursive=1`
-    );
-    if (data.truncated) {
-      throw new GitTransportError(
-        "git",
-        "The repository is too large for GitHub to list in one call; the relay cannot serve it."
-      );
-    }
-    const files = /* @__PURE__ */ new Map();
-    for (const entry of data.tree) {
-      if (entry.type === "blob" && entry.path.startsWith(this.root)) {
-        files.set(entry.path, { sha: entry.sha, size: entry.size ?? 0 });
-      }
-    }
-    this.listed = { head, tree, files };
-    return this.listed;
-  }
-  async list(head) {
-    const { files } = await this.listing(head);
-    return new Map([...files].map(([path, file]) => [path, file.sha]));
-  }
-  async sizes(head, paths) {
-    const { files } = await this.listing(head);
-    const out = /* @__PURE__ */ new Map();
-    for (const path of paths) {
-      const file = files.get(path);
-      if (file) out.set(path, file.size);
-    }
-    return out;
-  }
-  async changed(from3, to) {
-    const response = await this.request(
-      `/compare/${from3}...${to}?per_page=${PAGE}`,
-      {},
-      [200, 404]
-    );
-    if (response.status === 404) {
-      await response.body?.cancel();
-      return null;
-    }
-    const data = await response.json();
-    if (data.status !== "ahead" && data.status !== "identical") return null;
-    const files = data.files ?? [];
-    if (files.length >= COMPARE_FILE_LIMIT) return null;
-    const out = /* @__PURE__ */ new Set();
-    for (const file of files) {
-      out.add(file.filename);
-      if (file.previous_filename) out.add(file.previous_filename);
-    }
-    return [...out].filter((path) => path.startsWith(this.root)).sort();
-  }
-  async blob(sha) {
-    const held = this.blobs.get(sha);
-    if (held) return held;
-    this.stats.blobReads++;
-    const data = await this.json(`/git/blobs/${sha}`);
-    const bytes = data.encoding === "base64" ? fromBase64(data.content) : new TextEncoder().encode(data.content);
-    this.blobs.set(sha, bytes);
-    return bytes;
-  }
-  async read(head, paths) {
-    const { files } = await this.listing(head);
-    const wanted = paths.flatMap((path) => {
-      const file = files.get(path);
-      return file ? [[path, file.sha]] : [];
-    });
-    const out = /* @__PURE__ */ new Map();
-    let next = 0;
-    const worker = /* @__PURE__ */ __name(async () => {
-      while (next < wanted.length) {
-        const [path, sha] = wanted[next++];
-        out.set(path, await this.blob(sha));
-      }
-    }, "worker");
-    await Promise.all(
-      Array.from({ length: Math.min(this.options.concurrency ?? 8, wanted.length) }, worker)
-    );
-    return out;
-  }
-  async commit(head, changes, message2) {
-    for (const path of changes.keys()) {
-      if (!path.startsWith(this.root) || path.split("/").some((p) => p === ".." || p === "")) {
-        throw new GitTransportError(
-          "git",
-          `Refusing to write outside ${this.root || "/"}: ${path}`
-        );
-      }
-    }
-    const before = head ? await this.listing(head) : null;
-    const entries = [];
-    for (const [path, bytes] of changes) {
-      if (bytes === null) {
-        if (before?.files.has(path))
-          entries.push({ path, mode: "100644", type: "blob", sha: null });
-        continue;
-      }
-      const made = await (await this.request("/git/blobs", {
-        method: "POST",
-        body: { content: toBase642(bytes), encoding: "base64" }
-      })).json();
-      this.blobs.set(made.sha, bytes.slice());
-      if (before?.files.get(path)?.sha === made.sha) continue;
-      entries.push({ path, mode: "100644", type: "blob", sha: made.sha });
-    }
-    if (head && entries.length === 0) return null;
-    const tree = await (await this.request("/git/trees", {
-      method: "POST",
-      body: { ...before ? { base_tree: before.tree } : {}, tree: entries }
-    })).json();
-    if (before && tree.sha === before.tree) return null;
-    const author = typeof this.options.author === "function" ? await this.options.author() : this.options.author;
-    const commit = await (await this.request("/git/commits", {
-      method: "POST",
-      body: {
-        message: message2,
-        tree: tree.sha,
-        parents: head ? [head] : [],
-        author: {
-          name: author.name,
-          email: author.email,
-          date: new Date((this.options.clock ?? Date.now)()).toISOString()
-        }
-      }
-    })).json();
-    this.trees.set(commit.sha, tree.sha);
-    return commit.sha;
-  }
-  async push(commit) {
-    const branch = encodePath(this.options.branch);
-    const update = await this.request(
-      `/git/refs/heads/${branch}`,
-      { method: "PATCH", body: { sha: commit, force: false } },
-      [200, 422]
-    );
-    if (update.status === 200) {
-      await update.body?.cancel();
-      return "pushed";
-    }
-    const refusal = await this.failure(update);
-    if (/fast.?forward/i.test(refusal.message)) return "rejected";
-    if (!/reference does not exist|not found/i.test(refusal.message)) throw refusal;
-    const made = await this.request(
-      "/git/refs",
-      { method: "POST", body: { ref: `refs/heads/${this.options.branch}`, sha: commit } },
-      [201, 422]
-    );
-    if (made.status === 201) {
-      await made.body?.cancel();
-      return "pushed";
-    }
-    const exists = await this.failure(made);
-    if (/already exists/i.test(exists.message)) return "rejected";
-    throw exists;
-  }
-  async log(options = {}) {
-    const head = await this.fetch();
-    if (!head) return [];
-    const limit = options.limit ?? LOG_MAX_COMMITS;
-    const paths = options.paths ?? (this.root ? [this.root.slice(0, -1)] : [void 0]);
-    const seen = /* @__PURE__ */ new Map();
-    for (const path of paths) {
-      for (let page2 = 1; (page2 - 1) * PAGE < limit; page2++) {
-        const query = new URLSearchParams({
-          sha: head,
-          per_page: String(Math.min(PAGE, limit)),
-          page: String(page2)
-        });
-        if (path) query.set("path", path);
-        const commits = await this.json(`/commits?${query}`);
-        for (const each of commits) {
-          seen.set(each.sha, {
-            id: each.sha,
-            parents: each.parents.map((parent) => parent.sha),
-            author: { name: each.commit.author.name, email: each.commit.author.email },
-            at: Date.parse(each.commit.author.date),
-            message: each.commit.message.trimEnd()
-          });
-        }
-        if (commits.length < Math.min(PAGE, limit)) break;
-      }
-    }
-    return [...seen.values()].sort((a, b) => b.at - a.at).slice(0, limit);
-  }
-};
-
 // ../../packages/core/src/note-ref.ts
 var ALPHABET3 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 var ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 var NOTE_REF_LENGTH = 8;
 var NOTEBOOK_TAG_LENGTH = 4;
 var SHORT = /^([0-9A-Z]{4})-([0-9A-Z]{8}|[0-9A-Z]{26})$/;
-function normalise(text6) {
-  return text6.trim().toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
+function normalise(text7) {
+  return text7.trim().toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
 }
 __name(normalise, "normalise");
 function notebookTag(notebookId) {
@@ -51081,8 +51420,8 @@ function readDescription(doc2) {
   return typeof value2 === "string" && value2.trim() !== "" ? value2 : null;
 }
 __name(readDescription, "readDescription");
-function setHandDescription(doc2, text6, options = {}, origin = null) {
-  const clean2 = text6.replace(/\s+/g, " ").trim();
+function setHandDescription(doc2, text7, options = {}, origin = null) {
+  const clean2 = text7.replace(/\s+/g, " ").trim();
   const meta = doc2.get(NOTE_META);
   doc2.transact(() => {
     if (clean2 === "") {
@@ -51204,8 +51543,8 @@ __name(withMarkdown, "withMarkdown");
 // ../../packages/model/src/edit-engine.ts
 var fail = /* @__PURE__ */ __name((status, code3, message2, details) => ({ ok: false, status, code: code3, message: message2, ...details ? { details } : {} }), "fail");
 var MAX_CONFLICT_TEXT = 4e3;
-function clip2(text6) {
-  return text6.length > MAX_CONFLICT_TEXT ? `${text6.slice(0, MAX_CONFLICT_TEXT)}\u2026` : text6;
+function clip2(text7) {
+  return text7.length > MAX_CONFLICT_TEXT ? `${text7.slice(0, MAX_CONFLICT_TEXT)}\u2026` : text7;
 }
 __name(clip2, "clip");
 function headingRefs(body) {
@@ -51348,11 +51687,11 @@ function planOp(live, op, links) {
       if (!op.find) return fail(400, "invalid_request", "find must not be empty");
       const body = noteBody(live);
       if (!body) return unsupportedContent(live);
-      const text6 = bodyText2(body, links);
+      const text7 = bodyText2(body, links);
       const textOnly = (op.scope ?? "text") === "text";
-      const found2 = markdownOccurrences(text6, op.find, { textOnly });
+      const found2 = markdownOccurrences(text7, op.find, { textOnly });
       if (found2.length === 0) {
-        const inLinks = textOnly && markdownOccurrences(text6, op.find).length > 0;
+        const inLinks = textOnly && markdownOccurrences(text7, op.find).length > 0;
         return fail(
           422,
           "text_not_found",
@@ -51367,7 +51706,7 @@ function planOp(live, op, links) {
           { occurrences: found2.length }
         );
       }
-      const next = spliceAll(text6, op.all ? found2 : found2.slice(0, 1), op);
+      const next = spliceAll(text7, op.all ? found2 : found2.slice(0, 1), op);
       const parsed = parseMarkdown(next, { links });
       if (parsed.frontmatter) {
         return fail(
@@ -51432,14 +51771,14 @@ function planOp(live, op, links) {
   }
 }
 __name(planOp, "planOp");
-function spliceAll(text6, at, op) {
+function spliceAll(text7, at, op) {
   let out = "";
   let from3 = 0;
   for (const { index: index3 } of at) {
-    out += text6.slice(from3, index3) + op.replace;
+    out += text7.slice(from3, index3) + op.replace;
     from3 = index3 + op.find.length;
   }
-  return out + text6.slice(from3);
+  return out + text7.slice(from3);
 }
 __name(spliceAll, "spliceAll");
 function validTags(raw) {
@@ -52874,8 +53213,8 @@ var LocalSearchIndex = class _LocalSearchIndex {
     const counts = /* @__PURE__ */ new Map();
     const words = /* @__PURE__ */ new Set();
     let length3 = 0;
-    columns.forEach((text6, column) => {
-      for (const { term: word } of tokenize(text6, { stem: false })) {
+    columns.forEach((text7, column) => {
+      for (const { term: word } of tokenize(text7, { stem: false })) {
         const term = stemTerm(word);
         let perColumn = counts.get(term);
         if (!perColumn) counts.set(term, perColumn = FTS_COLUMNS.map(() => 0));
@@ -52903,8 +53242,8 @@ var LocalSearchIndex = class _LocalSearchIndex {
     if (number === void 0) return;
     const entry = this.entries.get(number);
     const words = /* @__PURE__ */ new Set();
-    for (const text6 of entry.columns) {
-      for (const { term: word } of tokenize(text6, { stem: false })) {
+    for (const text7 of entry.columns) {
+      for (const { term: word } of tokenize(text7, { stem: false })) {
         words.add(word);
         const term = stemTerm(word);
         const postings = this.terms.get(term);
@@ -53061,7 +53400,7 @@ var LocalSearchIndex = class _LocalSearchIndex {
       if (!postings.every((list4) => list4.has(number))) continue;
       let columns = cache.get(number);
       if (!columns) {
-        columns = this.entries.get(number).columns.map((text6) => tokenize(text6).map((token2) => token2.term));
+        columns = this.entries.get(number).columns.map((text7) => tokenize(text7).map((token2) => token2.term));
         cache.set(number, columns);
       }
       let f = 0;
@@ -53557,17 +53896,17 @@ var NOTEBOOK_SETTING_KEYS = [
 ];
 var TEMPLATE_MAX_CHARS = 1e4;
 var encoder5 = new TextEncoder();
-var utf8 = /* @__PURE__ */ __name((text6) => encoder5.encode(text6).byteLength, "utf8");
-function readPart(text6, offset, maxBytes = READ_PART_BYTES) {
-  const window2 = text6.slice(offset, offset + maxBytes);
+var utf8 = /* @__PURE__ */ __name((text7) => encoder5.encode(text7).byteLength, "utf8");
+function readPart(text7, offset, maxBytes = READ_PART_BYTES) {
+  const window2 = text7.slice(offset, offset + maxBytes);
   const { read } = encoder5.encodeInto(window2, new Uint8Array(maxBytes));
-  if (offset + read >= text6.length) return { text: window2.slice(0, read), nextOffset: null };
+  if (offset + read >= text7.length) return { text: window2.slice(0, read), nextOffset: null };
   const lineEnd = window2.lastIndexOf("\n", read - 1);
   const end = lineEnd >= read / 2 ? lineEnd + 1 : read;
   return { text: window2.slice(0, end), nextOffset: offset + end };
 }
 __name(readPart, "readPart");
-var nocase = /* @__PURE__ */ __name((text6) => text6.replace(/[A-Z]/g, (c) => c.toLowerCase()), "nocase");
+var nocase = /* @__PURE__ */ __name((text7) => text7.replace(/[A-Z]/g, (c) => c.toLowerCase()), "nocase");
 var LocalNotebook = class {
   constructor(ops, clock = Date.now, commitNow, served = {}) {
     this.ops = ops;
@@ -53744,7 +54083,7 @@ var LocalNotebook = class {
     const { doc: doc2, info } = this.notes.require(id2);
     const state = readNoteState(doc2);
     const links = this.notes.resolver(doc2);
-    let text6 = bodyText2(state.body, links);
+    let text7 = bodyText2(state.body, links);
     let heading2;
     if (options.heading !== void 0 && state.unsupported) {
       throw new LocalError(
@@ -53768,19 +54107,19 @@ var LocalNotebook = class {
       const { section } = lookup2;
       const blocks = [];
       for (let i = section.heading; i < section.end; i++) blocks.push(state.body.child(i));
-      text6 = bodyText2(state.body.type.create(state.body.attrs, blocks), links);
+      text7 = bodyText2(state.body.type.create(state.body.attrs, blocks), links);
       heading2 = `${"#".repeat(section.level)} ${section.text}`;
     }
     const offset = options.offset ?? 0;
-    if (offset > text6.length) {
+    if (offset > text7.length) {
       throw new LocalError(
         422,
         "offset_past_end",
-        `offset ${offset} is past the end of the text (${text6.length} characters)`,
-        { length: text6.length }
+        `offset ${offset} is past the end of the text (${text7.length} characters)`,
+        { length: text7.length }
       );
     }
-    const part = readPart(text6, offset, options.maxBytes ?? READ_PART_BYTES);
+    const part = readPart(text7, offset, options.maxBytes ?? READ_PART_BYTES);
     return {
       id: id2,
       title: state.title,
@@ -53793,7 +54132,7 @@ var LocalNotebook = class {
       ...heading2 === void 0 ? {} : { heading: heading2 },
       text: part.text,
       offset,
-      length: text6.length,
+      length: text7.length,
       nextOffset: part.nextOffset,
       ...state.unsupported ? { notice: unsupportedNotice(state.unsupported) } : {}
     };
@@ -54199,7 +54538,7 @@ var LocalNotebook = class {
     return this.comments.changeComments(id2, change);
   }
 };
-var markdownMarks = /* @__PURE__ */ __name((text6) => text6.replaceAll(MATCH_START, "**").replaceAll(MATCH_END, "**"), "markdownMarks");
+var markdownMarks = /* @__PURE__ */ __name((text7) => text7.replaceAll(MATCH_START, "**").replaceAll(MATCH_END, "**"), "markdownMarks");
 function propertiesOp(input) {
   const keys3 = Object.keys(input).filter((key) => input[key] !== void 0);
   const unknown2 = keys3.filter((key) => !SETTABLE_PROPERTIES.includes(key));
@@ -57945,11 +58284,11 @@ var LocalMcpServer = class {
   /** This process's own session id, for a client that names none (A1583). */
   ownSession = `penmoss-${ulid()}`;
   /** One line of stdio: the reply to send (a line of JSON), or null for none. */
-  async line(text6) {
-    if (!text6.trim()) return null;
+  async line(text7) {
+    if (!text7.trim()) return null;
     let message2;
     try {
-      message2 = JSON.parse(text6);
+      message2 = JSON.parse(text7);
     } catch {
       return JSON.stringify(rpcError(null, PARSE_ERROR, "Parse error"));
     }
@@ -58127,9 +58466,9 @@ Each event also says which notebook its thread is in (notebook="\u2026"); the no
 function result(outcome) {
   if ("error" in outcome)
     return { content: [{ type: "text", text: outcome.error }], isError: true };
-  const text6 = outcome.text ?? [JSON.stringify(outcome.data)];
+  const text7 = outcome.text ?? [JSON.stringify(outcome.data)];
   return {
-    content: text6.map((part) => ({ type: "text", text: part })),
+    content: text7.map((part) => ({ type: "text", text: part })),
     structuredContent: outcome.data
   };
 }
@@ -58367,8 +58706,8 @@ var Copy = class {
   get info() {
     return this.open?.engine.info ?? null;
   }
-  log(text6) {
-    this.relay.log(`relay: ${this.place.repository}: ${text6}`);
+  log(text7) {
+    this.relay.log(`relay: ${this.place.repository}: ${text7}`);
   }
   /** One thing at a time, on this copy. With `waitMs`, a queue not free in time is busy. */
   exclusive(run, busy) {
@@ -58713,6 +59052,8 @@ var Relay = class {
 
 // src/index.ts
 var PENDING_ADD_MS = 15 * 6e4;
+var PENDING = "pending-add:";
+var SCAN_BRANCHES = 8;
 var RelayNotebook = class extends DurableObject {
   static {
     __name(this, "RelayNotebook");
@@ -58735,7 +59076,7 @@ var RelayNotebook = class extends DurableObject {
     this.built = "problem" in config ? config : new Relay(config, {
       blobs: this.blobs,
       scheduleSync: /* @__PURE__ */ __name((at) => this.ctx.storage.setAlarm(at), "scheduleSync"),
-      log: /* @__PURE__ */ __name((text6) => console.log(text6), "log")
+      log: /* @__PURE__ */ __name((text7) => console.log(text7), "log")
     });
     return this.built;
   }
@@ -58786,42 +59127,142 @@ var RelayNotebook = class extends DurableObject {
     const relay = this.relay();
     return "problem" in relay ? [] : relay.rows();
   }
-  async reachable() {
+  /** Where the App can be installed on more repositories, or null without an App. */
+  installUrl() {
     const app = readApp(this.blobs);
-    if (!app) return [];
-    const basics = this.basics();
-    const tokens = new AppTokens({
+    return Promise.resolve(app ? `${app.htmlUrl.replace(/\/+$/, "")}/installations/new` : null);
+  }
+  browse() {
+    return new GitHubBrowse({
+      api: this.basics().api,
+      // Workers take only `follow` or `manual`: a redirect comes back as an answer GitHubBrowse
+      // refuses, so the token is still never carried to it.
+      fetch: /* @__PURE__ */ __name((url, init) => fetch(url, { ...init, redirect: "manual" }), "fetch")
+    });
+  }
+  appTokens() {
+    const app = readApp(this.blobs);
+    if (!app) return null;
+    return new AppTokens({
       app: credentialsOf(app),
-      api: basics.api,
+      api: this.basics().api,
       fetch: /* @__PURE__ */ __name((input, init) => fetch(input, init), "fetch")
     });
-    return tokens.repositories().catch(() => []);
   }
-  async startAdd(input) {
-    const place = checkPlace(input.repository, "main", "");
+  /** The token a pending Add Notebook… holds, kept another while; null for the App. */
+  tokenOf(pending) {
+    if (pending === null) return null;
+    const key = `${PENDING}${pending}`;
+    const bytes = /^[0-9a-f]{48}$/.test(pending) ? this.blobs.get(key) : null;
+    const held = bytes ? JSON.parse(new TextDecoder().decode(bytes)) : null;
+    if (!held || Date.now() - held.at > PENDING_ADD_MS) {
+      if (bytes) this.blobs.delete(key);
+      return { problem: "This was started too long ago. Paste the token again." };
+    }
+    this.blobs.put(
+      key,
+      new TextEncoder().encode(JSON.stringify({ token: held.token, at: Date.now() }))
+    );
+    return held.token;
+  }
+  /** A token to read `repository` with: the pending one, or the App's for that repository. */
+  async readToken(pending, repository) {
+    const token2 = this.tokenOf(pending);
+    if (token2 !== null) return token2;
+    const tokens = this.appTokens();
+    if (!tokens) return { problem: "Set up the relay\u2019s GitHub App first." };
+    try {
+      return await tokens.token(repository);
+    } catch {
+      return {
+        problem: `The App isn\u2019t installed on ${repository}. Install it there, or use a token.`
+      };
+    }
+  }
+  /** Step one with a token: checked with GitHub, then kept for the next steps, never shown. */
+  async startToken(token2) {
+    const pasted = token2.trim();
+    if (!pasted) return { problem: "Paste a token first." };
+    const listed = await this.browse().repos(pasted);
+    if (!listed.ok) {
+      return {
+        problem: listed.error.reason === "unauthorized" ? "GitHub refused this token. Check that it\u2019s whole and hasn\u2019t expired." : listed.error.message
+      };
+    }
+    const now = Date.now();
+    for (const key of this.blobs.keys(PENDING)) {
+      const held = this.blobs.get(key);
+      const at = held ? JSON.parse(new TextDecoder().decode(held)).at : 0;
+      if (now - at > PENDING_ADD_MS) this.blobs.delete(key);
+    }
+    const pending = randomId();
+    this.blobs.put(
+      `${PENDING}${pending}`,
+      new TextEncoder().encode(JSON.stringify({ token: pasted, at: now }))
+    );
+    return { pending };
+  }
+  /** The repositories Add Notebook… offers: the App's, or the pending token's it can write. */
+  async repoChoices(pending) {
+    const token2 = this.tokenOf(pending);
+    if (token2 !== null && typeof token2 === "object") return token2;
+    if (token2 === null) {
+      const tokens = this.appTokens();
+      if (!tokens) return { problem: "Set up the relay\u2019s GitHub App first." };
+      const names = await tokens.repositories().catch(() => []);
+      return {
+        repos: [...names].sort().map((fullName) => ({ fullName, private: null })),
+        more: false
+      };
+    }
+    const listed = await this.browse().repos(token2);
+    if (!listed.ok) return { problem: listed.error.message };
+    return {
+      repos: listed.value.repos.filter((repo) => repo.canPush).map((repo) => ({ fullName: repo.fullName, private: repo.visibility !== "public" })),
+      more: listed.value.more
+    };
+  }
+  /**
+   * The notebooks in a repository: on `branch`, or on its first branches, the default first. Each
+   * says whether the relay serves it already.
+   */
+  async notebooksIn(pending, repository, branch) {
+    const place = checkPlace(repository, branch ?? "main", "");
     if ("problem" in place) return place;
-    const github = this.github(place.repository, input.token);
+    const token2 = await this.readToken(pending, place.repository);
+    if (typeof token2 === "object") return token2;
+    const github = this.github(place.repository, token2);
     if ("problem" in github) return github;
     const branches = await branchesOf(github, place.repository);
     if ("problem" in branches) return branches;
-    const pending = randomId();
-    this.blobs.put(
-      `pending-add:${pending}`,
-      new TextEncoder().encode(
-        JSON.stringify({ repository: place.repository, token: input.token, at: Date.now() })
-      )
-    );
-    return { pending, repository: place.repository, branches };
-  }
-  async finishAdd(pending, branch, folder) {
-    const key = `pending-add:${pending}`;
-    const bytes = /^[0-9a-f]{48}$/.test(pending) ? this.blobs.get(key) : null;
-    const started = bytes ? JSON.parse(new TextDecoder().decode(bytes)) : null;
-    if (!started || Date.now() - started.at > PENDING_ADD_MS) {
-      if (bytes) this.blobs.delete(key);
-      return { problem: "This was started too long ago. Start again." };
+    if (branch !== null && !branches.includes(place.branch)) {
+      return { problem: `${place.repository} has no branch \u201C${place.branch}\u201D.` };
     }
-    const place = checkPlace(started.repository, branch, folder);
+    const looked = branch !== null ? [place.branch] : branches.slice(0, SCAN_BRANCHES);
+    const served = new Set(readNotebookList(this.blobs).map((each) => placeKey(each)));
+    const browse = this.browse();
+    const found2 = [];
+    for (const each of looked) {
+      const read = await browse.folders(token2, place.repository, each);
+      if (!read.ok) return { problem: read.error.message };
+      for (const folder of read.value.folders) {
+        if (!folder.notebook) continue;
+        const root2 = folder.path ? `${folder.path}/` : "";
+        found2.push({
+          name: folder.notebook.name,
+          branch: each,
+          folder: folder.path,
+          served: served.has(placeKey({ repository: place.repository, branch: each, root: root2 }))
+        });
+      }
+    }
+    return { repository: place.repository, branches, looked, found: found2 };
+  }
+  /** The last step: the notebook at that place added, by its name. */
+  async finishAdd(pending, repository, branch, folder) {
+    const token2 = this.tokenOf(pending);
+    if (token2 !== null && typeof token2 === "object") return token2;
+    const place = checkPlace(repository, branch, folder);
     if ("problem" in place) return place;
     const list4 = readNotebookList(this.blobs);
     if (list4.some((each) => placeKey(each) === placeKey(place))) {
@@ -58829,15 +59270,11 @@ var RelayNotebook = class extends DurableObject {
         problem: `${place.repository} on ${place.branch}${place.root ? `, in ${place.root}` : ""}, is served already.`
       };
     }
-    const github = this.github(place.repository, started.token);
+    const github = this.github(place.repository, token2);
     if ("problem" in github) return github;
     const file = await notebookFileOf(github, place);
     if ("problem" in file) return file;
-    writeNotebookList(this.blobs, [
-      ...list4,
-      { ...place, ...started.token ? { token: started.token } : {} }
-    ]);
-    this.blobs.delete(key);
+    writeNotebookList(this.blobs, [...list4, { ...place, ...token2 ? { token: token2 } : {} }]);
     this.built = null;
     return { name: file.name };
   }

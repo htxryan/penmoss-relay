@@ -15,4 +15,4 @@ The whole guide: [Use Penmoss in Claude](https://penmoss.app/docs/agents/claude-
 
 Your copy of this repository is yours: it doesn't follow this one. To update, download [`index.js`](https://github.com/htxryan/penmoss-relay/raw/main/index.js) from here and upload it to your copy on GitHub (**Add file**, **Upload files**). Cloudflare deploys it. The relay's pages show which version you run.
 
-This is version aa0d81d (27 Nov 2026). It is built from [`apps/relay`](https://github.com/htxryan/penmoss/tree/main/apps/relay) in htxryan/penmoss, and every change here is made there: edits to this repository are overwritten.
+This is version a171d98 (27 Nov 2026). It is built from [`apps/relay`](https://github.com/htxryan/penmoss/tree/main/apps/relay) in htxryan/penmoss, and every change here is made there: edits to this repository are overwritten.
