@@ -1278,9 +1278,9 @@ async function readJsonWithSizeLimit(response, maxBytes, signal) {
     bytes.set(chunk, offset);
     offset += chunk.length;
   }
-  let text7;
+  let text8;
   try {
-    text7 = new TextDecoder("utf-8", {
+    text8 = new TextDecoder("utf-8", {
       fatal: true,
       ignoreBOM: false
     }).decode(bytes);
@@ -1289,7 +1289,7 @@ async function readJsonWithSizeLimit(response, maxBytes, signal) {
   }
   try {
     return {
-      value: JSON.parse(text7),
+      value: JSON.parse(text8),
       bytes
     };
   } catch {
@@ -3762,8 +3762,8 @@ var OAuthProviderImpl = class {
     const callbackRequest = request.clone();
     let parsedJson;
     try {
-      const text7 = await readTextWithLimit(request, 1048576);
-      if (text7 === void 0) {
+      const text8 = await readTextWithLimit(request, 1048576);
+      if (text8 === void 0) {
         callbackRequest.body?.cancel().catch(() => void 0);
         return this.createErrorResponse("invalid_request", {
           description: "Request payload too large, must be under 1 MiB",
@@ -3773,7 +3773,7 @@ var OAuthProviderImpl = class {
           reason: "payload_too_large"
         });
       }
-      parsedJson = JSON.parse(text7);
+      parsedJson = JSON.parse(text8);
     } catch {
       return this.createErrorResponse("invalid_request", {
         description: "Invalid JSON payload",
@@ -5352,6 +5352,386 @@ var OAuthHelpersImpl = class {
   }
 };
 
+// ../../packages/core/src/fnv.ts
+var FNV_BASIS = 2166136261;
+var FNV_PRIME = 16777619;
+function fnv1a(input, basis = FNV_BASIS) {
+  let hash = basis >>> 0;
+  if (typeof input === "string") {
+    for (let i = 0; i < input.length; i++) {
+      hash ^= input.charCodeAt(i);
+      hash = Math.imul(hash, FNV_PRIME) >>> 0;
+    }
+  } else {
+    for (const byte of input) {
+      hash ^= byte;
+      hash = Math.imul(hash, FNV_PRIME) >>> 0;
+    }
+  }
+  return hash >>> 0;
+}
+__name(fnv1a, "fnv1a");
+
+// ../../packages/core/src/invisible.ts
+var KEPT = /\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,30}\u{E007F}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)+/gu;
+var INVISIBLE = /(?!\u200C)[\p{Cf}\u2028\u2029]/gu;
+function stripInvisible(text8, by = "") {
+  let out = "";
+  let from3 = 0;
+  for (const match of text8.matchAll(KEPT)) {
+    out += text8.slice(from3, match.index).replace(INVISIBLE, by) + match[0];
+    from3 = match.index + match[0].length;
+  }
+  return out + text8.slice(from3).replace(INVISIBLE, by);
+}
+__name(stripInvisible, "stripInvisible");
+
+// ../../packages/core/src/mirror/paths.ts
+var MAX_NAME_BYTES = 150;
+var MAX_PATH_CHARS = 200;
+var MAX_NOTE_NAME_CHARS = 80;
+var MAX_FOLDER_NAME_CHARS = 56;
+var MAX_SUFFIX_CHARS = 29;
+var MAX_DIR_CHARS = MAX_PATH_CHARS - 1 - (MAX_NOTE_NAME_CHARS + MAX_SUFFIX_CHARS + 3);
+var CUT_MARK_CHARS = 7;
+var ATTACHMENTS_DIR = "attachments";
+var FORBIDDEN = /[\\/:*?"<>|#^[\]\u0000-\u001f\u007f]/g;
+var WINDOWS_DEVICE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+var encoder = new TextEncoder();
+function sanitizeName(raw) {
+  let name = stripInvisible(raw.normalize("NFC")).replace(FORBIDDEN, " ").replace(/\s+/g, " ");
+  name = trimEdges(name);
+  name = trimEdges(cutToBytes(name, MAX_NAME_BYTES));
+  if (!name) return "Untitled";
+  const dot2 = name.indexOf(".");
+  const stem = dot2 < 0 ? name : name.slice(0, dot2);
+  if (WINDOWS_DEVICE.test(stem)) name = `${stem}_${name.slice(stem.length)}`;
+  return name;
+}
+__name(sanitizeName, "sanitizeName");
+function trimEdges(name) {
+  return name.replace(/^[.\s]+/, "").replace(/[.\s]+$/, "");
+}
+__name(trimEdges, "trimEdges");
+function noteName(title) {
+  return trimEdges(cutToChars(sanitizeName(title), MAX_NOTE_NAME_CHARS)) || "Untitled";
+}
+__name(noteName, "noteName");
+function cutToChars(text8, max2) {
+  if (text8.length <= max2) return text8;
+  let out = "";
+  for (const char of text8) {
+    if (out.length + char.length > max2) break;
+    out += char;
+  }
+  return out;
+}
+__name(cutToChars, "cutToChars");
+function cutToBytes(text8, max2) {
+  if (encoder.encode(text8).byteLength <= max2) return text8;
+  let out = "";
+  let bytes = 0;
+  for (const char of text8) {
+    const size2 = encoder.encode(char).byteLength;
+    if (bytes + size2 > max2) break;
+    out += char;
+    bytes += size2;
+  }
+  return out;
+}
+__name(cutToBytes, "cutToBytes");
+function nameKey(name) {
+  return name.normalize("NFC").toUpperCase().toLowerCase().normalize("NFC");
+}
+__name(nameKey, "nameKey");
+function suffixes(id2) {
+  return [.../* @__PURE__ */ new Set([id2.slice(-7), id2.slice(-13), id2])];
+}
+__name(suffixes, "suffixes");
+function uniqueName(base, id2, taken) {
+  if (!taken(nameKey(base))) return base;
+  for (const suffix of suffixes(id2)) {
+    const name = `${base} (${suffix})`;
+    if (!taken(nameKey(name))) return name;
+  }
+  return `${base} (${id2}-${Math.random().toString(36).slice(2, 8)})`;
+}
+__name(uniqueName, "uniqueName");
+function couldBeUniqueName(name, base, id2) {
+  if (name === base) return true;
+  if (!name.startsWith(`${base} (`) || !name.endsWith(")")) return false;
+  const suffix = name.slice(base.length + 2, -1);
+  return suffixes(id2).includes(suffix) || /^[0-9A-Z]{26}-[0-9a-z]{1,6}$/.test(suffix);
+}
+__name(couldBeUniqueName, "couldBeUniqueName");
+function folderBase(raw) {
+  let base = sanitizeName(raw);
+  if (nameKey(base).endsWith(".md")) base = `${base}_`;
+  return base;
+}
+__name(folderBase, "folderBase");
+function cutName(base, id2, max2, attempt = 0) {
+  const head = trimEdges(cutToChars(base, Math.max(1, max2 - CUT_MARK_CHARS)));
+  return `${head}~${shortHash(attempt === 0 ? id2 : `${id2}#${attempt}`)}`;
+}
+__name(cutName, "cutName");
+function shortHash(text8) {
+  return fnv1a(text8).toString(36).padStart(7, "0").slice(-6);
+}
+__name(shortHash, "shortHash");
+function assignFolders(folders, previous3, reserved = () => false) {
+  const byId = new Map(folders.map((folder) => [folder.id, folder]));
+  const children3 = /* @__PURE__ */ new Map();
+  for (const folder of folders) {
+    const parent = folder.parentId !== null && byId.has(folder.parentId) ? folder.parentId : null;
+    children3.set(parent, [...children3.get(parent) ?? [], folder]);
+  }
+  const out = /* @__PURE__ */ new Map();
+  const taken = /* @__PURE__ */ new Map([["", /* @__PURE__ */ new Set([nameKey(ATTACHMENTS_DIR)])]]);
+  const takenIn = /* @__PURE__ */ __name((dir) => {
+    let set2 = taken.get(dir);
+    if (!set2) taken.set(dir, set2 = /* @__PURE__ */ new Set());
+    return set2;
+  }, "takenIn");
+  const isTaken = /* @__PURE__ */ __name((dir, name) => takenIn(dir).has(nameKey(name)) || reserved(dir, nameKey(name)), "isTaken");
+  const fits = /* @__PURE__ */ __name((dir, name) => (dir ? dir.length + 1 : 0) + name.length <= MAX_DIR_CHARS, "fits");
+  let level = (children3.get(null) ?? []).map(
+    (folder) => [folder, null, ""]
+  );
+  const dirs = /* @__PURE__ */ new Map();
+  for (let depth = 0; level.length > 0 && depth <= 64; depth++) {
+    const sorted = [...level].sort((a, b) => a[0].id < b[0].id ? -1 : 1);
+    const later = [];
+    for (const item of sorted) {
+      const [folder, parentId, parentDir] = item;
+      const base = folderBase(folder.name);
+      const old = previous3.get(folder.id);
+      const roomy = fits(parentDir, "x".repeat(CUT_MARK_CHARS + 1));
+      const dir = old?.top ? "" : parentDir;
+      if (old && old.base === base && old.parentId === parentId && old.top === (parentDir !== "" && !roomy) && fits(dir, old.name) && !isTaken(dir, old.name)) {
+        takenIn(dir).add(nameKey(old.name));
+        out.set(folder.id, old);
+        dirs.set(folder.id, dir ? `${dir}/${old.name}` : old.name);
+      } else {
+        later.push(item);
+      }
+    }
+    for (const [folder, parentId, parentDir] of later) {
+      const base = folderBase(folder.name);
+      const top = parentDir !== "" && !fits(parentDir, "x".repeat(CUT_MARK_CHARS + 1));
+      const dir = top ? "" : parentDir;
+      let name;
+      if (top) {
+        name = cutName(base, folder.id, MAX_FOLDER_NAME_CHARS);
+        for (let attempt = 1; isTaken(dir, name); attempt++) {
+          name = cutName(base, folder.id, MAX_FOLDER_NAME_CHARS, attempt);
+        }
+      } else {
+        const plain = base.length > MAX_FOLDER_NAME_CHARS ? cutName(base, folder.id, MAX_FOLDER_NAME_CHARS) : base;
+        name = uniqueName(plain, folder.id, (key) => takenIn(dir).has(key) || reserved(dir, key));
+        if (!fits(dir, name)) {
+          const max2 = MAX_DIR_CHARS - (dir ? dir.length + 1 : 0);
+          name = cutName(base, folder.id, max2);
+          for (let attempt = 1; isTaken(dir, name); attempt++) {
+            name = cutName(base, folder.id, max2, attempt);
+          }
+        }
+      }
+      takenIn(dir).add(nameKey(name));
+      out.set(folder.id, { parentId, base, name, top });
+      dirs.set(folder.id, dir ? `${dir}/${name}` : name);
+    }
+    level = sorted.flatMap(
+      ([folder]) => (children3.get(folder.id) ?? []).map((child2) => [
+        child2,
+        folder.id,
+        dirs.get(folder.id)
+      ])
+    );
+  }
+  return out;
+}
+__name(assignFolders, "assignFolders");
+function folderDirs(folders, assigned = assignFolders(folders, /* @__PURE__ */ new Map())) {
+  const byId = new Map(folders.map((folder) => [folder.id, folder]));
+  const dirs = /* @__PURE__ */ new Map();
+  const dirOf = /* @__PURE__ */ __name((id2, depth) => {
+    const known = dirs.get(id2);
+    if (known !== void 0) return known;
+    const name = assigned.get(id2);
+    const folder = byId.get(id2);
+    if (!name || !folder || depth > 64) return null;
+    const parent = name.top || folder.parentId === null || !byId.has(folder.parentId) ? "" : dirOf(folder.parentId, depth + 1);
+    if (parent === null) return null;
+    const dir = parent ? `${parent}/${name.name}` : name.name;
+    dirs.set(id2, dir);
+    return dir;
+  }, "dirOf");
+  for (const folder of folders) dirOf(folder.id, 0);
+  return dirs;
+}
+__name(folderDirs, "folderDirs");
+function notePath(dir, name) {
+  return dir ? `${dir}/${name}.md` : `${name}.md`;
+}
+__name(notePath, "notePath");
+function assetPrefix(path) {
+  return "../".repeat(path.split("/").length - 1);
+}
+__name(assetPrefix, "assetPrefix");
+
+// ../../packages/core/src/mirror/tree.ts
+var encoder2 = new TextEncoder();
+async function gitBlobSha(bytes) {
+  const header = encoder2.encode(`blob ${bytes.byteLength}\0`);
+  let digest;
+  if (typeof crypto.DigestStream === "function") {
+    const stream = new crypto.DigestStream("SHA-1");
+    const writer = stream.getWriter();
+    await writer.write(header);
+    await writer.write(bytes);
+    await writer.close();
+    digest = new Uint8Array(await stream.digest);
+  } else {
+    const object2 = new Uint8Array(header.byteLength + bytes.byteLength);
+    object2.set(header);
+    object2.set(bytes, header.byteLength);
+    digest = new Uint8Array(await crypto.subtle.digest("SHA-1", object2));
+  }
+  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+__name(gitBlobSha, "gitBlobSha");
+
+// ../../packages/git-notebook/src/tarball.ts
+var BLOCK = 512;
+var decoder = /* @__PURE__ */ new TextDecoder();
+var Bytes = class {
+  constructor(reader) {
+    this.reader = reader;
+  }
+  reader;
+  static {
+    __name(this, "Bytes");
+  }
+  chunks = [];
+  have = 0;
+  done = false;
+  async fill(n) {
+    while (this.have < n && !this.done) {
+      const next = await this.reader.read();
+      if (next.done) this.done = true;
+      else if (next.value.byteLength > 0) {
+        this.chunks.push(next.value);
+        this.have += next.value.byteLength;
+      }
+    }
+    return this.have >= n;
+  }
+  drop(n, into) {
+    let at = 0;
+    while (at < n) {
+      const chunk = this.chunks[0];
+      const k = Math.min(chunk.byteLength, n - at);
+      into?.set(chunk.subarray(0, k), at);
+      at += k;
+      if (k === chunk.byteLength) this.chunks.shift();
+      else this.chunks[0] = chunk.subarray(k);
+    }
+    this.have -= n;
+  }
+  /** The next `n` bytes, or null when the stream ends first. */
+  async take(n) {
+    if (!await this.fill(n)) return null;
+    const out = new Uint8Array(n);
+    this.drop(n, out);
+    return out;
+  }
+  /** Passes `n` bytes without keeping them; false when the stream ends first. */
+  async skip(n) {
+    while (n > 0) {
+      if (!await this.fill(1)) return false;
+      const k = Math.min(this.have, n);
+      this.drop(k);
+      n -= k;
+    }
+    return true;
+  }
+};
+var text = /* @__PURE__ */ __name((block, from3, length3) => {
+  const field = block.subarray(from3, from3 + length3);
+  const end = field.indexOf(0);
+  return decoder.decode(end === -1 ? field : field.subarray(0, end));
+}, "text");
+function sizeOf(block) {
+  if (block[124] & 128) {
+    let size2 = block[124] & 127;
+    for (let i = 125; i < 136; i++) size2 = size2 * 256 + block[i];
+    return size2;
+  }
+  const octal = text(block, 124, 12).trim();
+  return octal ? parseInt(octal, 8) : 0;
+}
+__name(sizeOf, "sizeOf");
+function paxPath(data) {
+  let at = 0;
+  let path = null;
+  while (at < data.length) {
+    const space = data.indexOf(32, at);
+    if (space === -1) break;
+    const length3 = parseInt(decoder.decode(data.subarray(at, space)), 10);
+    if (!(length3 > 0) || at + length3 > data.length) break;
+    const record = data.subarray(space + 1, at + length3 - 1);
+    const equals2 = record.indexOf(61);
+    if (equals2 !== -1 && decoder.decode(record.subarray(0, equals2)) === "path") {
+      path = decoder.decode(record.subarray(equals2 + 1));
+    }
+    at += length3;
+  }
+  return path;
+}
+__name(paxPath, "paxPath");
+async function readTar(stream, keep, options = {}) {
+  const reader = stream.getReader();
+  const bytes = new Bytes(reader);
+  const out = /* @__PURE__ */ new Map();
+  const strip = options.strip ?? 0;
+  let longPath = null;
+  try {
+    for (; ; ) {
+      const header = await bytes.take(BLOCK);
+      if (!header || header.every((byte) => byte === 0)) break;
+      const size2 = sizeOf(header);
+      const padded = Math.ceil(size2 / BLOCK) * BLOCK;
+      const type = String.fromCharCode(header[156]);
+      if (type === "x" || type === "L") {
+        const data = await bytes.take(padded);
+        if (!data) break;
+        longPath = type === "x" ? paxPath(data.subarray(0, size2)) : text(data, 0, size2);
+        continue;
+      }
+      const ustar = text(header, 257, 6) === "ustar";
+      const prefix = ustar ? text(header, 345, 155) : "";
+      const name = text(header, 0, 100);
+      const full = longPath ?? (prefix ? `${prefix}/${name}` : name);
+      longPath = null;
+      const path = full.split("/").slice(strip).join("/");
+      const regular = type === "0" || type === "\0";
+      if (regular && path && keep({ path, size: size2 })) {
+        const data = await bytes.take(padded);
+        if (!data) break;
+        out.set(path, data.slice(0, size2));
+      } else if (!await bytes.skip(padded)) {
+        break;
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {
+    });
+  }
+  return out;
+}
+__name(readTar, "readTar");
+
 // ../../packages/git-notebook/src/transport.ts
 var GitTransportError = class extends Error {
   constructor(code3, message2, hostMessage) {
@@ -5381,20 +5761,23 @@ var GitRefused = class extends Error {
 };
 
 // ../../packages/git-notebook/src/github.ts
+var TARBALL_AT = 25;
+var TARBALL_SPARE_FILE = 1024 * 1024;
+var TARBALL_SPARE_BYTES = 32 * 1024 * 1024;
 var COMPARE_FILE_LIMIT = 300;
 var LOG_MAX_COMMITS = 1e3;
 var PAGE = 100;
 var encodePath = /* @__PURE__ */ __name((path) => path.split("/").map(encodeURIComponent).join("/"), "encodePath");
 function toBase64(bytes) {
-  let text7 = "";
+  let text8 = "";
   for (let i = 0; i < bytes.length; i += 32768) {
-    text7 += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    text8 += String.fromCharCode(...bytes.subarray(i, i + 32768));
   }
-  return btoa(text7);
+  return btoa(text8);
 }
 __name(toBase64, "toBase64");
-function fromBase64(text7) {
-  const raw = atob(text7.replace(/\s/g, ""));
+function fromBase64(text8) {
+  const raw = atob(text8.replace(/\s/g, ""));
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
   return out;
@@ -5423,7 +5806,9 @@ var GitHubTransport = class {
   blobs = /* @__PURE__ */ new Map();
   listed = null;
   trees = /* @__PURE__ */ new Map();
-  stats = { requests: 0, blobReads: 0 };
+  /** Commits whose tarball has been read, or tried: never twice. */
+  tarred = /* @__PURE__ */ new Set();
+  stats = { requests: 0, blobReads: 0, tarballs: 0 };
   get repo() {
     return `${this.api}/repos/${this.options.repository}`;
   }
@@ -5455,23 +5840,30 @@ var GitHubTransport = class {
     throw await this.failure(response);
   }
   async failure(response) {
-    const text7 = await response.text().catch(() => "");
-    let message2 = text7;
+    const text8 = await response.text().catch(() => "");
+    let message2 = text8;
     try {
-      const parsed = JSON.parse(text7);
+      const parsed = JSON.parse(text8);
       if (typeof parsed.message === "string") message2 = parsed.message;
     } catch {
     }
     const said = message2.slice(0, 500);
+    const limited = (response.status === 403 || response.status === 429) && (response.headers.get("x-ratelimit-remaining") === "0" || /rate limit/i.test(message2));
+    if (limited) {
+      const reset = Number(response.headers.get("x-ratelimit-reset"));
+      return new GitTransportError("network", limitWords(reset, this.now()), said);
+    }
     let code3 = "git";
     if (response.status === 401) code3 = "auth";
-    else if (response.status === 403 && /rate limit/i.test(message2)) code3 = "network";
     else if (response.status === 403) code3 = "auth";
     else if (response.status === 404) code3 = "not_found";
     else if (response.status >= 500) code3 = "network";
     else if (/protected branch/i.test(message2)) code3 = "protected";
     else if (/rule|secret/i.test(message2)) code3 = "rules";
     return new GitTransportError(code3, `GitHub answered ${response.status}: ${said}`, said);
+  }
+  now() {
+    return (this.options.clock ?? Date.now)();
   }
   async json(path) {
     return await (await this.request(path)).json();
@@ -5567,6 +5959,10 @@ var GitHubTransport = class {
       const file = files.get(path);
       return file ? [[path, file.sha]] : [];
     });
+    const unheld = wanted.filter(([, sha]) => !this.blobs.has(sha));
+    if (unheld.length >= TARBALL_AT && !this.tarred.has(head)) {
+      await this.tarball(head, files, new Set(unheld.map(([path]) => path)));
+    }
     const out = /* @__PURE__ */ new Map();
     let next = 0;
     const worker = /* @__PURE__ */ __name(async () => {
@@ -5579,6 +5975,48 @@ var GitHubTransport = class {
       Array.from({ length: Math.min(this.options.concurrency ?? 8, wanted.length) }, worker)
     );
     return out;
+  }
+  /**
+   * Holds the files of `head`'s tarball (PEN-196): every one `asked` for, and others under the
+   * notebook's directory while they fit, so the reads that follow need no call. A file is kept only
+   * when its bytes are its blob, so an export filter or a missing file costs only its own call. A
+   * tarball GitHub won't give, or can't be read, leaves every file to be read one by one; a rate
+   * limit or a refusal is thrown, as the one-by-one reads would meet it too.
+   */
+  async tarball(head, files, asked) {
+    this.tarred.add(head);
+    let spare = TARBALL_SPARE_BYTES;
+    let got;
+    try {
+      const response = await this.request(`/tarball/${head}`);
+      if (!response.body) return;
+      const tar = response.body.pipeThrough(
+        new DecompressionStream("gzip")
+      );
+      got = await readTar(
+        tar,
+        ({ path, size: size2 }) => {
+          const file = files.get(path);
+          if (!file || file.size !== size2 || this.blobs.has(file.sha)) return false;
+          if (asked.has(path)) return true;
+          if (size2 > TARBALL_SPARE_FILE || size2 > spare) return false;
+          spare -= size2;
+          return true;
+        },
+        // GitHub's tarball holds the repository in one folder, `owner-repo-sha/`.
+        { strip: 1 }
+      );
+    } catch (error) {
+      if (error instanceof GitTransportError && (error.code === "network" || error.code === "auth")) {
+        throw error;
+      }
+      return;
+    }
+    this.stats.tarballs++;
+    for (const [path, bytes] of got) {
+      const sha = files.get(path).sha;
+      if (await gitBlobSha(bytes) === sha) this.blobs.set(sha, bytes);
+    }
   }
   async commit(head, changes, message2) {
     for (const path of changes.keys()) {
@@ -5621,7 +6059,7 @@ var GitHubTransport = class {
         author: {
           name: author.name,
           email: author.email,
-          date: new Date((this.options.clock ?? Date.now)()).toISOString()
+          date: new Date(this.now()).toISOString()
         }
       }
     })).json();
@@ -5685,6 +6123,13 @@ var GitHubTransport = class {
     return [...seen.values()].sort((a, b) => b.at - a.at).slice(0, limit);
   }
 };
+function limitWords(reset, now) {
+  const said = "GitHub's limit on this relay's requests is used up for now.";
+  if (!(reset > 0)) return `${said} Try again in a few minutes.`;
+  const minutes = Math.max(1, Math.ceil((reset * 1e3 - now) / 6e4));
+  return `${said} It resets in ${minutes === 1 ? "a minute" : `${minutes} minutes`}.`;
+}
+__name(limitWords, "limitWords");
 
 // ../../packages/git-notebook/src/github-browse.ts
 var MAX_REPOS = 300;
@@ -5711,12 +6156,12 @@ function branchNameOk(branch) {
   return !branch.split("/").some((part) => part.endsWith(".lock"));
 }
 __name(branchNameOk, "branchNameOk");
-var text = /* @__PURE__ */ __name((value2) => typeof value2 === "string" ? value2 : null, "text");
+var text2 = /* @__PURE__ */ __name((value2) => typeof value2 === "string" ? value2 : null, "text");
 function repoOf(raw) {
-  const fullName = text(raw.full_name);
-  const name = text(raw.name);
-  const owner2 = text(raw.owner?.login);
-  const cloneUrl = text(raw.clone_url);
+  const fullName = text2(raw.full_name);
+  const name = text2(raw.name);
+  const owner2 = text2(raw.owner?.login);
+  const cloneUrl = text2(raw.clone_url);
   if (!fullName || !name || !owner2 || !cloneUrl) return null;
   const visibility = raw.visibility === "internal" ? "internal" : raw.visibility === "public" || raw.private === false ? "public" : "private";
   return {
@@ -5724,9 +6169,9 @@ function repoOf(raw) {
     owner: owner2,
     name,
     visibility,
-    defaultBranch: text(raw.default_branch) || "main",
+    defaultBranch: text2(raw.default_branch) || "main",
     cloneUrl,
-    pushedAt: text(raw.pushed_at),
+    pushedAt: text2(raw.pushed_at),
     canPush: raw.permissions?.push === true || raw.permissions?.admin === true,
     empty: raw.size === 0
   };
@@ -5903,7 +6348,7 @@ var GitHubBrowse = class {
         };
       }
       for (const raw of body) {
-        const each = text(raw?.name);
+        const each = text2(raw?.name);
         if (each) names.push(each);
       }
       pages += 1;
@@ -5951,11 +6396,11 @@ var GitHubBrowse = class {
     const dirs = /* @__PURE__ */ new Set();
     const notebookBlobs = /* @__PURE__ */ new Map();
     for (const entry of entries) {
-      const path = text(entry.path);
+      const path = text2(entry.path);
       if (!path) continue;
       if (entry.type === "tree") dirs.add(path);
       if (entry.type === "blob" && (path === ".penmoss/notebook.json" || path.endsWith("/.penmoss/notebook.json"))) {
-        const sha = text(entry.sha);
+        const sha = text2(entry.sha);
         if (sha)
           notebookBlobs.set(
             path.slice(0, -".penmoss/notebook.json".length).replace(/\/$/, ""),
@@ -5970,10 +6415,10 @@ var GitHubBrowse = class {
       try {
         const content3 = await blob.response.json();
         const parsed = JSON.parse(
-          new TextDecoder().decode(fromBase64(text(content3.content) ?? ""))
+          new TextDecoder().decode(fromBase64(text2(content3.content) ?? ""))
         );
-        const id2 = text(parsed.id);
-        if (id2) notebooks.set(folder, { id: id2, name: text(parsed.name) || "Notebook" });
+        const id2 = text2(parsed.id);
+        if (id2) notebooks.set(folder, { id: id2, name: text2(parsed.name) || "Notebook" });
       } catch {
       }
     }
@@ -5992,7 +6437,7 @@ var GitHubBrowse = class {
     const me = await this.call(`${this.api}/user`, token2);
     if (!me.ok) return me;
     const user = await me.response.json().catch(() => null);
-    const login = text(user?.login);
+    const login = text2(user?.login);
     if (!login)
       return {
         ok: false,
@@ -6004,7 +6449,7 @@ var GitHubBrowse = class {
       const list4 = await orgs.response.json().catch(() => null);
       if (Array.isArray(list4)) {
         for (const org of list4) {
-          const name = text(org.login);
+          const name = text2(org.login);
           if (name) owners.push({ login: name, kind: "org" });
         }
       }
@@ -6256,7 +6701,7 @@ var sameLogin = /* @__PURE__ */ __name((a, b) => typeof a === "string" && a.toLo
 var FORMAT = 2;
 var RENDER_VERSION = 3;
 var PENMOSS_DIR = ".penmoss";
-var ATTACHMENTS_DIR = "attachments";
+var ATTACHMENTS_DIR2 = "attachments";
 function notebookSalt(info) {
   return info.salt ?? info.id;
 }
@@ -6295,7 +6740,7 @@ var Layout = class {
     return `${this.base}notes/${noteId}/`;
   }
   attachment(file) {
-    return `${this.root}${ATTACHMENTS_DIR}/${file}`;
+    return `${this.root}${ATTACHMENTS_DIR2}/${file}`;
   }
   /** What a path is in the layout, or null for anything else (rendered files, foreign files). */
   parse(path) {
@@ -6322,10 +6767,10 @@ var Layout = class {
     return path.startsWith(this.root) && !path.includes("\0");
   }
 };
-var encoder = new TextEncoder();
-var decoder = new TextDecoder();
+var encoder3 = new TextEncoder();
+var decoder2 = new TextDecoder();
 function encodeJson(value2) {
-  return encoder.encode(`${JSON.stringify(value2, null, 2)}
+  return encoder3.encode(`${JSON.stringify(value2, null, 2)}
 `);
 }
 __name(encodeJson, "encodeJson");
@@ -6338,7 +6783,7 @@ function cleanNotebookName(value2) {
 __name(cleanNotebookName, "cleanNotebookName");
 function parseNotebookInfo(bytes) {
   try {
-    const value2 = JSON.parse(decoder.decode(bytes));
+    const value2 = JSON.parse(decoder2.decode(bytes));
     if (typeof value2.id !== "string" || !ID.test(value2.id)) return null;
     return {
       id: value2.id,
@@ -6364,11 +6809,11 @@ function encodeNotebookInfo(info) {
 __name(encodeNotebookInfo, "encodeNotebookInfo");
 
 // ../../packages/git-notebook/src/actors.ts
-var decoder2 = new TextDecoder();
+var decoder3 = new TextDecoder();
 function parseActor(bytes) {
   if (!bytes) return null;
   try {
-    const value2 = JSON.parse(decoder2.decode(bytes));
+    const value2 = JSON.parse(decoder3.decode(bytes));
     const ids = Array.isArray(value2.clientIds) ? value2.clientIds.filter((id2) => Number.isSafeInteger(id2) && id2 > 0) : [];
     return {
       kind: value2.kind === "agent" ? "agent" : "device",
@@ -6594,26 +7039,6 @@ function folderFallback(folders, gone, folderId) {
 }
 __name(folderFallback, "folderFallback");
 
-// ../../packages/core/src/fnv.ts
-var FNV_BASIS = 2166136261;
-var FNV_PRIME = 16777619;
-function fnv1a(input, basis = FNV_BASIS) {
-  let hash = basis >>> 0;
-  if (typeof input === "string") {
-    for (let i = 0; i < input.length; i++) {
-      hash ^= input.charCodeAt(i);
-      hash = Math.imul(hash, FNV_PRIME) >>> 0;
-    }
-  } else {
-    for (const byte of input) {
-      hash ^= byte;
-      hash = Math.imul(hash, FNV_PRIME) >>> 0;
-    }
-  }
-  return hash >>> 0;
-}
-__name(fnv1a, "fnv1a");
-
 // ../../packages/core/src/tags.ts
 var TAG_BODY = /^[\p{L}\p{M}\p{N}_\-/]+$/u;
 var INLINE_TAG = /(^|[\s([{"'“‘])#([\p{L}\p{M}\p{N}_\-/]+)/gu;
@@ -6624,18 +7049,18 @@ function normaliseTag(raw) {
   return name;
 }
 __name(normaliseTag, "normaliseTag");
-function inlineTags(text7) {
+function inlineTags(text8) {
   const found2 = /* @__PURE__ */ new Set();
-  for (const match of text7.matchAll(INLINE_TAG)) {
+  for (const match of text8.matchAll(INLINE_TAG)) {
     const tag = normaliseTag(match[2]);
     if (tag) found2.add(tag);
   }
   return [...found2];
 }
 __name(inlineTags, "inlineTags");
-function inlineTagRanges(text7) {
+function inlineTagRanges(text8) {
   const out = [];
-  for (const match of text7.matchAll(INLINE_TAG)) {
+  for (const match of text8.matchAll(INLINE_TAG)) {
     const tag = normaliseTag(match[2]);
     if (tag) out.push({ index: match.index + match[1].length, length: match[2].length + 1, tag });
   }
@@ -6666,9 +7091,9 @@ function renamedTag(tag, from3, to, nested = true) {
   return null;
 }
 __name(renamedTag, "renamedTag");
-function inlineTagEdits(text7, from3, to, nested = true) {
+function inlineTagEdits(text8, from3, to, nested = true) {
   const edits = [];
-  for (const match of text7.matchAll(INLINE_TAG)) {
+  for (const match of text8.matchAll(INLINE_TAG)) {
     const raw = match[2];
     const tag = normaliseTag(raw);
     if (!tag) continue;
@@ -6709,8 +7134,8 @@ function describeTags(notes, descriptions, wanted) {
   }, "walk");
   walk(tagTree(notes));
   const described2 = /* @__PURE__ */ __name((tag) => {
-    const text7 = Object.hasOwn(descriptions, tag) ? descriptions[tag] : "";
-    return text7.trim() === "" ? null : text7.trim();
+    const text8 = Object.hasOwn(descriptions, tag) ? descriptions[tag] : "";
+    return text8.trim() === "" ? null : text8.trim();
   }, "described");
   const names = /* @__PURE__ */ new Set();
   if (wanted === void 0) for (const tag of counts.keys()) names.add(tag);
@@ -6725,8 +7150,8 @@ function describeTags(notes, descriptions, wanted) {
     description: described2(name),
     notes: counts.get(name) ?? 0,
     ancestors: tagAncestors(name).slice(0, -1).flatMap((parent) => {
-      const text7 = described2(parent);
-      return text7 === null ? [] : [{ name: parent, description: text7 }];
+      const text8 = described2(parent);
+      return text8 === null ? [] : [{ name: parent, description: text8 }];
     })
   }));
 }
@@ -6800,8 +7225,8 @@ function plainDate(year, month, day) {
   return Object.freeze({ year, month, day, toString: /* @__PURE__ */ __name(() => iso3, "toString") });
 }
 __name(plainDate, "plainDate");
-function parsePlainDate(text7) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text7);
+function parsePlainDate(text8) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text8);
   if (!match) return null;
   try {
     return plainDate(Number(match[1]), Number(match[2]), Number(match[3]));
@@ -6828,8 +7253,8 @@ function isoWeekday(date) {
 }
 __name(isoWeekday, "isoWeekday");
 function isoWeekOf(year, week) {
-  const text7 = `${String(year).padStart(4, "0")}-W${pad2(week)}`;
-  return Object.freeze({ year, week, toString: /* @__PURE__ */ __name(() => text7, "toString") });
+  const text8 = `${String(year).padStart(4, "0")}-W${pad2(week)}`;
+  return Object.freeze({ year, week, toString: /* @__PURE__ */ __name(() => text8, "toString") });
 }
 __name(isoWeekOf, "isoWeekOf");
 function isoWeek(date) {
@@ -6842,8 +7267,8 @@ function weeksInYear(year) {
   return isoWeek(plainDate(year, 12, 28)).week;
 }
 __name(weeksInYear, "weeksInYear");
-function parseIsoWeek(text7) {
-  const match = /^(\d{4})-W(\d{2})$/.exec(text7);
+function parseIsoWeek(text8) {
+  const match = /^(\d{4})-W(\d{2})$/.exec(text8);
   if (!match) return null;
   const year = Number(match[1]);
   const week = Number(match[2]);
@@ -7773,20 +8198,20 @@ var Decoder = class {
   }
 };
 var createDecoder = /* @__PURE__ */ __name((uint8Array) => new Decoder(uint8Array), "createDecoder");
-var hasContent = /* @__PURE__ */ __name((decoder6) => decoder6.pos !== decoder6.arr.length, "hasContent");
-var readUint8Array = /* @__PURE__ */ __name((decoder6, len) => {
-  const view = subarray(decoder6.arr, decoder6.pos, len);
-  decoder6.pos += len;
+var hasContent = /* @__PURE__ */ __name((decoder7) => decoder7.pos !== decoder7.arr.length, "hasContent");
+var readUint8Array = /* @__PURE__ */ __name((decoder7, len) => {
+  const view = subarray(decoder7.arr, decoder7.pos, len);
+  decoder7.pos += len;
   return view;
 }, "readUint8Array");
-var readVarUint8Array = /* @__PURE__ */ __name((decoder6) => readUint8Array(decoder6, readVarUint(decoder6)), "readVarUint8Array");
-var readUint8 = /* @__PURE__ */ __name((decoder6) => decoder6.arr[decoder6.pos++], "readUint8");
-var readVarUint = /* @__PURE__ */ __name((decoder6) => {
+var readVarUint8Array = /* @__PURE__ */ __name((decoder7) => readUint8Array(decoder7, readVarUint(decoder7)), "readVarUint8Array");
+var readUint8 = /* @__PURE__ */ __name((decoder7) => decoder7.arr[decoder7.pos++], "readUint8");
+var readVarUint = /* @__PURE__ */ __name((decoder7) => {
   let num2 = 0;
   let mult = 1;
-  const len = decoder6.arr.length;
-  while (decoder6.pos < len) {
-    const r = decoder6.arr[decoder6.pos++];
+  const len = decoder7.arr.length;
+  while (decoder7.pos < len) {
+    const r = decoder7.arr[decoder7.pos++];
     num2 = num2 + (r & BITS7) * mult;
     mult *= 128;
     if (r < BIT8) {
@@ -7798,17 +8223,17 @@ var readVarUint = /* @__PURE__ */ __name((decoder6) => {
   }
   throw errorUnexpectedEndOfArray;
 }, "readVarUint");
-var readVarInt = /* @__PURE__ */ __name((decoder6) => {
-  let r = decoder6.arr[decoder6.pos++];
+var readVarInt = /* @__PURE__ */ __name((decoder7) => {
+  let r = decoder7.arr[decoder7.pos++];
   let num2 = r & BITS6;
   let mult = 64;
   const sign = (r & BIT7) > 0 ? -1 : 1;
   if ((r & BIT8) === 0) {
     return sign * num2;
   }
-  const len = decoder6.arr.length;
-  while (decoder6.pos < len) {
-    r = decoder6.arr[decoder6.pos++];
+  const len = decoder7.arr.length;
+  while (decoder7.pos < len) {
+    r = decoder7.arr[decoder7.pos++];
     num2 = num2 + (r & BITS7) * mult;
     mult *= 128;
     if (r < BIT8) {
@@ -7820,21 +8245,21 @@ var readVarInt = /* @__PURE__ */ __name((decoder6) => {
   }
   throw errorUnexpectedEndOfArray;
 }, "readVarInt");
-var _readVarStringPolyfill = /* @__PURE__ */ __name((decoder6) => {
-  let remainingLen = readVarUint(decoder6);
+var _readVarStringPolyfill = /* @__PURE__ */ __name((decoder7) => {
+  let remainingLen = readVarUint(decoder7);
   if (remainingLen === 0) {
     return "";
   } else {
-    let encodedString = String.fromCodePoint(readUint8(decoder6));
+    let encodedString = String.fromCodePoint(readUint8(decoder7));
     if (--remainingLen < 100) {
       while (remainingLen--) {
-        encodedString += String.fromCodePoint(readUint8(decoder6));
+        encodedString += String.fromCodePoint(readUint8(decoder7));
       }
     } else {
       while (remainingLen > 0) {
         const nextLen = remainingLen < 1e4 ? remainingLen : 1e4;
-        const bytes = decoder6.arr.subarray(decoder6.pos, decoder6.pos + nextLen);
-        decoder6.pos += nextLen;
+        const bytes = decoder7.arr.subarray(decoder7.pos, decoder7.pos + nextLen);
+        decoder7.pos += nextLen;
         encodedString += String.fromCodePoint.apply(
           null,
           /** @type {any} */
@@ -7846,26 +8271,26 @@ var _readVarStringPolyfill = /* @__PURE__ */ __name((decoder6) => {
     return decodeURIComponent(escape(encodedString));
   }
 }, "_readVarStringPolyfill");
-var _readVarStringNative = /* @__PURE__ */ __name((decoder6) => (
+var _readVarStringNative = /* @__PURE__ */ __name((decoder7) => (
   /** @type any */
-  utf8TextDecoder.decode(readVarUint8Array(decoder6))
+  utf8TextDecoder.decode(readVarUint8Array(decoder7))
 ), "_readVarStringNative");
 var readVarString = /* @__PURE__ */ (() => utf8TextDecoder ? _readVarStringNative : _readVarStringPolyfill)();
-var readFromDataView = /* @__PURE__ */ __name((decoder6, len) => {
-  const dv = subdataview(decoder6.arr, decoder6.pos, len);
-  decoder6.pos += len;
+var readFromDataView = /* @__PURE__ */ __name((decoder7, len) => {
+  const dv = subdataview(decoder7.arr, decoder7.pos, len);
+  decoder7.pos += len;
   return dv;
 }, "readFromDataView");
-var readFloat32 = /* @__PURE__ */ __name((decoder6) => readFromDataView(decoder6, 4).getFloat32(0, false), "readFloat32");
-var readFloat64 = /* @__PURE__ */ __name((decoder6) => readFromDataView(decoder6, 8).getFloat64(0, false), "readFloat64");
-var readBigInt64 = /* @__PURE__ */ __name((decoder6) => (
+var readFloat32 = /* @__PURE__ */ __name((decoder7) => readFromDataView(decoder7, 4).getFloat32(0, false), "readFloat32");
+var readFloat64 = /* @__PURE__ */ __name((decoder7) => readFromDataView(decoder7, 8).getFloat64(0, false), "readFloat64");
+var readBigInt64 = /* @__PURE__ */ __name((decoder7) => (
   /** @type {any} */
-  readFromDataView(decoder6, 8).getBigInt64(0, false)
+  readFromDataView(decoder7, 8).getBigInt64(0, false)
 ), "readBigInt64");
 var readAnyLookupTable = [
-  (decoder6) => void 0,
+  (decoder7) => void 0,
   // CASE 127: undefined
-  (decoder6) => null,
+  (decoder7) => null,
   // CASE 126: null
   readVarInt,
   // CASE 125: integer
@@ -7875,33 +8300,33 @@ var readAnyLookupTable = [
   // CASE 123: float64
   readBigInt64,
   // CASE 122: bigint
-  (decoder6) => false,
+  (decoder7) => false,
   // CASE 121: boolean (false)
-  (decoder6) => true,
+  (decoder7) => true,
   // CASE 120: boolean (true)
   readVarString,
   // CASE 119: string
-  (decoder6) => {
-    const len = readVarUint(decoder6);
+  (decoder7) => {
+    const len = readVarUint(decoder7);
     const obj = {};
     for (let i = 0; i < len; i++) {
-      const key = readVarString(decoder6);
-      obj[key] = readAny(decoder6);
+      const key = readVarString(decoder7);
+      obj[key] = readAny(decoder7);
     }
     return obj;
   },
-  (decoder6) => {
-    const len = readVarUint(decoder6);
+  (decoder7) => {
+    const len = readVarUint(decoder7);
     const arr = [];
     for (let i = 0; i < len; i++) {
-      arr.push(readAny(decoder6));
+      arr.push(readAny(decoder7));
     }
     return arr;
   },
   readVarUint8Array
   // CASE 116: Uint8Array
 ];
-var readAny = /* @__PURE__ */ __name((decoder6) => readAnyLookupTable[127 - readUint8(decoder6)](decoder6), "readAny");
+var readAny = /* @__PURE__ */ __name((decoder7) => readAnyLookupTable[127 - readUint8(decoder7)](decoder7), "readAny");
 var RleDecoder = class extends Decoder {
   static {
     __name(this, "RleDecoder");
@@ -9157,8 +9582,8 @@ var IdSetDecoderV1 = class {
   /**
    * @param {decoding.Decoder} decoder
    */
-  constructor(decoder6) {
-    this.restDecoder = decoder6;
+  constructor(decoder7) {
+    this.restDecoder = decoder7;
   }
   resetDsCurVal() {
   }
@@ -9264,9 +9689,9 @@ var IdSetDecoderV2 = class {
   /**
    * @param {decoding.Decoder} decoder
    */
-  constructor(decoder6) {
+  constructor(decoder7) {
     this.dsCurrVal = 0;
-    this.restDecoder = decoder6;
+    this.restDecoder = decoder7;
   }
   resetDsCurVal() {
     this.dsCurrVal = 0;
@@ -9294,19 +9719,19 @@ var UpdateDecoderV2 = class extends IdSetDecoderV2 {
   /**
    * @param {decoding.Decoder} decoder
    */
-  constructor(decoder6) {
-    super(decoder6);
+  constructor(decoder7) {
+    super(decoder7);
     this.keys = [];
-    readVarUint(decoder6);
-    this.keyClockDecoder = new IntDiffOptRleDecoder(readVarUint8Array(decoder6));
-    this.clientDecoder = new UintOptRleDecoder(readVarUint8Array(decoder6));
-    this.leftClockDecoder = new IntDiffOptRleDecoder(readVarUint8Array(decoder6));
-    this.rightClockDecoder = new IntDiffOptRleDecoder(readVarUint8Array(decoder6));
-    this.infoDecoder = new RleDecoder(readVarUint8Array(decoder6), readUint8);
-    this.stringDecoder = new StringDecoder(readVarUint8Array(decoder6));
-    this.parentInfoDecoder = new RleDecoder(readVarUint8Array(decoder6), readUint8);
-    this.typeRefDecoder = new UintOptRleDecoder(readVarUint8Array(decoder6));
-    this.lenDecoder = new UintOptRleDecoder(readVarUint8Array(decoder6));
+    readVarUint(decoder7);
+    this.keyClockDecoder = new IntDiffOptRleDecoder(readVarUint8Array(decoder7));
+    this.clientDecoder = new UintOptRleDecoder(readVarUint8Array(decoder7));
+    this.leftClockDecoder = new IntDiffOptRleDecoder(readVarUint8Array(decoder7));
+    this.rightClockDecoder = new IntDiffOptRleDecoder(readVarUint8Array(decoder7));
+    this.infoDecoder = new RleDecoder(readVarUint8Array(decoder7), readUint8);
+    this.stringDecoder = new StringDecoder(readVarUint8Array(decoder7));
+    this.parentInfoDecoder = new RleDecoder(readVarUint8Array(decoder7), readUint8);
+    this.typeRefDecoder = new UintOptRleDecoder(readVarUint8Array(decoder7));
+    this.lenDecoder = new UintOptRleDecoder(readVarUint8Array(decoder7));
   }
   /**
    * @return {ID}
@@ -9987,35 +10412,35 @@ var writeIdSet = /* @__PURE__ */ __name((encoder8, idSet) => {
     }
   });
 }, "writeIdSet");
-var readIdSet = /* @__PURE__ */ __name((decoder6) => {
+var readIdSet = /* @__PURE__ */ __name((decoder7) => {
   const ds = new IdSet();
-  const numClients = readVarUint(decoder6.restDecoder);
+  const numClients = readVarUint(decoder7.restDecoder);
   for (let i = 0; i < numClients; i++) {
-    decoder6.resetDsCurVal();
-    const client = readVarUint(decoder6.restDecoder);
-    const numberOfDeletes = readVarUint(decoder6.restDecoder);
+    decoder7.resetDsCurVal();
+    const client = readVarUint(decoder7.restDecoder);
+    const numberOfDeletes = readVarUint(decoder7.restDecoder);
     if (numberOfDeletes > 0) {
       const dsRanges = [];
       for (let i2 = 0; i2 < numberOfDeletes; i2++) {
-        dsRanges.push(new IdRange(decoder6.readDsClock(), decoder6.readDsLen()));
+        dsRanges.push(new IdRange(decoder7.readDsClock(), decoder7.readDsLen()));
       }
       ds.clients.set(client, new IdRanges(dsRanges));
     }
   }
   return ds;
 }, "readIdSet");
-var readAndApplyDeleteSet = /* @__PURE__ */ __name((decoder6, transaction, store) => {
+var readAndApplyDeleteSet = /* @__PURE__ */ __name((decoder7, transaction, store) => {
   const unappliedDS = new IdSet();
-  const numClients = readVarUint(decoder6.restDecoder);
+  const numClients = readVarUint(decoder7.restDecoder);
   for (let i = 0; i < numClients; i++) {
-    decoder6.resetDsCurVal();
-    const client = readVarUint(decoder6.restDecoder);
-    const numberOfDeletes = readVarUint(decoder6.restDecoder);
+    decoder7.resetDsCurVal();
+    const client = readVarUint(decoder7.restDecoder);
+    const numberOfDeletes = readVarUint(decoder7.restDecoder);
     const structs = store.clients.get(client) || [];
     const state = store.getClock(client);
     for (let i2 = 0; i2 < numberOfDeletes; i2++) {
-      const clock = decoder6.readDsClock();
-      const clockEnd = clock + decoder6.readDsLen();
+      const clock = decoder7.readDsClock();
+      const clockEnd = clock + decoder7.readDsLen();
       if (clock < state) {
         if (state < clockEnd) {
           unappliedDS.add(client, state, clockEnd - state);
@@ -15287,7 +15712,7 @@ var $Delta = class extends Schema {
   }
 };
 var $delta = /* @__PURE__ */ __name((optsOrName, opts) => {
-  const { name, attrs, children: children3, text: text7, formats, recursiveChildren: recursive } = $string.check(optsOrName) ? { ...opts, name: optsOrName } : optsOrName;
+  const { name, attrs, children: children3, text: text8, formats, recursiveChildren: recursive } = $string.check(optsOrName) ? { ...opts, name: optsOrName } : optsOrName;
   return (
     /** @type {any} */
     new $Delta(
@@ -15297,7 +15722,7 @@ var $delta = /* @__PURE__ */ __name((optsOrName, opts) => {
       attrs == null ? $object({}) : $(attrs),
       /** @type {any} */
       children3 == null ? $never : $(children3),
-      text7 ?? false,
+      text8 ?? false,
       recursive ?? false,
       formats == null ? $any : $(formats)
     )
@@ -15414,14 +15839,14 @@ var commonLen = /* @__PURE__ */ __name((c, max2, back) => {
   return len;
 }, "commonLen");
 var interiorTokens = /* @__PURE__ */ __name((op, off, len, tokens) => {
-  let text7 = "";
+  let text8 = "";
   for (; op !== null && len > 0; op = op.next, off = 0) {
     const stop = min(off + len, op.length);
     if ($textOp.check(op)) {
-      text7 += op.insert.slice(off, stop);
+      text8 += op.insert.slice(off, stop);
     } else if ($insertOp.check(op)) {
-      text7.length > 0 && tokens.push(text7);
-      text7 = "";
+      text8.length > 0 && tokens.push(text8);
+      text8 = "";
       for (let i = off; i < stop; i++) {
         const item = op.insert[i];
         tokens.push(typeof item === "string" ? new _DiffStringWrapper(item) : item);
@@ -15431,7 +15856,7 @@ var interiorTokens = /* @__PURE__ */ __name((op, off, len, tokens) => {
     }
     len -= stop - off;
   }
-  text7.length > 0 && tokens.push(text7);
+  text8.length > 0 && tokens.push(text8);
 }, "interiorTokens");
 var childOptions = /* @__PURE__ */ __name((options, step) => {
   const hint = options.hint;
@@ -17712,13 +18137,13 @@ var createMapIterator = /* @__PURE__ */ __name((type) => {
     (entry) => !entry[1].deleted
   );
 }, "createMapIterator");
-var readContentType = /* @__PURE__ */ __name((decoder6) => new ContentType(readYNode(decoder6)), "readContentType");
-var readContentString = /* @__PURE__ */ __name((decoder6) => new ContentString(decoder6.readString()), "readContentString");
-var readContentJSON = /* @__PURE__ */ __name((decoder6) => {
-  const len = decoder6.readLen();
+var readContentType = /* @__PURE__ */ __name((decoder7) => new ContentType(readYNode(decoder7)), "readContentType");
+var readContentString = /* @__PURE__ */ __name((decoder7) => new ContentString(decoder7.readString()), "readContentString");
+var readContentJSON = /* @__PURE__ */ __name((decoder7) => {
+  const len = decoder7.readLen();
   const cs = [];
   for (let i = 0; i < len; i++) {
-    const c = decoder6.readString();
+    const c = decoder7.readString();
     if (c === "undefined") {
       cs.push(void 0);
     } else {
@@ -17727,19 +18152,19 @@ var readContentJSON = /* @__PURE__ */ __name((decoder6) => {
   }
   return new ContentJSON(cs);
 }, "readContentJSON");
-var readContentFormat = /* @__PURE__ */ __name((decoder6) => new ContentFormat(decoder6.readKey(), decoder6.readJSON()), "readContentFormat");
-var readContentEmbed = /* @__PURE__ */ __name((decoder6) => new ContentEmbed(decoder6.readJSON()), "readContentEmbed");
-var readContentDoc = /* @__PURE__ */ __name((decoder6) => new ContentDoc(decoder6.readString(), decoder6.readAny()), "readContentDoc");
-var readContentAny = /* @__PURE__ */ __name((decoder6) => {
-  const len = decoder6.readLen();
+var readContentFormat = /* @__PURE__ */ __name((decoder7) => new ContentFormat(decoder7.readKey(), decoder7.readJSON()), "readContentFormat");
+var readContentEmbed = /* @__PURE__ */ __name((decoder7) => new ContentEmbed(decoder7.readJSON()), "readContentEmbed");
+var readContentDoc = /* @__PURE__ */ __name((decoder7) => new ContentDoc(decoder7.readString(), decoder7.readAny()), "readContentDoc");
+var readContentAny = /* @__PURE__ */ __name((decoder7) => {
+  const len = decoder7.readLen();
   const cs = [];
   for (let i = 0; i < len; i++) {
-    cs.push(decoder6.readAny());
+    cs.push(decoder7.readAny());
   }
   return new ContentAny(cs);
 }, "readContentAny");
-var readContentBinary = /* @__PURE__ */ __name((decoder6) => new ContentBinary(decoder6.readBuf()), "readContentBinary");
-var readContentDeleted = /* @__PURE__ */ __name((decoder6) => new ContentDeleted(decoder6.readLen()), "readContentDeleted");
+var readContentBinary = /* @__PURE__ */ __name((decoder7) => new ContentBinary(decoder7.readBuf()), "readContentBinary");
+var readContentDeleted = /* @__PURE__ */ __name((decoder7) => new ContentDeleted(decoder7.readLen()), "readContentDeleted");
 var contentRefs = [
   () => {
     unexpectedCase();
@@ -17768,10 +18193,10 @@ var contentRefs = [
   }
   // 10 - Skip is not ItemContent
 ];
-var readItemContent = /* @__PURE__ */ __name((decoder6, info) => contentRefs[info & BITS5](decoder6), "readItemContent");
-var readYNode = /* @__PURE__ */ __name((decoder6) => {
-  const typeRef = decoder6.readTypeRef();
-  const ynode = new YNode(typeRef === YXmlElementRefID || typeRef === YXmlHookRefID ? decoder6.readKey() : null);
+var readItemContent = /* @__PURE__ */ __name((decoder7, info) => contentRefs[info & BITS5](decoder7), "readItemContent");
+var readYNode = /* @__PURE__ */ __name((decoder7) => {
+  const typeRef = decoder7.readTypeRef();
+  const ynode = new YNode(typeRef === YXmlElementRefID || typeRef === YXmlHookRefID ? decoder7.readKey() : null);
   ynode._legacyTypeRef = typeRef;
   return ynode;
 }, "readYNode");
@@ -17947,16 +18372,16 @@ var Doc = class _Doc extends ObservableV2 {
 Doc.prototype.$type = $doc;
 
 // ../../node_modules/.pnpm/@y+y@14.0.0-rc.29/node_modules/@y/y/src/utils/updates.js
-function* lazyStructReaderGenerator(decoder6) {
-  const numOfStateUpdates = readVarUint(decoder6.restDecoder);
+function* lazyStructReaderGenerator(decoder7) {
+  const numOfStateUpdates = readVarUint(decoder7.restDecoder);
   for (let i = 0; i < numOfStateUpdates; i++) {
-    const numberOfStructs = readVarUint(decoder6.restDecoder);
-    const client = decoder6.readClient();
-    let clock = readVarUint(decoder6.restDecoder);
+    const numberOfStructs = readVarUint(decoder7.restDecoder);
+    const client = decoder7.readClient();
+    let clock = readVarUint(decoder7.restDecoder);
     for (let i2 = 0; i2 < numberOfStructs; i2++) {
-      const info = decoder6.readInfo();
+      const info = decoder7.readInfo();
       if (info === 10) {
-        const len = readVarUint(decoder6.restDecoder);
+        const len = readVarUint(decoder7.restDecoder);
         yield new Skip(createID(client, clock), len);
         clock += len;
       } else if ((BITS5 & info) !== 0) {
@@ -17965,24 +18390,24 @@ function* lazyStructReaderGenerator(decoder6) {
           createID(client, clock),
           null,
           // left
-          (info & BIT8) === BIT8 ? decoder6.readLeftID() : null,
+          (info & BIT8) === BIT8 ? decoder7.readLeftID() : null,
           // origin
           null,
           // right
-          (info & BIT7) === BIT7 ? decoder6.readRightID() : null,
+          (info & BIT7) === BIT7 ? decoder7.readRightID() : null,
           // right origin
           // @ts-ignore Force writing a string here.
-          cantCopyParentInfo ? decoder6.readParentInfo() ? decoder6.readString() : decoder6.readLeftID() : null,
+          cantCopyParentInfo ? decoder7.readParentInfo() ? decoder7.readString() : decoder7.readLeftID() : null,
           // parent
-          cantCopyParentInfo && (info & BIT6) === BIT6 ? decoder6.readString() : null,
+          cantCopyParentInfo && (info & BIT6) === BIT6 ? decoder7.readString() : null,
           // parentSub
-          readItemContent(decoder6, info)
+          readItemContent(decoder7, info)
           // item content
         );
         yield struct;
         clock += struct.length;
       } else {
-        const len = decoder6.readLen();
+        const len = decoder7.readLen();
         yield new GC(createID(client, clock), len);
         clock += len;
       }
@@ -17998,8 +18423,8 @@ var LazyStructReader = class {
    * @param {UpdateDecoderV1 | UpdateDecoderV2} decoder
    * @param {boolean} filterSkips
    */
-  constructor(decoder6, filterSkips) {
-    this.gen = lazyStructReaderGenerator(decoder6);
+  constructor(decoder7, filterSkips) {
+    this.gen = lazyStructReaderGenerator(decoder7);
     this.curr = null;
     this.done = false;
     this.filterSkips = filterSkips;
@@ -18185,8 +18610,8 @@ var intersectUpdateWithContentIdsV2 = /* @__PURE__ */ __name((update, contentIds
   const { inserts, deletes } = contentIds2;
   const encoder8 = new YEncoder();
   const lazyStructWriter = new LazyStructWriter(encoder8);
-  const decoder6 = new YDecoder(createDecoder(update));
-  const reader = new LazyStructReader(decoder6, true);
+  const decoder7 = new YDecoder(createDecoder(update));
+  const reader = new LazyStructReader(decoder7, true);
   while (reader.curr) {
     const currClientId = reader.curr.id.client;
     let nextClock = reader.curr.id.clock;
@@ -18208,7 +18633,7 @@ var intersectUpdateWithContentIdsV2 = /* @__PURE__ */ __name((update, contentIds
     }
   }
   finishLazyStructWriting(lazyStructWriter);
-  const ds = readIdSet(decoder6);
+  const ds = readIdSet(decoder7);
   const filteredDs = intersectSets(ds, deletes);
   writeIdSet(encoder8, filteredDs);
   return encoder8.toUint8Array();
@@ -18216,26 +18641,26 @@ var intersectUpdateWithContentIdsV2 = /* @__PURE__ */ __name((update, contentIds
 var intersectUpdateWithContentIds = /* @__PURE__ */ __name((update, contentIds2) => intersectUpdateWithContentIdsV2(update, contentIds2, UpdateDecoderV1, UpdateEncoderV1), "intersectUpdateWithContentIds");
 
 // ../../node_modules/.pnpm/@y+y@14.0.0-rc.29/node_modules/@y/y/src/utils/BlockSet.js
-var readBlockSet = /* @__PURE__ */ __name((decoder6) => {
+var readBlockSet = /* @__PURE__ */ __name((decoder7) => {
   const clientRefs = new BlockSet();
-  const numOfStateUpdates = readVarUint(decoder6.restDecoder);
+  const numOfStateUpdates = readVarUint(decoder7.restDecoder);
   for (let i = 0; i < numOfStateUpdates; i++) {
-    const numberOfBlocks = readVarUint(decoder6.restDecoder);
+    const numberOfBlocks = readVarUint(decoder7.restDecoder);
     const refs = new Array(numberOfBlocks);
-    const client = decoder6.readClient();
-    let clock = readVarUint(decoder6.restDecoder);
+    const client = decoder7.readClient();
+    let clock = readVarUint(decoder7.restDecoder);
     clientRefs.clients.set(client, new BlockRange(refs));
     for (let i2 = 0; i2 < numberOfBlocks; i2++) {
-      const info = decoder6.readInfo();
+      const info = decoder7.readInfo();
       switch (BITS5 & info) {
         case 0: {
-          const len = decoder6.readLen();
+          const len = decoder7.readLen();
           refs[i2] = new GC(createID(client, clock), len);
           clock += len;
           break;
         }
         case 10: {
-          const len = readVarUint(decoder6.restDecoder);
+          const len = readVarUint(decoder7.restDecoder);
           refs[i2] = new Skip(createID(client, clock), len);
           clock += len;
           break;
@@ -18246,17 +18671,17 @@ var readBlockSet = /* @__PURE__ */ __name((decoder6) => {
             createID(client, clock),
             null,
             // left
-            (info & BIT8) === BIT8 ? decoder6.readLeftID() : null,
+            (info & BIT8) === BIT8 ? decoder7.readLeftID() : null,
             // origin
             null,
             // right
-            (info & BIT7) === BIT7 ? decoder6.readRightID() : null,
+            (info & BIT7) === BIT7 ? decoder7.readRightID() : null,
             // right origin
-            cantCopyParentInfo ? decoder6.readParentInfo() ? decoder6.readString() : decoder6.readLeftID() : null,
+            cantCopyParentInfo ? decoder7.readParentInfo() ? decoder7.readString() : decoder7.readLeftID() : null,
             // parent
-            cantCopyParentInfo && (info & BIT6) === BIT6 ? decoder6.readString() : null,
+            cantCopyParentInfo && (info & BIT6) === BIT6 ? decoder7.readString() : null,
             // parentSub
-            readItemContent(decoder6, info)
+            readItemContent(decoder7, info)
             // item content
           );
           refs[i2] = block;
@@ -18580,7 +19005,7 @@ var integrateStructs = /* @__PURE__ */ __name((transaction, store, clientsStruct
   }
   return null;
 }, "integrateStructs");
-var readUpdateV2 = /* @__PURE__ */ __name((decoder6, ydoc, transactionOrigin, structDecoder = new UpdateDecoderV2(decoder6)) => ydoc.transact((transaction) => {
+var readUpdateV2 = /* @__PURE__ */ __name((decoder7, ydoc, transactionOrigin, structDecoder = new UpdateDecoderV2(decoder7)) => ydoc.transact((transaction) => {
   transaction.local = false;
   let retry = false;
   const doc2 = transaction.doc;
@@ -18642,8 +19067,8 @@ var readUpdateV2 = /* @__PURE__ */ __name((decoder6, ydoc, transactionOrigin, st
   }
 }, transactionOrigin, false), "readUpdateV2");
 var applyUpdateV2 = /* @__PURE__ */ __name((ydoc, update, transactionOrigin, YDecoder = UpdateDecoderV2) => {
-  const decoder6 = createDecoder(update);
-  readUpdateV2(decoder6, ydoc, transactionOrigin, new YDecoder(decoder6));
+  const decoder7 = createDecoder(update);
+  readUpdateV2(decoder7, ydoc, transactionOrigin, new YDecoder(decoder7));
 }, "applyUpdateV2");
 var applyUpdate = /* @__PURE__ */ __name((ydoc, update, transactionOrigin) => applyUpdateV2(ydoc, update, transactionOrigin, UpdateDecoderV1), "applyUpdate");
 var writeStateAsUpdate = /* @__PURE__ */ __name((encoder8, doc2, targetStateVector = /* @__PURE__ */ new Map()) => {
@@ -18670,12 +19095,12 @@ var encodeStateAsUpdateV2 = /* @__PURE__ */ __name((doc2, encodedTargetStateVect
   return updates[0];
 }, "encodeStateAsUpdateV2");
 var encodeStateAsUpdate = /* @__PURE__ */ __name((doc2, encodedTargetStateVector) => encodeStateAsUpdateV2(doc2, encodedTargetStateVector, new UpdateEncoderV1()), "encodeStateAsUpdate");
-var readStateVector = /* @__PURE__ */ __name((decoder6) => {
+var readStateVector = /* @__PURE__ */ __name((decoder7) => {
   const ss = /* @__PURE__ */ new Map();
-  const ssLength = readVarUint(decoder6.restDecoder);
+  const ssLength = readVarUint(decoder7.restDecoder);
   for (let i = 0; i < ssLength; i++) {
-    const client = readVarUint(decoder6.restDecoder);
-    const clock = readVarUint(decoder6.restDecoder);
+    const client = readVarUint(decoder7.restDecoder);
+    const clock = readVarUint(decoder7.restDecoder);
     ss.set(client, clock);
   }
   return ss;
@@ -18694,7 +19119,7 @@ var mergeUpdatesV2 = /* @__PURE__ */ __name((updates, YDecoder = UpdateDecoderV2
   }
   const updateEncoder = new YEncoder();
   writeBlockSet(updateEncoder, mergedBlockset);
-  const dss = updateDecoders.map((decoder6) => readIdSet(decoder6));
+  const dss = updateDecoders.map((decoder7) => readIdSet(decoder7));
   const ds = mergeIdSets(dss);
   writeIdSet(updateEncoder, ds);
   return updateEncoder.toUint8Array();
@@ -18704,8 +19129,8 @@ var diffUpdateV2 = /* @__PURE__ */ __name((update, sv, YDecoder = UpdateDecoderV
   const state = decodeStateVector(sv);
   const encoder8 = new YEncoder();
   const lazyStructWriter = new LazyStructWriter(encoder8);
-  const decoder6 = new YDecoder(createDecoder(update));
-  const reader = new LazyStructReader(decoder6, false);
+  const decoder7 = new YDecoder(createDecoder(update));
+  const reader = new LazyStructReader(decoder7, false);
   while (reader.curr) {
     const curr = reader.curr;
     const currClient = curr.id.client;
@@ -18728,7 +19153,7 @@ var diffUpdateV2 = /* @__PURE__ */ __name((update, sv, YDecoder = UpdateDecoderV
     }
   }
   finishLazyStructWriting(lazyStructWriter);
-  const ds = readIdSet(decoder6);
+  const ds = readIdSet(decoder7);
   writeIdSet(encoder8, ds);
   return encoder8.toUint8Array();
 }, "diffUpdateV2");
@@ -19571,14 +19996,14 @@ var DEFAULT_SYMBOLS = [
   { glyph: "\u2192", name: "Next", colour: "accent" },
   kindSymbol("strike")
 ];
-function withoutLeadingSymbols(text7) {
-  const trimmed = text7.trim();
+function withoutLeadingSymbols(text8) {
+  const trimmed = text8.trim();
   const rest = trimmed.replace(/^(?:[^\p{L}\p{N}\s]+[ \t]+)+/u, "");
   return rest.length > 0 ? rest : trimmed;
 }
 __name(withoutLeadingSymbols, "withoutLeadingSymbols");
-var headingKey = /* @__PURE__ */ __name((text7) => withoutLeadingSymbols(text7).toLowerCase(), "headingKey");
-var exactHeadingKey = /* @__PURE__ */ __name((text7) => text7.trim().toLowerCase(), "exactHeadingKey");
+var headingKey = /* @__PURE__ */ __name((text8) => withoutLeadingSymbols(text8).toLowerCase(), "headingKey");
+var exactHeadingKey = /* @__PURE__ */ __name((text8) => text8.trim().toLowerCase(), "exactHeadingKey");
 
 // ../../packages/core/src/links.ts
 var CONTEXT_RADIUS = 100;
@@ -19684,13 +20109,13 @@ function trimContext(parts2, index3) {
   return out;
 }
 __name(trimContext, "trimContext");
-function cutWord(text7, side) {
+function cutWord(text8, side) {
   if (side === "start") {
-    const space2 = text7.search(/\s/);
-    return space2 > 0 && space2 < 20 ? text7.slice(space2 + 1) : text7;
+    const space2 = text8.search(/\s/);
+    return space2 > 0 && space2 < 20 ? text8.slice(space2 + 1) : text8;
   }
-  const space = text7.search(/\s\S*$/);
-  return space > text7.length - 20 && space > 0 ? text7.slice(0, space) : text7;
+  const space = text8.search(/\s\S*$/);
+  return space > text8.length - 20 && space > 0 ? text8.slice(0, space) : text8;
 }
 __name(cutWord, "cutWord");
 function linkLabel(ref2, title) {
@@ -19758,12 +20183,12 @@ function regexCheck(regex) {
 __name(regexCheck, "regexCheck");
 
 // ../../packages/core/src/markdown/table-pipes.ts
-function toTableCell(text7) {
-  return text7.replace(/(\\*)\|/g, (_match, slashes) => `${slashes}${slashes}\\|`);
+function toTableCell(text8) {
+  return text8.replace(/(\\*)\|/g, (_match, slashes) => `${slashes}${slashes}\\|`);
 }
 __name(toTableCell, "toTableCell");
-function fromTableCell(text7) {
-  return text7.replace(
+function fromTableCell(text8) {
+  return text8.replace(
     /(\\*)\|/g,
     (match, slashes) => slashes.length % 2 === 1 ? `${slashes.slice(0, (slashes.length - 1) / 2)}|` : match
   );
@@ -19871,11 +20296,11 @@ function parseWikiReference(raw, inTableCell = false) {
 }
 __name(parseWikiReference, "parseWikiReference");
 function escapePart(value2, escapeHash) {
-  const text7 = value2.replace(/[\r\n]+/g, " ");
+  const text8 = value2.replace(/[\r\n]+/g, " ");
   let out = "";
-  for (let i = 0; i < text7.length; i++) {
-    const char = text7[i];
-    const next = text7[i + 1];
+  for (let i = 0; i < text8.length; i++) {
+    const char = text8[i];
+    const next = text8[i + 1];
     if (char === "\\") {
       out += next === void 0 || ESCAPABLE.has(next) ? "\\\\" : "\\";
     } else if (char === "[" || char === "]" || char === "|" || char === "#" && escapeHash) {
@@ -19888,10 +20313,10 @@ function escapePart(value2, escapeHash) {
 }
 __name(escapePart, "escapePart");
 function formatWikiReference(reference2, inTableCell) {
-  let text7 = escapePart(reference2.target, true);
-  if (reference2.heading !== null) text7 += `#${escapePart(reference2.heading, false)}`;
-  if (reference2.alias !== null) text7 += `|${escapePart(reference2.alias, false)}`;
-  return inTableCell ? toTableCell(text7) : text7;
+  let text8 = escapePart(reference2.target, true);
+  if (reference2.heading !== null) text8 += `#${escapePart(reference2.heading, false)}`;
+  if (reference2.alias !== null) text8 += `|${escapePart(reference2.alias, false)}`;
+  return inTableCell ? toTableCell(text8) : text8;
 }
 __name(formatWikiReference, "formatWikiReference");
 function wikiLinkFromMarkdown() {
@@ -19955,7 +20380,7 @@ function editDistance(a, b) {
   return previous3[b.length];
 }
 __name(editDistance, "editDistance");
-var compared = /* @__PURE__ */ __name((text7) => text7.length <= COMPARED_CHARS ? text7 : text7.slice(0, COMPARED_CHARS / 2) + text7.slice(-COMPARED_CHARS / 2), "compared");
+var compared = /* @__PURE__ */ __name((text8) => text8.length <= COMPARED_CHARS ? text8 : text8.slice(0, COMPARED_CHARS / 2) + text8.slice(-COMPARED_CHARS / 2), "compared");
 function similarity(a, b) {
   const x = compared(a);
   const y = compared(b);
@@ -19964,32 +20389,32 @@ function similarity(a, b) {
   return 1 - editDistance(x, y) / longest;
 }
 __name(similarity, "similarity");
-function occurrences(text7, piece) {
+function occurrences(text8, piece) {
   const found2 = [];
   if (!piece) return found2;
-  for (let at = text7.indexOf(piece); at >= 0 && found2.length < MAX_OCCURRENCES; ) {
+  for (let at = text8.indexOf(piece); at >= 0 && found2.length < MAX_OCCURRENCES; ) {
     found2.push(at);
-    at = text7.indexOf(piece, at + 1);
+    at = text8.indexOf(piece, at + 1);
   }
   return found2;
 }
 __name(occurrences, "occurrences");
-function contextScore(text7, target, start, end) {
+function contextScore(text8, target, start, end) {
   const { prefix, suffix } = target;
   const total = prefix.length + suffix.length;
   if (total === 0) return null;
-  const before = text7.slice(Math.max(0, start - prefix.length), start);
-  const after = text7.slice(end, end + suffix.length);
+  const before = text8.slice(Math.max(0, start - prefix.length), start);
+  const after = text8.slice(end, end + suffix.length);
   return (similarity(before, prefix) * prefix.length + similarity(after, suffix) * suffix.length) / total;
 }
 __name(contextScore, "contextScore");
-function findAnchorText(text7, target) {
-  return target.quote ? findRange(text7, target) : findPoint(text7, target);
+function findAnchorText(text8, target) {
+  return target.quote ? findRange(text8, target) : findPoint(text8, target);
 }
 __name(findAnchorText, "findAnchorText");
-function findRange(text7, target) {
+function findRange(text8, target) {
   const { quote: quote2, prefix, suffix } = target;
-  const exact = occurrences(text7, quote2);
+  const exact = occurrences(text8, quote2);
   if (exact.length === 1) {
     return { start: exact[0], end: exact[0] + quote2.length, how: "exact", similarity: 1 };
   }
@@ -19997,7 +20422,7 @@ function findRange(text7, target) {
     let best2 = exact[0];
     let bestScore2 = -1;
     for (const at of exact) {
-      const score = contextScore(text7, target, at, at + quote2.length) ?? 0;
+      const score = contextScore(text8, target, at, at + quote2.length) ?? 0;
       if (score > bestScore2) [best2, bestScore2] = [at, score];
     }
     return { start: best2, end: best2 + quote2.length, how: "exact-context", similarity: 1 };
@@ -20009,23 +20434,23 @@ function findRange(text7, target) {
   const offsets = /* @__PURE__ */ new Set([0, Math.max(0, length3 - piece)]);
   for (let i = 1; i < 6; i++) offsets.add(Math.floor((length3 - piece) * i / 6));
   for (const offset of offsets) {
-    for (const at of occurrences(text7, quote2.slice(offset, offset + piece))) {
+    for (const at of occurrences(text8, quote2.slice(offset, offset + piece))) {
       starts.add(Math.max(0, at - offset));
-      ends.add(Math.min(text7.length, at - offset + length3));
+      ends.add(Math.min(text8.length, at - offset + length3));
     }
   }
   const fromPrefix = /* @__PURE__ */ new Set();
   const fromSuffix = /* @__PURE__ */ new Set();
   if (prefix.length >= 4) {
     const tail = prefix.slice(-PIECE);
-    for (const at of occurrences(text7, tail)) fromPrefix.add(at + tail.length);
+    for (const at of occurrences(text8, tail)) fromPrefix.add(at + tail.length);
   }
   if (suffix.length >= 4) {
-    for (const at of occurrences(text7, suffix.slice(0, PIECE))) fromSuffix.add(at);
+    for (const at of occurrences(text8, suffix.slice(0, PIECE))) fromSuffix.add(at);
   }
   for (const at of fromPrefix) {
     starts.add(at);
-    ends.add(Math.min(text7.length, at + length3));
+    ends.add(Math.min(text8.length, at + length3));
   }
   for (const at of fromSuffix) {
     ends.add(at);
@@ -20041,7 +20466,7 @@ function findRange(text7, target) {
   }, "add");
   const sortedEnds = [...ends].sort((a, b) => a - b);
   for (const start of starts) {
-    add(start, Math.min(text7.length, start + length3));
+    add(start, Math.min(text8.length, start + length3));
     for (const end of sortedEnds) {
       if (end <= start + length3 / 2) continue;
       if (end > start + length3 * 2 + 20) break;
@@ -20057,8 +20482,8 @@ function findRange(text7, target) {
   let best = null;
   let bestScore = -1;
   for (const span of spans.values()) {
-    const close3 = similarity(text7.slice(span.start, span.end), quote2);
-    const context = contextScore(text7, target, span.start, span.end) ?? 0;
+    const close3 = similarity(text8.slice(span.start, span.end), quote2);
+    const context = contextScore(text8, target, span.start, span.end) ?? 0;
     let how = null;
     if (close3 >= MIN_QUOTE_SIMILARITY) how = "fuzzy";
     else if (span.between && context >= MIN_CONTEXT_SIMILARITY) how = "context";
@@ -20072,17 +20497,17 @@ function findRange(text7, target) {
   return best;
 }
 __name(findRange, "findRange");
-function findPoint(text7, target) {
+function findPoint(text8, target) {
   const { prefix, suffix } = target;
   if (!prefix && !suffix) return null;
   const tail = prefix.slice(-PIECE);
   const head = suffix.slice(0, PIECE);
-  const joined = occurrences(text7, tail + head).map((at) => at + tail.length);
+  const joined = occurrences(text8, tail + head).map((at) => at + tail.length);
   const pick3 = /* @__PURE__ */ __name((candidates3) => {
     let best = null;
     let bestScore = -1;
     for (const at of candidates3) {
-      const score = contextScore(text7, target, at, at) ?? 0;
+      const score = contextScore(text8, target, at, at) ?? 0;
       if (score > bestScore) [best, bestScore] = [at, score];
     }
     return best === null ? null : { at: best, score: bestScore };
@@ -20097,8 +20522,8 @@ function findPoint(text7, target) {
     };
   }
   const candidates2 = /* @__PURE__ */ new Set();
-  if (tail) for (const at of occurrences(text7, tail)) candidates2.add(at + tail.length);
-  if (head) for (const at of occurrences(text7, head)) candidates2.add(at);
+  if (tail) for (const at of occurrences(text8, tail)) candidates2.add(at + tail.length);
+  if (head) for (const at of occurrences(text8, head)) candidates2.add(at);
   const found2 = pick3(candidates2);
   if (!found2 || found2.score < MIN_CONTEXT_SIMILARITY) return null;
   return { start: found2.at, end: found2.at, how: "context", similarity: found2.score };
@@ -20168,12 +20593,12 @@ var strings = /* @__PURE__ */ __name((value2) => Array.isArray(value2) ? value2.
 function contextOf(value2) {
   if (typeof value2 !== "object" || value2 === null) return null;
   const { prefix, suffix, headings, block } = value2;
-  const { ordinal, text: text7 } = typeof block === "object" && block !== null ? block : {};
+  const { ordinal, text: text8 } = typeof block === "object" && block !== null ? block : {};
   return {
     prefix: str3(prefix) ?? "",
     suffix: str3(suffix) ?? "",
     headings: strings(headings),
-    block: { ordinal: num(ordinal) ?? 0, text: str3(text7) ?? "" }
+    block: { ordinal: num(ordinal) ?? 0, text: str3(text8) ?? "" }
   };
 }
 __name(contextOf, "contextOf");
@@ -20244,8 +20669,8 @@ function readThread(doc2, id2) {
   return node2 ? threadOf(id2, node2) : null;
 }
 __name(readThread, "readThread");
-function keptQuote(text7) {
-  const trimmed = text7.replace(/^\s*\n|\n\s*$/g, "");
+function keptQuote(text8) {
+  const trimmed = text8.replace(/^\s*\n|\n\s*$/g, "");
   return trimmed.length > MAX_QUOTE_CHARS ? `${trimmed.slice(0, MAX_QUOTE_CHARS - 1).trimEnd()}\u2026` : trimmed;
 }
 __name(keptQuote, "keptQuote");
@@ -20419,12 +20844,12 @@ function inlineText2(node2, links) {
 }
 __name(inlineText2, "inlineText");
 function bodyText(doc2, links = "label") {
-  let text7 = "";
+  let text8 = "";
   const chars2 = [];
   const add = /* @__PURE__ */ __name((part, at) => {
     for (const char of part) {
-      if (char === "\n" && (text7.length === 0 || text7.endsWith("\n"))) continue;
-      text7 += char;
+      if (char === "\n" && (text8.length === 0 || text8.endsWith("\n"))) continue;
+      text8 += char;
       for (let unit = 0; unit < char.length; unit++) chars2.push(at ? { path: at } : null);
     }
   }, "add");
@@ -20439,7 +20864,7 @@ function bodyText(doc2, links = "label") {
       if (typeof op.insert === "string") {
         start();
         for (let i = 0; i < op.insert.length; i++) {
-          text7 += op.insert[i];
+          text8 += op.insert[i];
           chars2.push({ path: [...path, index3 + i] });
         }
         index3 += op.insert.length;
@@ -20458,23 +20883,23 @@ function bodyText(doc2, links = "label") {
     }
   }, "walk");
   walk(doc2.get(NOTE_ROOT).toDeltaDeep().toJSON(), []);
-  return collapseBlankLines({ text: text7, chars: chars2 });
+  return collapseBlankLines({ text: text8, chars: chars2 });
 }
 __name(bodyText, "bodyText");
 var BLANK_LINES = /\n(?:[ \t]*\n)+/g;
 function collapseBlankLines(body) {
-  let text7 = "";
+  let text8 = "";
   const chars2 = [];
   let from3 = 0;
   for (const run of body.text.matchAll(BLANK_LINES)) {
     const keep = run.index + 1;
-    text7 += body.text.slice(from3, keep);
+    text8 += body.text.slice(from3, keep);
     chars2.push(...body.chars.slice(from3, keep));
     from3 = run.index + run[0].length;
   }
-  text7 += body.text.slice(from3);
+  text8 += body.text.slice(from3);
   chars2.push(...body.chars.slice(from3));
-  return { text: text7, chars: chars2 };
+  return { text: text8, chars: chars2 };
 }
 __name(collapseBlankLines, "collapseBlankLines");
 function anchorPositions(doc2, positions) {
@@ -20734,14 +21159,14 @@ __name(headingLevel, "headingLevel");
 function textBlocks(doc2) {
   const blocks = [];
   const own7 = /* @__PURE__ */ __name((node2) => {
-    let text7 = "";
+    let text8 = "";
     for (const op of node2.children ?? []) {
-      if (typeof op.insert === "string") text7 += op.insert;
+      if (typeof op.insert === "string") text8 += op.insert;
       else if (Array.isArray(op.insert)) {
-        for (const child2 of op.insert) text7 += inlineText2(child2, "label");
+        for (const child2 of op.insert) text8 += inlineText2(child2, "label");
       }
     }
-    return text7;
+    return text8;
   }, "own");
   const walk = /* @__PURE__ */ __name((node2, path) => {
     let index3 = 0;
@@ -20789,10 +21214,10 @@ function headingsAbove(blocks, index3) {
     while (stack.length > 0 && stack[stack.length - 1].level >= block.heading) stack.pop();
     stack.push({ level: block.heading, text: block.text.trim() });
   }
-  return stack.map((each) => each.text).filter((text7) => text7 !== "");
+  return stack.map((each) => each.text).filter((text8) => text8 !== "");
 }
 __name(headingsAbove, "headingsAbove");
-var clip = /* @__PURE__ */ __name((text7, max2) => text7.length > max2 ? `${text7.slice(0, max2 - 1).trimEnd()}\u2026` : text7, "clip");
+var clip = /* @__PURE__ */ __name((text8, max2) => text8.length > max2 ? `${text8.slice(0, max2 - 1).trimEnd()}\u2026` : text8, "clip");
 function textSpan(body, resolved) {
   const from3 = resolved.from.path;
   if (!resolved.to) {
@@ -20858,12 +21283,12 @@ function locateThreads(doc2, threads) {
     }
     const point3 = thread.anchor?.to == null;
     const resolved = resolveAnchor(doc2, thread.anchor);
-    const { body: text7, blocks } = body();
+    const { body: text8, blocks } = body();
     const place = /* @__PURE__ */ __name((span2, path) => {
-      const now = contextAt(text7, blocks, span2, path);
+      const now = contextAt(text8, blocks, span2, path);
       const index3 = now.block.ordinal - 1;
       const blockText3 = blocks[index3]?.text ?? "";
-      const at = text7.text.slice(span2.start, span2.end);
+      const at = text8.text.slice(span2.start, span2.end);
       return {
         text: at,
         matches: point3 ? thread.quote === "" || blockText3.includes(thread.quote) : sameText(at, thread.quote),
@@ -20872,15 +21297,15 @@ function locateThreads(doc2, threads) {
       };
     }, "place");
     if (!resolved.orphaned) {
-      return { found: "anchor", ...place(textSpan(text7, resolved), resolved.from.path) };
+      return { found: "anchor", ...place(textSpan(text8, resolved), resolved.from.path) };
     }
     const context = thread.context;
     const quote2 = matchable(thread.quote).replace(BLANK_LINES, "\n");
-    const match = context ? findAnchorText(text7.text, {
+    const match = context ? findAnchorText(text8.text, {
       quote: point3 ? "" : quote2,
       prefix: context.prefix,
       suffix: context.suffix
-    }) : quote2 ? findAnchorText(text7.text, { quote: quote2, prefix: "", suffix: "" }) : null;
+    }) : quote2 ? findAnchorText(text8.text, { quote: quote2, prefix: "", suffix: "" }) : null;
     if (!match) {
       return { found: "lost", text: "", matches: false, headings: [], block: null };
     }
@@ -21196,9 +21621,9 @@ function merge3(base, ours, theirs) {
   return { lines, conflicts };
 }
 __name(merge3, "merge3");
-function splitLines(text7) {
-  if (text7 === "") return [];
-  const lines = text7.split("\n");
+function splitLines(text8) {
+  if (text8 === "") return [];
+  const lines = text8.split("\n");
   if (lines.at(-1) === "") lines.pop();
   return lines;
 }
@@ -21251,7 +21676,7 @@ function plainLine(line) {
   return line.trim().replace(/^(?:>\s*)+/, "").replace(/^(?:[-*+]|\d+[.)])\s+/, "").replace(/^\[[ xX]\]\s+/, "").replace(/^#{1,6}\s+/, "").replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2").replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/(\*\*|__|~~|==|`)/g, "").replace(/\s+/g, " ").trim();
 }
 __name(plainLine, "plainLine");
-var quote = /* @__PURE__ */ __name((text7) => `\u201C${text7.length > GIST_QUOTE ? `${text7.slice(0, GIST_QUOTE - 1).trimEnd()}\u2026` : text7}\u201D`, "quote");
+var quote = /* @__PURE__ */ __name((text8) => `\u201C${text8.length > GIST_QUOTE ? `${text8.slice(0, GIST_QUOTE - 1).trimEnd()}\u2026` : text8}\u201D`, "quote");
 function taskState(line) {
   const match = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s/.exec(line);
   return match ? match[1] !== " " : null;
@@ -21293,7 +21718,7 @@ function gist(before, after) {
   if (lines.length === 1 && isImage(lines[0])) {
     return verb === "Added" ? "Added an image" : "Removed an image";
   }
-  const first = lines.map(plainLine).find((text7) => text7 !== "");
+  const first = lines.map(plainLine).find((text8) => text8 !== "");
   if (!first) return `${verb} ${lines.length === 1 ? "a line" : `${lines.length} lines`}`;
   const more = lines.length - 1;
   return more > 0 ? `${verb} ${quote(first)} and ${more} more` : `${verb} ${quote(first)}`;
@@ -21535,18 +21960,18 @@ var Fragment = class _Fragment {
   [`Node`](https://prosemirror.net/docs/ref/#model.Node.textBetween).
   */
   textBetween(from3, to, blockSeparator, leafText) {
-    let text7 = "", first = true;
+    let text8 = "", first = true;
     this.nodesBetween(from3, to, (node2, pos) => {
       let nodeText = node2.isText ? node2.text.slice(Math.max(from3, pos) - pos, to - pos) : !node2.isLeaf ? "" : leafText ? typeof leafText === "function" ? leafText(node2) : leafText : node2.type.spec.leafText ? node2.type.spec.leafText(node2) : "";
       if (node2.isBlock && (node2.isLeaf && nodeText || node2.isTextblock) && blockSeparator) {
         if (first)
           first = false;
         else
-          text7 += blockSeparator;
+          text8 += blockSeparator;
       }
-      text7 += nodeText;
+      text8 += nodeText;
     }, 0);
-    return text7;
+    return text8;
   }
   /**
   Create a new fragment containing the combined content of this
@@ -22940,10 +23365,10 @@ var TextNode = class _TextNode extends Node {
   mark(marks) {
     return marks == this.marks ? this : new _TextNode(this.type, this.attrs, this.text, marks);
   }
-  withText(text7) {
-    if (text7 == this.text)
+  withText(text8) {
+    if (text8 == this.text)
       return this;
-    return new _TextNode(this.type, this.attrs, text7, this.marks);
+    return new _TextNode(this.type, this.attrs, text8, this.marks);
   }
   cut(from3 = 0, to = this.text.length) {
     if (from3 == 0 && to == this.text.length)
@@ -23791,9 +24216,9 @@ var Schema2 = class {
   Create a text node in the schema. Empty text nodes are not
   allowed.
   */
-  text(text7, marks) {
+  text(text8, marks) {
     let type = this.nodes.text;
-    return new TextNode(type, type.defaultAttrs, text7, Mark2.setFrom(marks));
+    return new TextNode(type, type.defaultAttrs, text8, Mark2.setFrom(marks));
   }
   /**
   Create a mark with the given type and attributes.
@@ -24853,14 +25278,14 @@ var lineComment = /* @__PURE__ */ __name((str4, indent2, comment) => str4.endsWi
 var FOLD_FLOW = "flow";
 var FOLD_BLOCK = "block";
 var FOLD_QUOTED = "quoted";
-function foldFlowLines(text7, indent2, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
+function foldFlowLines(text8, indent2, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
   if (!lineWidth || lineWidth < 0)
-    return text7;
+    return text8;
   if (lineWidth < minContentWidth)
     minContentWidth = 0;
   const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent2.length);
-  if (text7.length <= endStep)
-    return text7;
+  if (text8.length <= endStep)
+    return text8;
   const folds = [];
   const escapedFolds = {};
   let end = lineWidth - indent2.length;
@@ -24877,14 +25302,14 @@ function foldFlowLines(text7, indent2, mode = "flow", { indentAtStart, lineWidth
   let escStart = -1;
   let escEnd = -1;
   if (mode === FOLD_BLOCK) {
-    i = consumeMoreIndentedLines(text7, i, indent2.length);
+    i = consumeMoreIndentedLines(text8, i, indent2.length);
     if (i !== -1)
       end = i + endStep;
   }
-  for (let ch; ch = text7[i += 1]; ) {
+  for (let ch; ch = text8[i += 1]; ) {
     if (mode === FOLD_QUOTED && ch === "\\") {
       escStart = i;
-      switch (text7[i + 1]) {
+      switch (text8[i + 1]) {
         case "x":
           i += 3;
           break;
@@ -24901,12 +25326,12 @@ function foldFlowLines(text7, indent2, mode = "flow", { indentAtStart, lineWidth
     }
     if (ch === "\n") {
       if (mode === FOLD_BLOCK)
-        i = consumeMoreIndentedLines(text7, i, indent2.length);
+        i = consumeMoreIndentedLines(text8, i, indent2.length);
       end = i + indent2.length + endStep;
       split = void 0;
     } else {
       if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
-        const next = text7[i + 1];
+        const next = text8[i + 1];
         if (next && next !== " " && next !== "\n" && next !== "	")
           split = i;
       }
@@ -24918,12 +25343,12 @@ function foldFlowLines(text7, indent2, mode = "flow", { indentAtStart, lineWidth
         } else if (mode === FOLD_QUOTED) {
           while (prev === " " || prev === "	") {
             prev = ch;
-            ch = text7[i += 1];
+            ch = text8[i += 1];
             overflow = true;
           }
           const j = i > escEnd + 1 ? i - 2 : escStart - 1;
           if (escapedFolds[j])
-            return text7;
+            return text8;
           folds.push(j);
           escapedFolds[j] = true;
           end = j + endStep;
@@ -24938,40 +25363,40 @@ function foldFlowLines(text7, indent2, mode = "flow", { indentAtStart, lineWidth
   if (overflow && onOverflow)
     onOverflow();
   if (folds.length === 0)
-    return text7;
+    return text8;
   if (onFold)
     onFold();
-  let res = text7.slice(0, folds[0]);
+  let res = text8.slice(0, folds[0]);
   for (let i2 = 0; i2 < folds.length; ++i2) {
     const fold = folds[i2];
-    const end2 = folds[i2 + 1] || text7.length;
+    const end2 = folds[i2 + 1] || text8.length;
     if (fold === 0)
       res = `
-${indent2}${text7.slice(0, end2)}`;
+${indent2}${text8.slice(0, end2)}`;
     else {
       if (mode === FOLD_QUOTED && escapedFolds[fold])
-        res += `${text7[fold]}\\`;
+        res += `${text8[fold]}\\`;
       res += `
-${indent2}${text7.slice(fold + 1, end2)}`;
+${indent2}${text8.slice(fold + 1, end2)}`;
     }
   }
   return res;
 }
 __name(foldFlowLines, "foldFlowLines");
-function consumeMoreIndentedLines(text7, i, indent2) {
+function consumeMoreIndentedLines(text8, i, indent2) {
   let end = i;
   let start = i + 1;
-  let ch = text7[start];
+  let ch = text8[start];
   while (ch === " " || ch === "	") {
     if (i < start + indent2) {
-      ch = text7[++i];
+      ch = text8[++i];
     } else {
       do {
-        ch = text7[++i];
+        ch = text8[++i];
       } while (ch && ch !== "\n");
       end = i;
       start = i + 1;
-      ch = text7[start];
+      ch = text8[start];
     }
   }
   return end;
@@ -30497,8 +30922,8 @@ function canonicalOrder(meta) {
   return ordered;
 }
 __name(canonicalOrder, "canonicalOrder");
-function ensureFinalNewline(text7) {
-  return text7 === "" || text7.endsWith("\n") ? text7 : `${text7}
+function ensureFinalNewline(text8) {
+  return text8 === "" || text8.endsWith("\n") ? text8 : `${text8}
 `;
 }
 __name(ensureFinalNewline, "ensureFinalNewline");
@@ -33274,7 +33699,7 @@ function resolveAllAttention(events, context) {
             },
             end
           };
-          const text7 = {
+          const text8 = {
             type: use > 1 ? "strongText" : "emphasisText",
             start: {
               ...events[open][1].end
@@ -33302,9 +33727,9 @@ function resolveAllAttention(events, context) {
           if (events[open][1].end.offset - events[open][1].start.offset) {
             nextEvents = push(nextEvents, [["enter", events[open][1], context], ["exit", events[open][1], context]]);
           }
-          nextEvents = push(nextEvents, [["enter", group2, context], ["enter", openingSequence, context], ["exit", openingSequence, context], ["enter", text7, context]]);
+          nextEvents = push(nextEvents, [["enter", group2, context], ["enter", openingSequence, context], ["exit", openingSequence, context], ["enter", text8, context]]);
           nextEvents = push(nextEvents, resolveAll(context.parser.constructs.insideSpan.null, events.slice(open + 1, index3), context));
-          nextEvents = push(nextEvents, [["exit", text7, context], ["enter", closingSequence, context], ["exit", closingSequence, context], ["exit", group2, context]]);
+          nextEvents = push(nextEvents, [["exit", text8, context], ["enter", closingSequence, context], ["exit", closingSequence, context], ["exit", group2, context]]);
           let offset = 0;
           if (events[index3][1].end.offset - events[index3][1].start.offset) {
             offset = 2;
@@ -34885,13 +35310,13 @@ function resolveHeadingAtx(events, context) {
       start: events[contentStart][1].start,
       end: events[contentEnd][1].end
     };
-    const text7 = {
+    const text8 = {
       type: "chunkText",
       start: events[contentStart][1].start,
       end: events[contentEnd][1].end,
       contentType: "text"
     };
-    splice(events, contentStart, contentEnd - contentStart + 1, [["enter", content3, context], ["enter", text7, context], ["exit", text7, context], ["exit", content3, context]]);
+    splice(events, contentStart, contentEnd - contentStart + 1, [["enter", content3, context], ["enter", text8, context], ["exit", text8, context], ["exit", content3, context]]);
   }
   return events;
 }
@@ -35833,7 +36258,7 @@ function resolveToLabelEnd(events, context) {
       ...events[close3][1].end
     }
   };
-  const text7 = {
+  const text8 = {
     type: "labelText",
     start: {
       ...events[open + offset + 2][1].end
@@ -35844,9 +36269,9 @@ function resolveToLabelEnd(events, context) {
   };
   media = [["enter", group2, context], ["enter", label, context]];
   media = push(media, events.slice(open + 1, open + offset + 3));
-  media = push(media, [["enter", text7, context]]);
+  media = push(media, [["enter", text8, context]]);
   media = push(media, resolveAll(context.parser.constructs.insideSpan.null, events.slice(open + offset + 4, close3 - 3), context));
-  media = push(media, [["exit", text7, context], events[close3 - 2], events[close3 - 1], ["exit", label, context]]);
+  media = push(media, [["exit", text8, context], events[close3 - 2], events[close3 - 1], ["exit", label, context]]);
   media = push(media, events.slice(close3 + 1));
   media = push(media, [["exit", group2, context]]);
   splice(events, open, events.length, media);
@@ -36293,7 +36718,7 @@ function resolveToSetextUnderline(events, context) {
   const editMap = new EditMap();
   let index3 = events.length;
   let content3;
-  let text7;
+  let text8;
   let definition3;
   while (index3--) {
     if (events[index3][0] === "enter") {
@@ -36302,7 +36727,7 @@ function resolveToSetextUnderline(events, context) {
         break;
       }
       if (events[index3][1].type === "paragraph") {
-        text7 = index3;
+        text8 = index3;
       }
     } else {
       if (events[index3][1].type === "content") {
@@ -36322,9 +36747,9 @@ function resolveToSetextUnderline(events, context) {
       ...events[events.length - 1][1].end
     }
   };
-  events[text7][1].type = "setextHeadingText";
+  events[text8][1].type = "setextHeadingText";
   if (definition3) {
-    editMap.add(text7, 0, [["enter", heading2, context]]);
+    editMap.add(text8, 0, [["enter", heading2, context]]);
     editMap.add(definition3 + 1, 0, [["exit", events[content3][1], context]]);
     events[content3][1].end = {
       ...events[definition3][1].end
@@ -36429,7 +36854,7 @@ var resolver = {
   resolveAll: createResolver()
 };
 var string2 = initializeFactory("string");
-var text3 = initializeFactory("text");
+var text4 = initializeFactory("text");
 function initializeFactory(field) {
   return {
     resolveAll: createResolver(field === "text" ? resolveAllLineSuffixes : void 0),
@@ -36438,10 +36863,10 @@ function initializeFactory(field) {
   function initializeText(effects) {
     const self = this;
     const constructs2 = this.parser.constructs[field];
-    const text7 = effects.attempt(constructs2, start, notText);
+    const text8 = effects.attempt(constructs2, start, notText);
     return start;
     function start(code3) {
-      return atBreak(code3) ? text7(code3) : notText(code3);
+      return atBreak(code3) ? text8(code3) : notText(code3);
     }
     __name(start, "start");
     function notText(code3) {
@@ -36457,7 +36882,7 @@ function initializeFactory(field) {
     function data(code3) {
       if (atBreak(code3)) {
         effects.exit("data");
-        return text7(code3);
+        return text8(code3);
       }
       effects.consume(code3);
       return data;
@@ -36586,7 +37011,7 @@ __export(constructs_exports, {
   flowInitial: () => flowInitial,
   insideSpan: () => insideSpan,
   string: () => string3,
-  text: () => text4
+  text: () => text5
 });
 var document3 = {
   [42]: list,
@@ -36626,7 +37051,7 @@ var string3 = {
   [38]: characterReference,
   [92]: characterEscape
 };
-var text4 = {
+var text5 = {
   [-5]: lineEnding,
   [-4]: lineEnding,
   [-3]: lineEnding,
@@ -37019,7 +37444,7 @@ function parse2(options) {
     flow: create11(flow),
     lazy: {},
     string: create11(string2),
-    text: create11(text3)
+    text: create11(text4)
   };
   return parser;
   function create11(initial) {
@@ -37623,7 +38048,7 @@ function compiler(options) {
     const siblings = node2.children;
     let tail = siblings[siblings.length - 1];
     if (!tail || tail.type !== "text") {
-      tail = text7();
+      tail = text8();
       tail.position = {
         start: point2(token2.start),
         // @ts-expect-error: we’ll add `end` later.
@@ -37917,14 +38342,14 @@ function compiler(options) {
     };
   }
   __name(strong2, "strong");
-  function text7() {
+  function text8() {
     return {
       type: "text",
       value: "",
       position: void 0
     };
   }
-  __name(text7, "text");
+  __name(text8, "text");
   function thematicBreak3() {
     return {
       type: "thematicBreak",
@@ -38911,12 +39336,12 @@ function linkReference(node2, _, state, info) {
   let subexit = state.enter("label");
   const tracker = state.createTracker(info);
   let value2 = tracker.move("[");
-  const text7 = state.containerPhrasing(node2, {
+  const text8 = state.containerPhrasing(node2, {
     before: value2,
     after: "]",
     ...tracker.current()
   });
-  value2 += tracker.move(text7 + "][");
+  value2 += tracker.move(text8 + "][");
   subexit();
   const stack = state.stack;
   state.stack = stack.filter(function(d) {
@@ -38931,7 +39356,7 @@ function linkReference(node2, _, state, info) {
   subexit();
   state.stack = stack;
   exit3();
-  if (type === "full" || !text7 || text7 !== reference2) {
+  if (type === "full" || !text8 || text8 !== reference2) {
     value2 += tracker.move(reference2 + "]");
   } else if (type === "shortcut") {
     value2 = value2.slice(0, -1);
@@ -39148,7 +39573,7 @@ function peek2(_, _1, state) {
 __name(peek2, "peek");
 
 // ../../node_modules/.pnpm/mdast-util-to-markdown@2.2.0/node_modules/mdast-util-to-markdown/lib/handle/text.js
-function text5(node2, parent, state, info) {
+function text6(node2, parent, state, info) {
   const siblings = parent ? parent.children : [];
   const index3 = siblings.indexOf(node2);
   return state.safe(node2.value, {
@@ -39157,7 +39582,7 @@ function text5(node2, parent, state, info) {
     beforeNode: siblings[index3 - 1]
   });
 }
-__name(text5, "text");
+__name(text6, "text");
 
 // ../../node_modules/.pnpm/mdast-util-to-markdown@2.2.0/node_modules/mdast-util-to-markdown/lib/util/check-rule-repetition.js
 function checkRuleRepetition(state) {
@@ -39198,7 +39623,7 @@ var handle = {
   paragraph,
   root,
   strong,
-  text: text5,
+  text: text6,
   thematicBreak: thematicBreak2
 };
 
@@ -41591,17 +42016,17 @@ function gfmStrikethrough(options) {
               start: Object.assign({}, events[open][1].start),
               end: Object.assign({}, events[index3][1].end)
             };
-            const text7 = {
+            const text8 = {
               type: "strikethroughText",
               start: Object.assign({}, events[open][1].end),
               end: Object.assign({}, events[index3][1].start)
             };
-            const nextEvents = [["enter", strikethrough, context], ["enter", events[open][1], context], ["exit", events[open][1], context], ["enter", text7, context]];
+            const nextEvents = [["enter", strikethrough, context], ["enter", events[open][1], context], ["exit", events[open][1], context], ["enter", text8, context]];
             const insideSpan2 = context.parser.constructs.insideSpan.null;
             if (insideSpan2) {
               splice(nextEvents, nextEvents.length, 0, resolveAll(insideSpan2, events.slice(open + 1, index3), context));
             }
-            splice(nextEvents, nextEvents.length, 0, [["exit", text7, context], ["enter", events[index3][1], context], ["exit", events[index3][1], context], ["exit", strikethrough, context]]);
+            splice(nextEvents, nextEvents.length, 0, [["exit", text8, context], ["enter", events[index3][1], context], ["exit", events[index3][1], context], ["exit", strikethrough, context]]);
             splice(events, open - 1, index3 - open + 3, nextEvents);
             index3 = open + nextEvents.length - 2;
             break;
@@ -42591,7 +43016,7 @@ var resolveAllHighlight = /* @__PURE__ */ __name((events, context) => {
             start: { ...opener2[1].start },
             end: { ...closer[1].end }
           };
-          const text7 = {
+          const text8 = {
             type: "highlightText",
             start: { ...opener2[1].end },
             end: { ...closer[1].start }
@@ -42600,7 +43025,7 @@ var resolveAllHighlight = /* @__PURE__ */ __name((events, context) => {
             ["enter", highlight2, context],
             ["enter", opener2[1], context],
             ["exit", opener2[1], context],
-            ["enter", text7, context]
+            ["enter", text8, context]
           ];
           const insideSpan2 = context.parser.constructs.insideSpan.null;
           if (insideSpan2) {
@@ -42612,7 +43037,7 @@ var resolveAllHighlight = /* @__PURE__ */ __name((events, context) => {
             );
           }
           splice(nextEvents, nextEvents.length, 0, [
-            ["exit", text7, context],
+            ["exit", text8, context],
             ["enter", closer[1], context],
             ["exit", closer[1], context],
             ["exit", highlight2, context]
@@ -42788,10 +43213,10 @@ var handleText = /* @__PURE__ */ __name((node2, parent, state, info) => {
   });
   return head + escaped + tail;
 }, "handleText");
-function escapeText(text7, node2, state, info) {
+function escapeText(text8, node2, state, info) {
   const before = info.before.slice(-1);
   const after = info.after.slice(0, 1);
-  let value2 = `${before}${safeText(text7, state, info)}${after}`;
+  let value2 = `${before}${safeText(text8, state, info)}${after}`;
   for (const [pattern, replacement] of UNESCAPES) value2 = value2.replace(pattern, replacement);
   value2 = value2.slice(before.length, value2.length - after.length);
   if (before === "=" && value2.startsWith("=")) {
@@ -43265,10 +43690,10 @@ var MdastToDoc = class {
         out.push(node2);
         return;
       }
-      let text7 = node2.text;
-      if (kept.has(content3[index3 + 1])) text7 = text7.replace(/[ \t]+$/, "");
-      if (kept.has(content3[index3 - 1])) text7 = text7.replace(/^[ \t]+/, "");
-      if (text7) out.push(text7 === node2.text ? node2 : schema.text(text7, node2.marks));
+      let text8 = node2.text;
+      if (kept.has(content3[index3 + 1])) text8 = text8.replace(/[ \t]+$/, "");
+      if (kept.has(content3[index3 - 1])) text8 = text8.replace(/^[ \t]+/, "");
+      if (text8) out.push(text8 === node2.text ? node2 : schema.text(text8, node2.marks));
     });
     return out;
   }
@@ -43575,12 +44000,12 @@ function splitEdgeWhitespace(parent) {
   while (children3[children3.length - 1]?.type.name === "hardBreak") children3.pop();
   const pieces = [];
   for (const node2 of children3) {
-    const text7 = node2.text ?? "";
-    if (!node2.isText || isCode(node2.marks) || !text7) {
+    const text8 = node2.text ?? "";
+    if (!node2.isText || isCode(node2.marks) || !text8) {
       pieces.push({ node: node2, marks: node2.marks, space: false });
       continue;
     }
-    const [, lead = "", middle = "", trail = ""] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text7) ?? [];
+    const [, lead = "", middle = "", trail = ""] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text8) ?? [];
     for (const [part, space] of [
       [lead, true],
       [middle, false],
@@ -43612,11 +44037,11 @@ function trimBlockEdges(pieces) {
   const trim = /* @__PURE__ */ __name((index3, pattern) => {
     const piece = pieces[index3];
     if (!piece?.node.isText || isCode(piece.marks)) return false;
-    const text7 = (piece.node.text ?? "").replace(pattern, "");
-    if (text7)
-      pieces[index3] = { node: piece.node.type.schema.text(text7, piece.marks), marks: piece.marks };
+    const text8 = (piece.node.text ?? "").replace(pattern, "");
+    if (text8)
+      pieces[index3] = { node: piece.node.type.schema.text(text8, piece.marks), marks: piece.marks };
     else pieces.splice(index3, 1);
-    return !text7;
+    return !text8;
   }, "trim");
   while (trim(0, /^[ \t]+/)) ;
   while (trim(pieces.length - 1, /[ \t]+$/)) ;
@@ -43743,7 +44168,7 @@ function parseAttachmentPath(path) {
 }
 __name(parseAttachmentPath, "parseAttachmentPath");
 var startsWith = /* @__PURE__ */ __name((bytes, offset, signature) => bytes.length >= offset + signature.length && signature.every((byte, index3) => bytes[offset + index3] === byte), "startsWith");
-var ascii = /* @__PURE__ */ __name((text7) => [...text7].map((char) => char.charCodeAt(0)), "ascii");
+var ascii = /* @__PURE__ */ __name((text8) => [...text8].map((char) => char.charCodeAt(0)), "ascii");
 var AVIF_BRANDS = /* @__PURE__ */ new Set(["avif", "avis"]);
 function isAvif(bytes) {
   if (!startsWith(bytes, 4, ascii("ftyp"))) return false;
@@ -43796,8 +44221,8 @@ async function sha256Hex2(bytes) {
   return hex2;
 }
 __name(sha256Hex2, "sha256Hex");
-function sha256HexText(text7) {
-  return sha256Hex2(new Uint8Array(new TextEncoder().encode(text7)));
+function sha256HexText(text8) {
+  return sha256Hex2(new Uint8Array(new TextEncoder().encode(text8)));
 }
 __name(sha256HexText, "sha256HexText");
 
@@ -43815,26 +44240,26 @@ function sectionsOf(doc2) {
   blocks.forEach((block, index3) => {
     if (block.type.name !== "heading") return;
     const level = Number(block.attrs["level"] ?? 1);
-    const text7 = headingsOf({ type: "doc", content: [block.toJSON()] })[0]?.text ?? "";
+    const text8 = headingsOf({ type: "doc", content: [block.toJSON()] })[0]?.text ?? "";
     let end = index3 + 1;
     while (end < blocks.length) {
       const next = blocks[end];
       if (next.type.name === "heading" && Number(next.attrs["level"] ?? 1) <= level) break;
       end++;
     }
-    out.push({ heading: index3, level, text: text7, start: index3 + 1, end });
+    out.push({ heading: index3, level, text: text8, start: index3 + 1, end });
   });
   return out;
 }
 __name(sectionsOf, "sectionsOf");
 function findSection(doc2, ref2) {
-  const { level, text: text7 } = parseHeadingRef(ref2);
+  const { level, text: text8 } = parseHeadingRef(ref2);
   const all3 = sectionsOf(doc2);
   const atLevel = all3.filter((section) => level === null || section.level === level);
   const exact = atLevel.filter(
-    (section) => exactHeadingKey(section.text) === exactHeadingKey(text7)
+    (section) => exactHeadingKey(section.text) === exactHeadingKey(text8)
   );
-  const matches = exact.length ? exact : atLevel.filter((section) => headingKey(section.text) === headingKey(text7));
+  const matches = exact.length ? exact : atLevel.filter((section) => headingKey(section.text) === headingKey(text8));
   if (matches.length === 1) return { ok: true, section: matches[0] };
   return matches.length === 0 ? { ok: false, reason: "not-found", matches: all3 } : { ok: false, reason: "ambiguous", matches };
 }
@@ -43891,19 +44316,19 @@ function blocksOf(doc2) {
   return out;
 }
 __name(blocksOf, "blocksOf");
-function markdownOccurrences(text7, find, options = {}) {
+function markdownOccurrences(text8, find, options = {}) {
   if (!find) return [];
-  const skip = options.textOnly ? linkRanges(text7) : [];
+  const skip = options.textOnly ? linkRanges(text8) : [];
   const out = [];
-  let at = text7.indexOf(find);
+  let at = text8.indexOf(find);
   while (at >= 0) {
     const end = at + find.length;
     if (!skip.some(([from3, to]) => at < to && end > from3)) {
-      const start = text7.lastIndexOf("\n", at - 1) + 1;
-      const newline = text7.indexOf("\n", end);
-      out.push({ index: at, lines: text7.slice(start, newline === -1 ? text7.length : newline) });
+      const start = text8.lastIndexOf("\n", at - 1) + 1;
+      const newline = text8.indexOf("\n", end);
+      out.push({ index: at, lines: text8.slice(start, newline === -1 ? text8.length : newline) });
     }
-    at = text7.indexOf(find, end);
+    at = text8.indexOf(find, end);
   }
   return out;
 }
@@ -43921,9 +44346,9 @@ function linkRanges(markdown) {
     switch (node2.type) {
       case "link":
       case "linkReference": {
-        const text7 = node2.children.at(-1)?.position?.end.offset;
+        const text8 = node2.children.at(-1)?.position?.end.offset;
         const autolink2 = node2.type === "link" && markdown[from3] === "<";
-        out.push([autolink2 || text7 === void 0 ? from3 : text7, to]);
+        out.push([autolink2 || text8 === void 0 ? from3 : text8, to]);
         break;
       }
       case "image":
@@ -44143,7 +44568,7 @@ function stemTerm(term) {
   return out + stemmed.slice(used);
 }
 __name(stemTerm, "stemTerm");
-function tokenize(text7, options = {}) {
+function tokenize(text8, options = {}) {
   const stem = options.stem ?? true;
   const tokens = [];
   let term = "";
@@ -44153,17 +44578,17 @@ function tokenize(text7, options = {}) {
     term = "";
     start = -1;
   }, "flush");
-  for (let i = 0; i < text7.length; ) {
-    const code3 = text7.charCodeAt(i);
+  for (let i = 0; i < text8.length; ) {
+    const code3 = text8.charCodeAt(i);
     if (code3 < 128) {
       if (asciiTokenChar(code3)) {
         if (start === -1) start = i;
-        term += code3 <= 90 && code3 >= 65 ? String.fromCharCode(code3 + 32) : text7[i];
+        term += code3 <= 90 && code3 >= 65 ? String.fromCharCode(code3 + 32) : text8[i];
       } else flush(i);
       i++;
       continue;
     }
-    const cp = text7.codePointAt(i);
+    const cp = text8.codePointAt(i);
     const width = cp > 65535 ? 2 : 1;
     if (isSeparator(cp)) flush(i);
     else {
@@ -44172,7 +44597,7 @@ function tokenize(text7, options = {}) {
     }
     i += width;
   }
-  flush(text7.length);
+  flush(text8.length);
   return tokens;
 }
 __name(tokenize, "tokenize");
@@ -44235,12 +44660,12 @@ function parseQuery(input, options = {}) {
       clauses.push({ kind: "phrase", texts, ...extra });
       return;
     }
-    const text7 = texts[0];
+    const text8 = texts[0];
     const wantsPrefix = !part.negated && (starred || !part.quoted && typingLast && index3 === all3.length - 1);
     clauses.push({
       kind: "term",
-      text: text7,
-      prefix: wantsPrefix && text7.length >= MIN_PREFIX_LENGTH,
+      text: text8,
+      prefix: wantsPrefix && text8.length >= MIN_PREFIX_LENGTH,
       ...extra
     });
   });
@@ -44253,7 +44678,7 @@ function queryMatcher(query, column) {
   for (const clause of query.clauses) {
     if (clause.negated) continue;
     if (column !== void 0 && clause.column !== void 0 && clause.column !== column) continue;
-    if (clause.kind === "phrase") for (const text7 of clause.texts) exact.add(stemTerm(text7));
+    if (clause.kind === "phrase") for (const text8 of clause.texts) exact.add(stemTerm(text8));
     else {
       if (clause.prefix) prefixes.push(stemTerm(clause.text));
       else exact.add(stemTerm(clause.text));
@@ -44329,14 +44754,14 @@ __name(withCompletions, "withCompletions");
 var MATCH_START = "";
 var MATCH_END = "";
 var ELLIPSIS = "\u2026";
-function searchText(text7) {
-  return text7.includes(MATCH_START) || text7.includes(MATCH_END) ? text7.replaceAll(MATCH_START, " ").replaceAll(MATCH_END, " ") : text7;
+function searchText(text8) {
+  return text8.includes(MATCH_START) || text8.includes(MATCH_END) ? text8.replaceAll(MATCH_START, " ").replaceAll(MATCH_END, " ") : text8;
 }
 __name(searchText, "searchText");
 function snippet(raw, matches, size2 = 16) {
-  const text7 = searchText(raw);
-  const tokens = tokenize(text7);
-  if (tokens.length === 0) return text7.slice(0, 200);
+  const text8 = searchText(raw);
+  const tokens = tokenize(text8);
+  if (tokens.length === 0) return text8.slice(0, 200);
   const hits = tokens.map((token2) => matches(token2.term));
   let best = 0;
   let bestCount = -1;
@@ -44364,24 +44789,24 @@ function snippet(raw, matches, size2 = 16) {
   for (let i = start; i <= end; i++) {
     const token2 = tokens[i];
     if (!hits[i]) continue;
-    out += text7.slice(at, token2.start) + MATCH_START + text7.slice(token2.start, token2.end) + MATCH_END;
+    out += text8.slice(at, token2.start) + MATCH_START + text8.slice(token2.start, token2.end) + MATCH_END;
     at = token2.end;
   }
-  out += text7.slice(at, tokens[end].end);
+  out += text8.slice(at, tokens[end].end);
   if (end < tokens.length - 1) out += ELLIPSIS;
   return out;
 }
 __name(snippet, "snippet");
 function highlight(raw, matches) {
-  const text7 = searchText(raw);
+  const text8 = searchText(raw);
   let out = "";
   let at = 0;
-  for (const token2 of tokenize(text7)) {
+  for (const token2 of tokenize(text8)) {
     if (!matches(token2.term)) continue;
-    out += text7.slice(at, token2.start) + MATCH_START + text7.slice(token2.start, token2.end) + MATCH_END;
+    out += text8.slice(at, token2.start) + MATCH_START + text8.slice(token2.start, token2.end) + MATCH_END;
     at = token2.end;
   }
-  return out + text7.slice(at);
+  return out + text8.slice(at);
 }
 __name(highlight, "highlight");
 
@@ -44427,10 +44852,10 @@ function noteSections(doc2) {
   for (const block of doc2.content ?? []) {
     if (block.type === "heading") {
       const level = Number(block.attrs?.["level"] ?? 1);
-      const text7 = inlineText3(block);
+      const text8 = inlineText3(block);
       while (trail.length > 0 && trail.at(-1).level >= level) trail.pop();
-      trail.push({ level, text: text7 });
-      sections.push({ heading: text7, path: trail.map((entry) => entry.text), lines: [] });
+      trail.push({ level, text: text8 });
+      sections.push({ heading: text8, path: trail.map((entry) => entry.text), lines: [] });
       continue;
     }
     blockLines(block, sections.at(-1).lines);
@@ -44469,7 +44894,7 @@ function fuseHybrid(textHits, meaningHits, floor2) {
   const fused = reciprocalRankFusion([
     textHits.map((hit) => hit.id),
     meaningHits.map((hit) => hit.id)
-  ]).map(({ id: id2 }) => ({ id: id2, text: byText.get(id2), meaning: byMeaning.get(id2) })).filter(({ text: text7, meaning }) => text7 !== void 0 || (meaning?.score ?? -Infinity) >= floor2);
+  ]).map(({ id: id2 }) => ({ id: id2, text: byText.get(id2), meaning: byMeaning.get(id2) })).filter(({ text: text8, meaning }) => text8 !== void 0 || (meaning?.score ?? -Infinity) >= floor2);
   const inTitle = /* @__PURE__ */ __name((hit) => hit.text?.titleHighlighted?.includes(MATCH_START) ?? false, "inTitle");
   return [...fused.filter(inTitle), ...fused.filter((hit) => !inTitle(hit))];
 }
@@ -44488,7 +44913,7 @@ var BM25_B = 0.75;
 
 // ../../packages/core/src/search/note-text.ts
 var MAX_NOTE_TEXT_BYTES = 256 * 1024;
-var encoder2 = new TextEncoder();
+var encoder4 = new TextEncoder();
 var MAX_NOTE_HEADINGS_BYTES = 64 * 1024;
 
 // ../../packages/model/src/tags.ts
@@ -44524,28 +44949,28 @@ function setFrontmatterTag(doc2, raw, on, origin = null) {
 }
 __name(setFrontmatterTag, "setFrontmatterTag");
 function blockText(node2) {
-  let text7 = "";
+  let text8 = "";
   const runs = [];
   const children3 = [];
   for (const op of node2.children ?? []) {
     if (typeof op.insert === "string") {
-      runs.push({ start: text7.length, format: op.format ?? null });
-      text7 += isCode2(op.format) ? " ".repeat(op.insert.length) : op.insert;
+      runs.push({ start: text8.length, format: op.format ?? null });
+      text8 += isCode2(op.format) ? " ".repeat(op.insert.length) : op.insert;
     } else if (Array.isArray(op.insert)) {
       for (const child2 of op.insert) {
-        children3.push({ index: text7.length, node: child2 });
-        text7 += " ";
+        children3.push({ index: text8.length, node: child2 });
+        text8 += " ";
       }
     }
   }
-  return { text: text7, runs, children: children3 };
+  return { text: text8, runs, children: children3 };
 }
 __name(blockText, "blockText");
 function proseRuns(node2, out) {
   if (node2.name && CODE_BLOCKS.has(node2.name)) return;
-  const { text: text7, children: children3 } = blockText(node2);
+  const { text: text8, children: children3 } = blockText(node2);
   for (const child2 of children3) proseRuns(child2.node, out);
-  if (text7.trim()) out.push(text7);
+  if (text8.trim()) out.push(text8);
 }
 __name(proseRuns, "proseRuns");
 function bodyTags(doc2) {
@@ -44606,18 +45031,18 @@ function changeTagInDoc(doc2, change, origin = null) {
         });
       }
     }, "visit");
-    const renames = /* @__PURE__ */ __name((text7) => inlineTagEdits(text7, from3, to ?? from3, nested).map((edit2) => ({ ...edit2, after: "" })), "renames");
+    const renames = /* @__PURE__ */ __name((text8) => inlineTagEdits(text8, from3, to ?? from3, nested).map((edit2) => ({ ...edit2, after: "" })), "renames");
     visit4(doc2.get(NOTE_ROOT), void 0);
   }, origin);
   return removed.length + inline2.length > 0 ? { removed, added, inline: inline2 } : null;
 }
 __name(changeTagInDoc, "changeTagInDoc");
-function inlineTagRemovals(text7, tag, nested) {
-  return inlineTagRanges(text7).filter((range) => range.tag === tag || nested && range.tag.startsWith(`${tag}/`)).map((range) => ({
+function inlineTagRemovals(text8, tag, nested) {
+  return inlineTagRanges(text8).filter((range) => range.tag === tag || nested && range.tag.startsWith(`${tag}/`)).map((range) => ({
     index: range.index,
     length: 1,
     text: "",
-    after: text7.slice(range.index + 1, range.index + range.length)
+    after: text8.slice(range.index + 1, range.index + range.length)
   }));
 }
 __name(inlineTagRemovals, "inlineTagRemovals");
@@ -46716,12 +47141,12 @@ function textLines(node2, out) {
 }
 __name(textLines, "textLines");
 function textOf(node2) {
-  let text7 = "";
+  let text8 = "";
   for (const op of node2.children ?? []) {
-    if (typeof op.insert === "string") text7 += op.insert;
-    else if (Array.isArray(op.insert)) for (const child2 of op.insert) text7 += textOf(child2);
+    if (typeof op.insert === "string") text8 += op.insert;
+    else if (Array.isArray(op.insert)) for (const child2 of op.insert) text8 += textOf(child2);
   }
-  return text7;
+  return text8;
 }
 __name(textOf, "textOf");
 function emptyDoc() {
@@ -46807,8 +47232,8 @@ __name(ensureWriter, "ensureWriter");
 
 // ../../packages/git-notebook/src/sessions.ts
 var sessionKey = /* @__PURE__ */ __name((session) => `${session.client}\0${session.session}`, "sessionKey");
-var clean2 = /* @__PURE__ */ __name((text7, max2) => text7.replace(/[^A-Za-z0-9._:-]/g, "").slice(0, max2), "clean");
-var cleanClient = /* @__PURE__ */ __name((text7) => text7.replace(/["\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Agent", "cleanClient");
+var clean2 = /* @__PURE__ */ __name((text8, max2) => text8.replace(/[^A-Za-z0-9._:-]/g, "").slice(0, max2), "clean");
+var cleanClient = /* @__PURE__ */ __name((text8) => text8.replace(/["\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Agent", "cleanClient");
 function sessionTrailers(sessions) {
   return sessions.map((each) => {
     const id2 = clean2(each.session, 80) || "unknown";
@@ -47166,8 +47591,8 @@ var changedSince = /* @__PURE__ */ __name((message2) => ({
 }), "changedSince");
 function shownValue(value2) {
   if (value2 === null || value2 === void 0) return "its default";
-  const text7 = typeof value2 === "string" ? `\u201C${value2}\u201D` : JSON.stringify(value2);
-  return text7.length > 60 ? `${text7.slice(0, 57)}\u2026` : text7;
+  const text8 = typeof value2 === "string" ? `\u201C${value2}\u201D` : JSON.stringify(value2);
+  return text8.length > 60 ? `${text8.slice(0, 57)}\u2026` : text8;
 }
 __name(shownValue, "shownValue");
 var activityId = /* @__PURE__ */ __name((commit) => Number.parseInt(commit.slice(0, 13), 16), "activityId");
@@ -47870,245 +48295,15 @@ function actorLabel(writer, sessions) {
 }
 __name(actorLabel, "actorLabel");
 
-// ../../packages/core/src/invisible.ts
-var KEPT = /\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,30}\u{E007F}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)+/gu;
-var INVISIBLE = /(?!\u200C)[\p{Cf}\u2028\u2029]/gu;
-function stripInvisible(text7, by = "") {
-  let out = "";
-  let from3 = 0;
-  for (const match of text7.matchAll(KEPT)) {
-    out += text7.slice(from3, match.index).replace(INVISIBLE, by) + match[0];
-    from3 = match.index + match[0].length;
-  }
-  return out + text7.slice(from3).replace(INVISIBLE, by);
-}
-__name(stripInvisible, "stripInvisible");
-
-// ../../packages/core/src/mirror/paths.ts
-var MAX_NAME_BYTES = 150;
-var MAX_PATH_CHARS = 200;
-var MAX_NOTE_NAME_CHARS = 80;
-var MAX_FOLDER_NAME_CHARS = 56;
-var MAX_SUFFIX_CHARS = 29;
-var MAX_DIR_CHARS = MAX_PATH_CHARS - 1 - (MAX_NOTE_NAME_CHARS + MAX_SUFFIX_CHARS + 3);
-var CUT_MARK_CHARS = 7;
-var ATTACHMENTS_DIR2 = "attachments";
-var FORBIDDEN = /[\\/:*?"<>|#^[\]\u0000-\u001f\u007f]/g;
-var WINDOWS_DEVICE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
-var encoder3 = new TextEncoder();
-function sanitizeName(raw) {
-  let name = stripInvisible(raw.normalize("NFC")).replace(FORBIDDEN, " ").replace(/\s+/g, " ");
-  name = trimEdges(name);
-  name = trimEdges(cutToBytes(name, MAX_NAME_BYTES));
-  if (!name) return "Untitled";
-  const dot2 = name.indexOf(".");
-  const stem = dot2 < 0 ? name : name.slice(0, dot2);
-  if (WINDOWS_DEVICE.test(stem)) name = `${stem}_${name.slice(stem.length)}`;
-  return name;
-}
-__name(sanitizeName, "sanitizeName");
-function trimEdges(name) {
-  return name.replace(/^[.\s]+/, "").replace(/[.\s]+$/, "");
-}
-__name(trimEdges, "trimEdges");
-function noteName(title) {
-  return trimEdges(cutToChars(sanitizeName(title), MAX_NOTE_NAME_CHARS)) || "Untitled";
-}
-__name(noteName, "noteName");
-function cutToChars(text7, max2) {
-  if (text7.length <= max2) return text7;
-  let out = "";
-  for (const char of text7) {
-    if (out.length + char.length > max2) break;
-    out += char;
-  }
-  return out;
-}
-__name(cutToChars, "cutToChars");
-function cutToBytes(text7, max2) {
-  if (encoder3.encode(text7).byteLength <= max2) return text7;
-  let out = "";
-  let bytes = 0;
-  for (const char of text7) {
-    const size2 = encoder3.encode(char).byteLength;
-    if (bytes + size2 > max2) break;
-    out += char;
-    bytes += size2;
-  }
-  return out;
-}
-__name(cutToBytes, "cutToBytes");
-function nameKey(name) {
-  return name.normalize("NFC").toUpperCase().toLowerCase().normalize("NFC");
-}
-__name(nameKey, "nameKey");
-function suffixes(id2) {
-  return [.../* @__PURE__ */ new Set([id2.slice(-7), id2.slice(-13), id2])];
-}
-__name(suffixes, "suffixes");
-function uniqueName(base, id2, taken) {
-  if (!taken(nameKey(base))) return base;
-  for (const suffix of suffixes(id2)) {
-    const name = `${base} (${suffix})`;
-    if (!taken(nameKey(name))) return name;
-  }
-  return `${base} (${id2}-${Math.random().toString(36).slice(2, 8)})`;
-}
-__name(uniqueName, "uniqueName");
-function couldBeUniqueName(name, base, id2) {
-  if (name === base) return true;
-  if (!name.startsWith(`${base} (`) || !name.endsWith(")")) return false;
-  const suffix = name.slice(base.length + 2, -1);
-  return suffixes(id2).includes(suffix) || /^[0-9A-Z]{26}-[0-9a-z]{1,6}$/.test(suffix);
-}
-__name(couldBeUniqueName, "couldBeUniqueName");
-function folderBase(raw) {
-  let base = sanitizeName(raw);
-  if (nameKey(base).endsWith(".md")) base = `${base}_`;
-  return base;
-}
-__name(folderBase, "folderBase");
-function cutName(base, id2, max2, attempt = 0) {
-  const head = trimEdges(cutToChars(base, Math.max(1, max2 - CUT_MARK_CHARS)));
-  return `${head}~${shortHash(attempt === 0 ? id2 : `${id2}#${attempt}`)}`;
-}
-__name(cutName, "cutName");
-function shortHash(text7) {
-  return fnv1a(text7).toString(36).padStart(7, "0").slice(-6);
-}
-__name(shortHash, "shortHash");
-function assignFolders(folders, previous3, reserved = () => false) {
-  const byId = new Map(folders.map((folder) => [folder.id, folder]));
-  const children3 = /* @__PURE__ */ new Map();
-  for (const folder of folders) {
-    const parent = folder.parentId !== null && byId.has(folder.parentId) ? folder.parentId : null;
-    children3.set(parent, [...children3.get(parent) ?? [], folder]);
-  }
-  const out = /* @__PURE__ */ new Map();
-  const taken = /* @__PURE__ */ new Map([["", /* @__PURE__ */ new Set([nameKey(ATTACHMENTS_DIR2)])]]);
-  const takenIn = /* @__PURE__ */ __name((dir) => {
-    let set2 = taken.get(dir);
-    if (!set2) taken.set(dir, set2 = /* @__PURE__ */ new Set());
-    return set2;
-  }, "takenIn");
-  const isTaken = /* @__PURE__ */ __name((dir, name) => takenIn(dir).has(nameKey(name)) || reserved(dir, nameKey(name)), "isTaken");
-  const fits = /* @__PURE__ */ __name((dir, name) => (dir ? dir.length + 1 : 0) + name.length <= MAX_DIR_CHARS, "fits");
-  let level = (children3.get(null) ?? []).map(
-    (folder) => [folder, null, ""]
-  );
-  const dirs = /* @__PURE__ */ new Map();
-  for (let depth = 0; level.length > 0 && depth <= 64; depth++) {
-    const sorted = [...level].sort((a, b) => a[0].id < b[0].id ? -1 : 1);
-    const later = [];
-    for (const item of sorted) {
-      const [folder, parentId, parentDir] = item;
-      const base = folderBase(folder.name);
-      const old = previous3.get(folder.id);
-      const roomy = fits(parentDir, "x".repeat(CUT_MARK_CHARS + 1));
-      const dir = old?.top ? "" : parentDir;
-      if (old && old.base === base && old.parentId === parentId && old.top === (parentDir !== "" && !roomy) && fits(dir, old.name) && !isTaken(dir, old.name)) {
-        takenIn(dir).add(nameKey(old.name));
-        out.set(folder.id, old);
-        dirs.set(folder.id, dir ? `${dir}/${old.name}` : old.name);
-      } else {
-        later.push(item);
-      }
-    }
-    for (const [folder, parentId, parentDir] of later) {
-      const base = folderBase(folder.name);
-      const top = parentDir !== "" && !fits(parentDir, "x".repeat(CUT_MARK_CHARS + 1));
-      const dir = top ? "" : parentDir;
-      let name;
-      if (top) {
-        name = cutName(base, folder.id, MAX_FOLDER_NAME_CHARS);
-        for (let attempt = 1; isTaken(dir, name); attempt++) {
-          name = cutName(base, folder.id, MAX_FOLDER_NAME_CHARS, attempt);
-        }
-      } else {
-        const plain = base.length > MAX_FOLDER_NAME_CHARS ? cutName(base, folder.id, MAX_FOLDER_NAME_CHARS) : base;
-        name = uniqueName(plain, folder.id, (key) => takenIn(dir).has(key) || reserved(dir, key));
-        if (!fits(dir, name)) {
-          const max2 = MAX_DIR_CHARS - (dir ? dir.length + 1 : 0);
-          name = cutName(base, folder.id, max2);
-          for (let attempt = 1; isTaken(dir, name); attempt++) {
-            name = cutName(base, folder.id, max2, attempt);
-          }
-        }
-      }
-      takenIn(dir).add(nameKey(name));
-      out.set(folder.id, { parentId, base, name, top });
-      dirs.set(folder.id, dir ? `${dir}/${name}` : name);
-    }
-    level = sorted.flatMap(
-      ([folder]) => (children3.get(folder.id) ?? []).map((child2) => [
-        child2,
-        folder.id,
-        dirs.get(folder.id)
-      ])
-    );
-  }
-  return out;
-}
-__name(assignFolders, "assignFolders");
-function folderDirs(folders, assigned = assignFolders(folders, /* @__PURE__ */ new Map())) {
-  const byId = new Map(folders.map((folder) => [folder.id, folder]));
-  const dirs = /* @__PURE__ */ new Map();
-  const dirOf = /* @__PURE__ */ __name((id2, depth) => {
-    const known = dirs.get(id2);
-    if (known !== void 0) return known;
-    const name = assigned.get(id2);
-    const folder = byId.get(id2);
-    if (!name || !folder || depth > 64) return null;
-    const parent = name.top || folder.parentId === null || !byId.has(folder.parentId) ? "" : dirOf(folder.parentId, depth + 1);
-    if (parent === null) return null;
-    const dir = parent ? `${parent}/${name.name}` : name.name;
-    dirs.set(id2, dir);
-    return dir;
-  }, "dirOf");
-  for (const folder of folders) dirOf(folder.id, 0);
-  return dirs;
-}
-__name(folderDirs, "folderDirs");
-function notePath(dir, name) {
-  return dir ? `${dir}/${name}.md` : `${name}.md`;
-}
-__name(notePath, "notePath");
-function assetPrefix(path) {
-  return "../".repeat(path.split("/").length - 1);
-}
-__name(assetPrefix, "assetPrefix");
-
-// ../../packages/core/src/mirror/tree.ts
-var encoder4 = new TextEncoder();
-async function gitBlobSha(bytes) {
-  const header = encoder4.encode(`blob ${bytes.byteLength}\0`);
-  let digest;
-  if (typeof crypto.DigestStream === "function") {
-    const stream = new crypto.DigestStream("SHA-1");
-    const writer = stream.getWriter();
-    await writer.write(header);
-    await writer.write(bytes);
-    await writer.close();
-    digest = new Uint8Array(await stream.digest);
-  } else {
-    const object2 = new Uint8Array(header.byteLength + bytes.byteLength);
-    object2.set(header);
-    object2.set(bytes, header.byteLength);
-    digest = new Uint8Array(await crypto.subtle.digest("SHA-1", object2));
-  }
-  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-__name(gitBlobSha, "gitBlobSha");
-
 // ../../packages/git-notebook/src/names.ts
 var NOTE_NAME_ATTR = "fileName";
 var FOLDER_NAME_ATTR = "dirName";
 var NOTE_PATH_ATTR = "filePath";
 var FRONTMATTER_ID = /^---\r?\nid: ([0-9A-Z]{26})\r?\n/;
-var decoder3 = new TextDecoder();
+var decoder4 = new TextDecoder();
 function frontmatterId(bytes) {
   if (!bytes) return null;
-  return FRONTMATTER_ID.exec(decoder3.decode(bytes.subarray(0, 64)))?.[1] ?? null;
+  return FRONTMATTER_ID.exec(decoder4.decode(bytes.subarray(0, 64)))?.[1] ?? null;
 }
 __name(frontmatterId, "frontmatterId");
 function foreignOf(files, idOf, root2, known, owns = () => true) {
@@ -48120,7 +48315,7 @@ function foreignOf(files, idOf, root2, known, owns = () => true) {
   for (const path of files) {
     if (!path.startsWith(root2)) continue;
     const rel = path.slice(root2.length);
-    if (rel.startsWith(`${PENMOSS_DIR}/`) || rel.startsWith(`${ATTACHMENTS_DIR}/`)) continue;
+    if (rel.startsWith(`${PENMOSS_DIR}/`) || rel.startsWith(`${ATTACHMENTS_DIR2}/`)) continue;
     if (rel.endsWith(".md")) {
       const id2 = idOf(path);
       if (id2 && known.has(id2)) {
@@ -48525,11 +48720,11 @@ function dropOrphans(replica, log, unpushed) {
 }
 __name(dropOrphans, "dropOrphans");
 function base64(bytes) {
-  let text7 = "";
+  let text8 = "";
   for (let at = 0; at < bytes.length; at += 32768) {
-    text7 += String.fromCharCode(...bytes.subarray(at, at + 32768));
+    text8 += String.fromCharCode(...bytes.subarray(at, at + 32768));
   }
-  return btoa(text7);
+  return btoa(text8);
 }
 __name(base64, "base64");
 
@@ -50312,10 +50507,10 @@ async function notebookFileOf(call, place) {
   }
   const { content: content3 } = await file.json();
   try {
-    const text7 = new TextDecoder().decode(
+    const text8 = new TextDecoder().decode(
       Uint8Array.from(atob((content3 ?? "").replace(/\s/g, "")), (c) => c.charCodeAt(0))
     );
-    const info = JSON.parse(text7);
+    const info = JSON.parse(text8);
     if (typeof info.name !== "string" || typeof info.id !== "string") throw new Error("fields");
     return { name: info.name, id: info.id };
   } catch {
@@ -50348,7 +50543,7 @@ __name(makeNotebookFile, "makeNotebookFile");
 // src/github-auth.ts
 var REFRESH_BEFORE_MS = 5 * 6e4;
 var base64url2 = /* @__PURE__ */ __name((bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "base64url");
-var textUrl = /* @__PURE__ */ __name((text7) => base64url2(new TextEncoder().encode(text7)), "textUrl");
+var textUrl = /* @__PURE__ */ __name((text8) => base64url2(new TextEncoder().encode(text8)), "textUrl");
 function derLength(length3) {
   if (length3 < 128) return [length3];
   const bytes = [];
@@ -50467,9 +50662,9 @@ var AppTokens = class {
       );
     }
     if (response.status !== 200) {
-      const text7 = await response.text().catch(() => "");
+      const text8 = await response.text().catch(() => "");
       throw new Error(
-        `GitHub would not say where the App is installed on ${repository} (${response.status}): ${text7.slice(0, 300)}`
+        `GitHub would not say where the App is installed on ${repository} (${response.status}): ${text8.slice(0, 300)}`
       );
     }
     const id2 = String((await response.json()).id);
@@ -50492,9 +50687,9 @@ var AppTokens = class {
     );
     if (response.status !== 201) {
       this.installations.delete(repository);
-      const text7 = await response.text().catch(() => "");
+      const text8 = await response.text().catch(() => "");
       throw new Error(
-        `GitHub refused the App's installation token for ${repository} (${response.status}): ${text7.slice(0, 300)}`
+        `GitHub refused the App's installation token for ${repository} (${response.status}): ${text8.slice(0, 300)}`
       );
     }
     const data = await response.json();
@@ -50574,12 +50769,19 @@ var placesOf = /* @__PURE__ */ __name((list4) => list4.map((each) => ({
   ...each.id ? { id: each.id } : {},
   ...each.name ? { name: each.name } : {}
 })), "placesOf");
+function namedIn(list4, key, id2, name) {
+  const at = list4.findIndex((each) => placeKey(each) === key);
+  const found2 = list4[at];
+  if (!found2 || found2.id === id2 && found2.name === name) return null;
+  return list4.map((each, i) => i === at ? { ...each, id: id2, name } : each);
+}
+__name(namedIn, "namedIn");
 
 // src/add-bridge.ts
 var ACCOUNTS = "settings:accounts";
 var OWNER_TOKEN = "settings:owner-token";
 var encoder5 = new TextEncoder();
-var decoder4 = new TextDecoder();
+var decoder5 = new TextDecoder();
 var refuse = /* @__PURE__ */ __name((code3, message2) => ({
   ok: false,
   error: { code: code3, message: message2 }
@@ -50601,7 +50803,7 @@ function bridgeNotebook(place, fields) {
 __name(bridgeNotebook, "bridgeNotebook");
 function readOwnerToken(blobs) {
   const bytes = blobs.get(OWNER_TOKEN);
-  return bytes ? JSON.parse(decoder4.decode(bytes)) : null;
+  return bytes ? JSON.parse(decoder5.decode(bytes)) : null;
 }
 __name(readOwnerToken, "readOwnerToken");
 function keepOwnerToken(blobs, token2) {
@@ -50621,7 +50823,7 @@ var AddBridge = class {
   // Accounts (Settings → GitHub, embedded in Add Notebook's Manage GitHub Accounts).
   accounts() {
     const bytes = this.options.blobs.get(ACCOUNTS);
-    return bytes ? JSON.parse(decoder4.decode(bytes)) : [];
+    return bytes ? JSON.parse(decoder5.decode(bytes)) : [];
   }
   keepAccounts(accounts) {
     this.options.blobs.put(ACCOUNTS, encoder5.encode(JSON.stringify(accounts)));
@@ -51213,11 +51415,11 @@ __name(themeVariables, "themeVariables");
 var APP_CSS = "/* apps/web/src/shell/base.css */\n/*\n * Tokens (plan #style). The theme (T28: packages/ui/src/theme) sets every\n * colour, the fonts and the editor width on <html> (`--pm-bg`, `--pm-fg`,\n * `--pm-accent`\u2026, see COLOUR_TOKENS) along with `data-mode` (light or dark).\n * Everything here is derived from those with color-mix, so each theme gets\n * the same hover, pressed, focus, soft and shadow states. Stylesheets never\n * write a colour literally (stylelint, A244).\n */\n:root {\n  color-scheme: light dark;\n  /* The note's status bar (A505): toasts float above it. */\n  --status-bar-height: 1.8rem;\n  --pm-hover: color-mix(in oklab, var(--pm-fg) 6%, transparent);\n  --pm-code-bg: color-mix(in oklab, var(--pm-bg), var(--pm-fg) 6%);\n  --pm-focus: color-mix(in oklab, var(--pm-accent) 70%, var(--pm-fg));\n  --pm-active: color-mix(in oklab, var(--pm-fg) 9%, transparent);\n  --pm-drop: color-mix(in oklab, var(--pm-accent) 14%, transparent);\n  --pm-radius: 0;\n  --pm-scrim: color-mix(in oklab, var(--pm-shadow-color) 28%, transparent);\n  --pm-shadow: 0 12px 40px color-mix(in oklab, var(--pm-shadow-color) 22%, transparent);\n  --pm-accent-soft: color-mix(in oklab, var(--pm-accent) 14%, transparent);\n  --pm-accent-line: color-mix(in oklab, var(--pm-accent) 45%, transparent);\n  /* Agent edits (T24): a colour of their own, apart from the accent and the user's selection. */\n  --pm-agent-soft: color-mix(in oklab, var(--pm-agent) 22%, transparent);\n  /* T36: the fidelity pass (A182). Derived colours, after the prototype's. */\n  --pm-border-strong: color-mix(in oklab, var(--pm-border), var(--pm-fg) 15%);\n  --pm-border-soft: color-mix(in oklab, var(--pm-border), var(--pm-bg) 45%);\n  --pm-danger-soft: color-mix(in oklab, var(--pm-danger) 12%, transparent);\n  --pm-accent-softer: color-mix(in oklab, var(--pm-accent) 8%, transparent);\n  --pm-ring: 0 0 0 3px color-mix(in oklab, var(--pm-accent) 18%, transparent);\n  --pm-shadow-1: 0 1px 2px color-mix(in oklab, var(--pm-shadow-color) 8%, transparent);\n  /* Shape. */\n  --pm-radius-sm: 0;\n  --pm-radius-lg: 0;\n  --pm-radius-xl: 0;\n  --pm-radius-sheet: 0;\n  /* Controls: buttons and fields, and the touch size on phones (44 px, A183). */\n  --pm-control: 2rem;\n  --pm-control-sm: 1.75rem;\n  --pm-hit: 2.75rem;\n  --pm-bar: 3.5rem;\n  --pm-ease: cubic-bezier(0.2, 0.7, 0.2, 1);\n  --pm-fast: 120ms;\n  --pm-medium: 200ms;\n}\n\n/* Shadows read heavier on dark surfaces. */\n:root[data-mode='dark'] {\n  --pm-shadow-1: 0 1px 2px color-mix(in oklab, var(--pm-shadow-color) 30%, transparent);\n}\n\nbody {\n  margin: 0;\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n  font-family: var(--pm-font);\n  /* Text that names no role of its own is running text (type.css, A1561). */\n  font-size: var(--pm-text-body);\n  -webkit-font-smoothing: antialiased;\n  -webkit-tap-highlight-color: transparent;\n}\n\na {\n  color: var(--pm-link, var(--pm-accent));\n}\n\n.app-shell {\n  max-width: 40rem;\n  margin: 0 auto;\n  padding: max(3rem, env(safe-area-inset-top)) 1rem 3rem;\n}\n\n.app-shell h1 {\n  margin: 0 0 0.5rem;\n  font-size: var(--pm-text-page-title);\n  letter-spacing: -0.01em;\n}\n\n.app-shell p {\n  color: var(--pm-muted);\n  margin: 0;\n}\n\n/* A section's sub-headings, one step below its title in every section (T39 pass 2). */\n.settings h3,\n.settings-section h3 {\n  margin: 2rem 0 0.5rem;\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n}\n\n/*\n * Devices' too, past its empty status line: its first sub-heading sat 32px under the title,\n * Status's 20px (A988).\n */\n.settings h2 + h3,\n.settings h2 + p:empty + h3,\n.settings-section h2 + h3 {\n  margin-top: 1.25rem;\n}\n\n.settings p {\n  margin: 0.25rem 0 0.75rem;\n}\n\n.list {\n  margin: 0 0 1rem;\n  padding: 0;\n  overflow: hidden;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  list-style: none;\n}\n\n.list:empty {\n  display: none;\n}\n\n.list li {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  min-height: 3.25rem;\n  padding: 0.5rem 0.75rem;\n  border-bottom: 1px solid var(--pm-border-soft);\n  font-size: var(--pm-text-item);\n}\n\n.list li:last-child {\n  border-bottom: 0;\n}\n\n.list small {\n  color: var(--pm-muted);\n}\n\n.row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.5rem;\n  align-items: center;\n}\n\n.secret {\n  margin: 1rem 0;\n  padding: 0.85rem 1rem;\n  border: 1px solid var(--pm-accent-line);\n  border-radius: 0;\n  background: var(--pm-accent-softer);\n}\n\n.secret code {\n  display: block;\n  margin: 0.5rem 0 0.75rem;\n  padding: 0.5rem 0.65rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-code);\n  overflow-wrap: anywhere;\n}\n\n.error {\n  color: var(--pm-danger);\n}\n\n/* apps/web/src/shell/sr-only.css */\n/*\n * Read only by a screen reader, never shown: the one rule, for the app (styles.css), the graph\n * (graph.css, which Android's graph page loads too) and the editor's symbols label.\n */\n.sr-only,\n.pm-symbols-label {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n  clip-path: inset(50%);\n  white-space: nowrap;\n}\n\n/* apps/web/src/shell/type.css */\n/*\n * Type (A1561): one scale, and the roles every screen's text takes from it. A stylesheet never\n * writes a font size, weight or line height itself (stylelint, scripts/stylelint-type.mjs): it\n * names the role its text plays (`--pm-text-help`, or the `t-help` class), or for a one-off\n * (a glyph, a miniature) a step of the scale. So a note under a setting is the same size as\n * every other note under a setting, and a child is never larger than its parent's heading.\n *\n * The note's own text (its title, headings, code, the margin's symbols) has a scale of its own\n * at the end, relative to the Note Font Size (A944); it is the note's typography, not chrome.\n */\n:root {\n  /* The scale: the prototype's 11.5, 13, 14 and 16 px (A182), and a step or two either side. */\n  --pm-text-2xs: 0.65rem; /* 10.4 px */\n  --pm-text-xs: 0.72rem; /* 11.5 px */\n  --pm-text-sm: 0.8125rem; /* 13 px */\n  --pm-text-md: 0.875rem; /* 14 px */\n  --pm-text-lg: 1rem; /* 16 px */\n  --pm-text-xl: 1.125rem; /* 18 px */\n  --pm-text-2xl: 1.25rem; /* 20 px */\n  --pm-text-3xl: 1.5rem; /* 24 px */\n  --pm-text-4xl: 1.75rem; /* 28 px */\n  --pm-text-5xl: 2rem; /* 32 px */\n  --pm-weight-regular: 400;\n  --pm-weight-medium: 500;\n  --pm-weight-semibold: 600;\n  --pm-weight-bold: 700;\n  --pm-leading-none: 1;\n  --pm-leading-tight: 1.25;\n  --pm-leading-snug: 1.4;\n  --pm-leading-relaxed: 1.5;\n\n  /*\n   * The roles, largest first. Each has a size, a weight and a line height (`normal` where the\n   * text sits in a row whose height is set elsewhere), and a colour where the role has one.\n   */\n  /* A page's title: Settings, Trash, Tags, the welcome. */\n  --pm-text-page-title: var(--pm-text-5xl);\n  --pm-weight-page-title: var(--pm-weight-bold);\n  --pm-leading-page-title: var(--pm-leading-tight);\n  /* The page's title again, small, in a bar pinned over the page once it scrolls. */\n  --pm-text-bar-title: var(--pm-text-xl);\n  --pm-weight-bar-title: var(--pm-weight-bold);\n  --pm-leading-bar-title: var(--pm-leading-tight);\n  /* A section of a page: a Settings page's own title (Appearance, Sidebar\u2026). */\n  --pm-text-section-head: var(--pm-text-xl);\n  --pm-weight-section-head: var(--pm-weight-bold);\n  --pm-leading-section-head: var(--pm-leading-tight);\n  /* A group within a section (Shortcuts, Sections), a card's title. */\n  --pm-text-group-head: var(--pm-text-lg);\n  --pm-weight-group-head: var(--pm-weight-semibold);\n  --pm-leading-group-head: var(--pm-leading-tight);\n  /* A dialog's or a sheet's title. */\n  --pm-text-dialog-title: var(--pm-text-lg);\n  --pm-weight-dialog-title: var(--pm-weight-semibold);\n  --pm-leading-dialog-title: var(--pm-leading-tight);\n  /* Running text: a page's or a dialog's paragraphs. */\n  --pm-text-body: var(--pm-text-md);\n  --pm-weight-body: var(--pm-weight-regular);\n  --pm-leading-body: var(--pm-leading-relaxed);\n  /* A setting's or a field's name. */\n  --pm-text-row-label: var(--pm-text-sm);\n  --pm-weight-row-label: var(--pm-weight-semibold);\n  --pm-leading-row-label: normal;\n  /* A thing you pick or press: a menu item, a button, a list or table row, a tab, a toast. */\n  --pm-text-item: var(--pm-text-sm);\n  --pm-weight-item: var(--pm-weight-regular);\n  --pm-leading-item: normal;\n  /* A row of the sidebar: its notes, folders, tags and shortcuts. */\n  --pm-text-sidebar-item: var(--pm-text-sm);\n  /* What you type into: fields and selects. */\n  --pm-text-field: var(--pm-text-sm);\n  /* What a row, a group or a panel means: a setting's help, a note under a form, a hint. */\n  --pm-text-help: var(--pm-text-xs);\n  --pm-weight-help: var(--pm-weight-regular);\n  --pm-leading-help: var(--pm-leading-snug);\n  --pm-color-help: var(--pm-muted);\n  /* About a thing, beside or under it: a time, a count, a path, a status, a caption. */\n  --pm-text-meta: var(--pm-text-xs);\n  --pm-weight-meta: var(--pm-weight-regular);\n  --pm-leading-meta: normal;\n  --pm-color-meta: var(--pm-muted);\n  /* A list's heading over its items: a sidebar section, a menu's group, a panel's heading. */\n  --pm-text-list-head: var(--pm-text-xs);\n  --pm-weight-list-head: var(--pm-weight-semibold);\n  --pm-leading-list-head: normal;\n  --pm-color-list-head: var(--pm-muted);\n  /* A chip, a key cap, a scope marker. */\n  --pm-text-badge: var(--pm-text-xs);\n  --pm-weight-badge: var(--pm-weight-semibold);\n  --pm-leading-badge: normal;\n  /* A count on a tab or an icon, and the text of a miniature. */\n  --pm-text-micro: var(--pm-text-2xs);\n  --pm-weight-micro: var(--pm-weight-semibold);\n  /* A tooltip. */\n  --pm-text-tooltip: var(--pm-text-xs);\n  --pm-weight-tooltip: var(--pm-weight-medium);\n  --pm-leading-tooltip: var(--pm-leading-snug);\n  /* Code and other monospaced text in the chrome: a diff, a source, a command. */\n  --pm-text-code: var(--pm-text-sm);\n  --pm-leading-code: var(--pm-leading-relaxed);\n  /* Code inside a line of chrome text. */\n  --pm-text-code-inline: 0.85em;\n  /* A code to read out or type somewhere else (GitHub's device code). */\n  --pm-text-display: var(--pm-text-4xl);\n  --pm-weight-display: var(--pm-weight-semibold);\n  /* A notebook badge's letter, as a share of its square (badge.css). */\n  --pm-badge-glyph-ratio: 0.62;\n\n  /*\n   * The note's own scale, from the Note Font Size (A944): the title a step above a first\n   * heading (A554), headings in em of the text, code a little smaller than it.\n   */\n  --pm-note-text-size: var(--pm-note-size, 16px);\n  --pm-note-leading: 1.7;\n  --pm-note-title-size: calc(var(--pm-note-size, 16px) * 1.9);\n  --pm-note-title-weight: var(--pm-weight-bold);\n  --pm-note-title-leading: 1.2;\n  --pm-note-h1-size: 1.6em;\n  --pm-note-h2-size: 1.28em;\n  --pm-note-h3-size: 1.07em;\n  --pm-note-heading-leading: 1.3;\n  --pm-note-code-size: 0.86em;\n  --pm-note-code-leading: 1.55;\n  /* A callout's type and title, in the interface font. */\n  --pm-note-callout-type-size: 0.92rem;\n  --pm-note-callout-title-size: 0.95rem;\n  /*\n   * The gutter's symbols (A1680): one size on every line, a little under the note's text, so\n   * the gutter's three slots hold a heading's too; their line height is the line's own, so they\n   * sit level with its text. Their \"+N\" in em of them.\n   */\n  --pm-note-symbol-size: calc(var(--pm-note-size, 16px) * 0.9);\n  --pm-note-symbol-leading: 1lh;\n  --pm-note-symbol-more-size: 0.7em;\n  --pm-note-symbol-badge-size: 0.6em;\n  /* A gutter slot in em of the note's text: a glyph's 1.1em and its gap, an emoji's width. */\n  --pm-note-symbol-slot: 1.125em;\n  /* The widget's padding and the gap it keeps from the text. */\n  --pm-note-symbol-gutter-gap: calc(0.2em + 0.3rem);\n  /* An agent's name on its edit. */\n  --pm-note-agent-label-size: 0.7em;\n  /* Appearance's preview of a note, a little under the note's own sizes. */\n  --pm-note-preview-title-size: calc(var(--pm-note-size, 16px) * 1.15);\n  --pm-note-preview-text-size: calc(var(--pm-note-size, 16px) * 0.875);\n  --pm-note-preview-code-size: calc(var(--pm-note-size, 16px) * 0.85);\n}\n\n/* Phones: titles a step smaller, and the note's title a little under the desktop's (A554). */\n@media (max-width: 700px) {\n  :root {\n    --pm-text-page-title: var(--pm-text-3xl);\n    --pm-note-title-size: calc(var(--pm-note-size, 16px) * 1.85);\n  }\n}\n\n/* Touch: the sidebar's rows a step larger, and fields at 16 px so iOS never zooms into them. */\n@media (max-width: 700px), (pointer: coarse) {\n  :root {\n    --pm-text-sidebar-item: var(--pm-text-md);\n    --pm-text-field: var(--pm-text-lg);\n  }\n}\n\n/*\n * The roles as classes, for an element whose stylesheet has nothing else to say about it\n * (`<p className=\"t-help\">`). Each sets the role's size, weight, line height and colour.\n */\n.t-page-title {\n  font-size: var(--pm-text-page-title);\n  font-weight: var(--pm-weight-page-title);\n  line-height: var(--pm-leading-page-title);\n}\n\n.t-bar-title {\n  font-size: var(--pm-text-bar-title);\n  font-weight: var(--pm-weight-bar-title);\n  line-height: var(--pm-leading-bar-title);\n}\n\n.t-section-head {\n  font-size: var(--pm-text-section-head);\n  font-weight: var(--pm-weight-section-head);\n  line-height: var(--pm-leading-section-head);\n}\n\n.t-group-head {\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n  line-height: var(--pm-leading-group-head);\n}\n\n.t-dialog-title {\n  font-size: var(--pm-text-dialog-title);\n  font-weight: var(--pm-weight-dialog-title);\n  line-height: var(--pm-leading-dialog-title);\n}\n\n.t-body {\n  font-size: var(--pm-text-body);\n  font-weight: var(--pm-weight-body);\n  line-height: var(--pm-leading-body);\n}\n\n.t-row-label {\n  font-size: var(--pm-text-row-label);\n  font-weight: var(--pm-weight-row-label);\n  line-height: var(--pm-leading-row-label);\n}\n\n.t-item {\n  font-size: var(--pm-text-item);\n  font-weight: var(--pm-weight-item);\n  line-height: var(--pm-leading-item);\n}\n\n.t-help {\n  color: var(--pm-color-help);\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-help);\n  line-height: var(--pm-leading-help);\n}\n\n.t-meta {\n  color: var(--pm-color-meta);\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-meta);\n  line-height: var(--pm-leading-meta);\n}\n\n.t-list-head {\n  color: var(--pm-color-list-head);\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n  line-height: var(--pm-leading-list-head);\n}\n\n.t-badge {\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-badge);\n  line-height: var(--pm-leading-badge);\n}\n\n.t-code {\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-code);\n  line-height: var(--pm-leading-code);\n}\n\n/* apps/web/src/shell/shell.css */\n/* Notes shell (T6): sidebar with the note list, and the open note. Loosely after prototype/. */\n.notes-app {\n  display: grid;\n  /* The sidebar's width, dragged by its edge (A1122): set on the element, 17rem until then. */\n  grid-template-columns: var(--pm-sidebar-width, 17rem) minmax(0, 1fr);\n  height: 100vh;\n  height: 100dvh;\n}\n\n/*\n * The page is a column the window's height (the T39 review, T41): whatever sits above the\n * notes (the \"Sign in again\" banner) takes its own height and the notes take the rest, so the\n * page never scrolls as a whole. Other screens (Settings pages, sign-in approval) keep their\n * own height and the page scrolls past it as before.\n */\n#root {\n  display: flex;\n  flex-direction: column;\n  height: 100vh;\n  height: 100dvh;\n}\n\n#root > .notes-app {\n  flex: 1 1 0;\n  min-height: 0;\n  height: auto;\n}\n\n#root > .app-shell,\n#root > .settings-shell {\n  box-sizing: border-box;\n  width: 100%;\n}\n\n/*\n * A window with none of the app in it yet (the wait for the notebooks, the first run; FirstRun.tsx):\n * what it shows scrolls in `.window-bare`, under `.window-drag`, a strip across the window's top\n * that drags it with the compact title bar (Ryan's review of #192, finding 1). Without that title\n * bar the strip takes no room.\n */\n#root > .window-drag {\n  display: none;\n}\n\n:root[data-titlebar='compact'] #root > .window-drag {\n  display: block;\n  flex: none;\n  height: var(--pm-titlebar-row);\n}\n\n#root > .window-bare {\n  flex: 1 1 0;\n  min-height: 0;\n  overflow-y: auto;\n}\n\n.window-bare > .app-shell {\n  box-sizing: border-box;\n}\n\n.sidebar {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  min-height: 0;\n  background: var(--pm-sidebar);\n  border-right: 1px solid var(--pm-border);\n}\n\n.sb-head {\n  display: flex;\n  align-items: center;\n  gap: 0.25rem;\n  padding: 0.75rem 0.5rem 0.4rem 0.875rem;\n}\n\n.brand {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n  margin: 0;\n  color: var(--pm-fg);\n  font-size: var(--pm-text-md);\n  font-weight: var(--pm-weight-semibold);\n  letter-spacing: -0.01em;\n}\n\n/* The logo (A402): its light tile, or its dark one in dark mode (data-mode, else the system's). */\n.brand-mark {\n  display: flex;\n  flex: none;\n}\n\n.brand-mark > img {\n  display: block;\n}\n\n.brand-mark > .brand-mark-dark,\n:root[data-mode='dark'] .brand-mark > .brand-mark-light {\n  display: none;\n}\n\n:root[data-mode='dark'] .brand-mark > .brand-mark-dark {\n  display: block;\n}\n\n@media (prefers-color-scheme: dark) {\n  :root:not([data-mode]) .brand-mark > .brand-mark-light {\n    display: none;\n  }\n\n  :root:not([data-mode]) .brand-mark > .brand-mark-dark {\n    display: block;\n  }\n}\n\n/* Only in the phone's drawer (below); the specificity outranks .icon-btn's display. */\n.sb-head .drawer-close {\n  display: none;\n}\n\n.sb-actions {\n  display: grid;\n  gap: 1px;\n  padding: 0.25rem 0.5rem 0.5rem;\n}\n\n/*\n * New Note, then Search, Today, This Week, Graph, Notebooks and Commands, and \u22EF at the end: one\n * row of icons (T51, A932; T52; T53). The icons give up a little width rather than wrap: with\n * no `min-width` the row, a grid item, kept its icons' full widths and ran past the sidebar's\n * edge, cutting \u22EF off (T53 pass).\n */\n.sb-shortcuts {\n  display: flex;\n  min-width: 0;\n  gap: 2px;\n}\n\n.sb-shortcuts .sb-shortcut:not(.new-note) {\n  flex: 0 1 var(--pm-control);\n  min-width: 1.5rem;\n}\n\n/* New Note leads the row in the accent's fill, as the primary button did (T52). */\n.sb-shortcut.new-note {\n  margin-inline-end: 0.3rem;\n  background: var(--pm-accent);\n  color: var(--pm-on-accent);\n}\n\n.sb-shortcut.new-note:hover:not(:disabled) {\n  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 12%);\n  color: var(--pm-on-accent);\n}\n\n.sb-shortcut.new-note:active:not(:disabled) {\n  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 20%);\n  color: var(--pm-on-accent);\n}\n\n.sb-shortcut[aria-current='page'],\n.sb-foot .icon-btn[aria-current='page'] {\n  background: var(--pm-active);\n  color: var(--pm-fg);\n}\n\n/* Back and Forward at the start of the sidebar's head, the window's first row (T51, A943). */\n.history-nav {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 2px;\n}\n\n/*\n * Back and Forward as one compact pair (T52): two half-width buttons on one quiet chip, a hairline\n * between them, each still 28 px tall with its own hover, focus ring and disabled state.\n */\n.history-pair {\n  display: inline-flex;\n  flex: none;\n  height: var(--pm-control-sm);\n  border-radius: 0;\n  background: color-mix(in oklab, var(--pm-fg) 5%, transparent);\n}\n\n.history-pair .history-half {\n  position: relative;\n  width: 1.375rem;\n  height: 100%;\n  border-radius: 0;\n}\n\n.history-pair .history-half:first-child {\n  border-radius: 0;\n}\n\n.history-pair .history-half:last-child {\n  border-radius: 0;\n}\n\n.history-pair .history-half + .history-half::before {\n  position: absolute;\n  top: 25%;\n  bottom: 25%;\n  left: 0;\n  width: 1px;\n  background: var(--pm-border);\n  content: '';\n}\n\n/* The ring above the other half. */\n.history-pair .history-half:focus-visible {\n  z-index: 1;\n}\n\n@media (max-width: 700px), (pointer: coarse) {\n  .history-pair {\n    height: var(--pm-hit);\n  }\n\n  .history-pair .history-half {\n    width: 2.25rem;\n    height: 100%;\n  }\n}\n\n/*\n * Buttons (T36): one height, radius and set of states, light and dark. Border-box, so a link\n * drawn as a button is the height of a real one, not 2px taller (A988).\n */\n.btn {\n  display: inline-flex;\n  flex: none;\n  box-sizing: border-box;\n  align-items: center;\n  justify-content: center;\n  gap: 0.4rem;\n  height: var(--pm-control);\n  padding: 0 0.75rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  box-shadow: var(--pm-shadow-1);\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-item);\n  font-weight: var(--pm-weight-medium);\n  white-space: nowrap;\n  text-decoration: none;\n  cursor: pointer;\n  transition:\n    background var(--pm-fast),\n    border-color var(--pm-fast),\n    color var(--pm-fast);\n}\n\n.btn:hover {\n  border-color: var(--pm-border-strong);\n}\n\n.btn:active {\n  background: color-mix(in oklab, var(--pm-raised), var(--pm-fg) 6%);\n}\n\n.btn:disabled,\n.icon-btn:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n\n.btn.primary {\n  border-color: var(--pm-accent);\n  background: var(--pm-accent);\n  color: var(--pm-on-accent);\n}\n\n.btn.primary:hover:not(:disabled) {\n  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 12%);\n}\n\n.btn.danger {\n  color: var(--pm-danger);\n}\n\n.btn.danger:hover:not(:disabled) {\n  border-color: color-mix(in oklab, var(--pm-danger) 45%, transparent);\n  background: var(--pm-danger-soft);\n}\n\n/* Solid red: an action that deletes (Delete Model\u2026, a confirm's Delete; A1595). */\n.btn.danger-fill {\n  border-color: var(--pm-danger);\n  background: var(--pm-danger);\n  color: var(--pm-on-accent);\n}\n\n.btn.danger-fill:hover:not(:disabled) {\n  border-color: color-mix(in oklab, var(--pm-danger), var(--pm-fg) 12%);\n  background: color-mix(in oklab, var(--pm-danger), var(--pm-fg) 12%);\n}\n\n.btn kbd {\n  font-family: var(--pm-font);\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-medium);\n  line-height: var(--pm-leading-none);\n  opacity: 0.8;\n}\n\n/* On the accent, a key is outlined in the button's own text colour (4.5:1, not faded). */\n.btn.primary .keys kbd {\n  border-color: color-mix(in oklab, var(--pm-on-accent) 45%, transparent);\n  background: transparent;\n  color: var(--pm-on-accent);\n  opacity: 1;\n}\n\n.btn .i,\n.icon-btn .i,\n.sb-item .i,\n.menu-item .i {\n  flex: none;\n}\n\n:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 1px;\n}\n\n/* Sidebar rows (T36, after the prototype): an icon, a label, and keys on hover or focus. */\n.sb-item {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  width: 100%;\n  min-height: var(--pm-control-sm);\n  padding: 0 0.5rem;\n  border: 0;\n  border-radius: 0;\n  background: none;\n  color: var(--pm-muted);\n  font: inherit;\n  font-size: var(--pm-text-sidebar-item);\n  text-align: left;\n  text-decoration: none;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.sb-item:hover {\n  background: var(--pm-hover);\n  color: var(--pm-fg);\n}\n\n.sb-item:focus-visible {\n  outline-offset: -2px;\n}\n\n.sb-item[aria-current='page'] {\n  background: var(--pm-active);\n  color: var(--pm-fg);\n  font-weight: var(--pm-weight-medium);\n}\n\n.sb-item .label {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.sb-list {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-height: 0;\n  overflow-y: auto;\n  padding: 0;\n}\n\n.list-empty {\n  margin: 0.5rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n}\n\n.note-list {\n  list-style: none;\n  margin: 0;\n  padding: 0;\n}\n\n/* apps/web/src/shell/controls.css */\n/*\n * The note's header (T36): the note's folders, then its actions, after the prototype's editor bar.\n * Its end padding is the tab strip's (links.css), so the last action sits over the strip's icons,\n * on one column (A988). In the sidebar's colour, so the title bar reads apart from the text in\n * every theme, light and dark (PEN-135 item 7).\n */\n.note-top {\n  position: sticky;\n  top: 0;\n  z-index: 2;\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  height: 3rem;\n  padding: 0 0.3rem 0 1rem;\n  border-bottom: 1px solid var(--pm-border-soft);\n  background: var(--pm-sidebar);\n}\n\n/*\n * Beside the rail, Back, Forward and the pin start the note's title bar (PEN-135 item 6), flush\n * and as tall as the row, as in the sidebar's head (A1135): from the rail's edge, or after the\n * traffic lights' room in the Mac app, a hairline either side.\n */\n.note-top:has(> .note-top-lead) {\n  padding-left: 0;\n}\n\n.note-top-lead {\n  display: flex;\n  flex: none;\n  align-self: stretch;\n  border-right: 1px solid var(--pm-border-soft);\n}\n\n.note-top-lead .history-nav {\n  align-self: stretch;\n}\n\n.note-top-lead .history-pair {\n  height: 100%;\n  background: none;\n}\n\n.note-top-lead .history-pair .history-half {\n  width: 2rem;\n}\n\n.note-top-lead .history-half + .history-half::before {\n  top: 0;\n  bottom: 0;\n  background: var(--pm-border-soft);\n}\n\n.note-top-lead > .icon-btn {\n  width: 2.5rem;\n  height: 100%;\n  border-left: 1px solid var(--pm-border-soft);\n}\n\n.note-top-lead + .crumbs {\n  margin-left: 0.5rem;\n}\n\n.crumbs {\n  flex: 1;\n  min-width: 0;\n}\n\n.crumbs ol {\n  display: flex;\n  align-items: center;\n  margin: 0;\n  padding: 0;\n  overflow: hidden;\n  list-style: none;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n  white-space: nowrap;\n}\n\n.crumbs li {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.3rem;\n  margin-right: 0.3rem;\n}\n\n.crumbs li .i {\n  opacity: 0.6;\n}\n\n.crumbs li.crumb-notebook .i:first-child {\n  opacity: 1;\n  color: var(--pm-accent);\n}\n\n.crumbs li[aria-current='page'] {\n  flex: 0 1 auto;\n  min-width: 0;\n  display: block;\n  overflow: hidden;\n  color: var(--pm-fg);\n  text-overflow: ellipsis;\n}\n\n.note-actions {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 2px;\n}\n\n.note-top .sep {\n  width: 1px;\n  height: 1.1rem;\n  margin: 0 0.3rem;\n  background: var(--pm-border-strong);\n}\n\n/* Pressed is the accent's tint, so an open panel or the source view reads at a glance. */\n.note-actions .icon-btn[aria-pressed='true'] {\n  background: var(--pm-accent-soft);\n  color: var(--pm-accent);\n}\n\n.btn.quiet {\n  height: var(--pm-control-sm);\n  padding: 0 0.6rem;\n  border-color: transparent;\n  background: transparent;\n  box-shadow: none;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n}\n\n.btn.quiet:hover:not(:disabled) {\n  background: var(--pm-hover);\n  color: var(--pm-fg);\n}\n\n/* A quiet destructive action (Delete for good) is red too, without a fill. */\n.btn.quiet.danger,\n.btn.quiet.danger:hover:not(:disabled) {\n  color: var(--pm-danger);\n}\n\n/*\n * Beside a full button (Cancel by Save, Delete for Good by Restore) a quiet one is as tall, so\n * its hover box is not 4px shorter than its neighbour; as are a symbol's icon buttons, in a row\n * of full-height controls (A988). A minimum, so touch keeps its 44px.\n */\n:is(.capture, .feedback-dlg, .trash, .settings-content)\n  .btn.quiet:is(.btn:not(.quiet) ~ *, :has(~ .btn:not(.quiet))),\n.symbol-actions .btn.quiet {\n  min-height: var(--pm-control);\n}\n\n/* The note header's Copy menu (T15). */\n.menu-anchor {\n  position: relative;\n}\n\n.menu {\n  position: absolute;\n  top: calc(100% + 0.25rem);\n  right: 0;\n  z-index: 40;\n  display: flex;\n  flex-direction: column;\n  min-width: 14rem;\n  padding: 0.25rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  box-shadow: var(--pm-popover-shadow);\n  animation: pm-rise var(--pm-medium) var(--pm-ease);\n}\n\n.menu-item {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  min-height: var(--pm-control);\n  padding: 0 0.6rem;\n  border: 0;\n  border-radius: 0;\n  background: transparent;\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-item);\n  text-align: left;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.menu-item .i {\n  color: var(--pm-muted);\n}\n\n.menu-item:hover,\n.menu-item:focus {\n  outline: none;\n  background: var(--pm-hover);\n}\n\n.menu-item:focus-visible {\n  box-shadow: inset 0 0 0 2px var(--pm-focus);\n}\n\n.menu-item.danger,\n.menu-item.danger .i {\n  color: var(--pm-danger);\n}\n\n/* The tree's context menu (A570): fixed at the pointer, not under a button. */\n.menu.context-menu {\n  position: fixed;\n  right: auto;\n  z-index: 60;\n}\n\n/* The notes a context menu acts on (review S1): named above its items. */\n.menu-caption {\n  max-width: 18rem;\n  margin: 0;\n  padding: 0.3rem 0.6rem 0.4rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  overflow-wrap: anywhere;\n}\n\n/* Selected notes in the tree (A570), and folders picked with them (T68, #230). */\n.tree-row.note-row[aria-selected='true'],\n.tree-row.folder-row[data-picked] {\n  background: var(--pm-accent-soft);\n}\n\n/* The note's actions menu (A575): label, then the command's keys, then On for a toggle. */\n.menu-item .menu-label {\n  flex: 1;\n}\n\n.menu-keys {\n  display: inline-flex;\n  margin-left: 1rem;\n  color: var(--pm-muted);\n}\n\n.menu[data-sheet] .menu-keys {\n  display: none;\n}\n\n.menu-item[aria-checked='true']::after {\n  margin-left: auto;\n  padding-left: 1rem;\n  color: var(--pm-accent);\n  content: 'On';\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-badge);\n}\n\n/*\n * A menu with toggles keeps a column for On at the end of every item, empty when off, so the\n * keys line up whether an item is on or not; On used to push its row's keys left (A988).\n */\n.menu:has(> .menu-item[role='menuitemcheckbox']) > .menu-item::after {\n  flex: none;\n  box-sizing: border-box;\n  width: 2.25rem;\n  margin-left: 0;\n  padding-left: 1rem;\n  text-align: right;\n}\n\n.menu:has(> .menu-item[role='menuitemcheckbox']) > .menu-item:not([aria-checked='true'])::after {\n  content: '';\n}\n\n/* A choice (the sort order, T52): a check before the one in use, not On after it. */\n.menu-item[role='menuitemradio'][aria-checked='true']::after {\n  content: none;\n}\n\n.menu-check {\n  display: inline-grid;\n  flex: none;\n  place-items: center;\n  width: 1rem;\n}\n\n.menu-check .i {\n  color: var(--pm-accent);\n}\n\n.menu-sep {\n  height: 1px;\n  margin: 0.3rem 0.5rem;\n  background: var(--pm-border);\n}\n\n.menu-scrim {\n  display: none;\n}\n\n/*\n * The window's toasts (PEN-63): one stack at the bottom centre, newest at the bottom, 8 px\n * apart, at most three. It never takes the pointer; only a toast with controls does (A558).\n */\n.toast-stack {\n  position: fixed;\n  z-index: 80;\n  bottom: calc(1.25rem + env(safe-area-inset-bottom));\n  left: 50%;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 0.5rem;\n  width: max-content;\n  max-width: min(28rem, calc(100vw - 2rem));\n  translate: -50% 0;\n  pointer-events: none;\n}\n\n.toast-slot {\n  display: contents;\n}\n\n/* A raised card in the theme's own colours, square (A976). */\n.toast {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  box-sizing: border-box;\n  max-width: 100%;\n  min-height: 2.5rem;\n  margin: 0;\n  padding: 0.5rem 1rem 0.5rem 0.875rem;\n  overflow-wrap: anywhere;\n  border: 1px solid var(--pm-border-strong);\n  border-radius: 0;\n  background: var(--pm-raised);\n  box-shadow: var(--pm-popover-shadow);\n  color: var(--pm-fg);\n  font-size: var(--pm-text-item);\n  line-height: var(--pm-leading-snug);\n  animation: pm-toast-in var(--pm-medium) var(--pm-ease);\n}\n\n/* Only a toast with controls takes the pointer: a text toast lets a click or drop through. */\n.toast:has(button, a) {\n  pointer-events: auto;\n}\n\n.toast .i {\n  flex: none;\n  color: var(--pm-muted);\n}\n\n/* A check for a success, in the accent; a warning for a refusal or failure, in danger. */\n.toast[data-tone='done'] .toast-glyph,\n.toast .toast-glyph[data-icon='check'] {\n  color: var(--pm-accent);\n}\n\n.toast[data-tone='error'] .toast-glyph,\n.toast .toast-glyph[data-icon='warning'] {\n  color: var(--pm-danger);\n}\n\n/* A toast with an action (A524): Undo after Move to Trash. */\n.toast-with-action {\n  padding-right: 0.25rem;\n}\n\n.toast-action,\n.toast-close {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  min-height: 2rem;\n  border: 0;\n  border-radius: 0;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  cursor: pointer;\n}\n\n.toast-action {\n  padding: 0 0.6rem;\n  color: var(--pm-accent);\n  font-weight: var(--pm-weight-semibold);\n}\n\n.toast-close {\n  width: 2rem;\n  color: var(--pm-muted);\n}\n\n.toast-close .i {\n  color: inherit;\n}\n\n.toast-action:hover,\n.toast-close:hover {\n  background: var(--pm-hover);\n}\n\n.toast-close:hover {\n  color: var(--pm-fg);\n}\n\n.toast-action:focus-visible,\n.toast-close:focus-visible {\n  outline: none;\n  box-shadow: var(--pm-ring);\n}\n\n@keyframes pm-toast-in {\n  from {\n    opacity: 0;\n    transform: translateY(8px);\n  }\n}\n\n/* Going: it fades. */\n.toast[data-leaving] {\n  opacity: 0;\n  transition: opacity var(--pm-fast) var(--pm-ease);\n}\n\n.note-main:focus {\n  outline: none;\n}\n\n/* Tooltips (T36, A189): one layer, after a control's data-tip (shell/Tooltip.tsx). */\n.tooltip {\n  position: fixed;\n  z-index: 120;\n  max-width: min(18rem, calc(100vw - 1rem));\n  padding: 0.3rem 0.55rem;\n  border-radius: 0;\n  background: var(--pm-fg);\n  box-shadow: var(--pm-popover-shadow);\n  color: var(--pm-bg);\n  font-family: var(--pm-font);\n  font-size: var(--pm-text-tooltip);\n  font-weight: var(--pm-weight-tooltip);\n  line-height: var(--pm-leading-tooltip);\n  pointer-events: none;\n  animation: pm-fade var(--pm-fast) var(--pm-ease);\n}\n\n/* Touch screens have no hover: a control's label is in its sheet, drawer or app bar instead. */\n@media (hover: none) {\n  .tooltip {\n    display: none;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .tooltip,\n  .toast {\n    animation: none;\n  }\n\n  .toast[data-leaving] {\n    opacity: 0;\n    transition: none;\n  }\n}\n\n@keyframes pm-rise {\n  from {\n    opacity: 0;\n    transform: translateY(4px);\n  }\n}\n\n@keyframes pm-pulse {\n  50% {\n    opacity: 0.35;\n  }\n}\n\n/*\n * An inline confirmation's question (ConfirmBlock, PEN-137): a line of its own, in the row\n * label's weight, above the sentence; in a row of buttons it takes the whole first line.\n */\n[role='alertdialog'] > .confirm-block-title {\n  flex-basis: 100%;\n  margin: 0 0 0.25rem;\n  color: var(--pm-fg);\n  font-weight: var(--pm-weight-row-label);\n}\n\n/* apps/web/src/theme/look-settings.css */\n/*\n * Settings \u2192 Look and Feel (PEN-146): Appearance, Sidebar, Note and Symbols. Appearance, Sidebar\n * and Note are two tabs, Settings (the controls in groups of rows) and Preview (a live preview of\n * what they change, A1633). The theme editor is its controls beside its preview; on a narrow\n * window (the page's own width under 40rem) the preview goes under them. Every colour is a token.\n */\n.lf-page {\n  container-type: inline-size;\n}\n\n.lf-split {\n  --lf-preview: 20rem;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) var(--lf-preview);\n  gap: 1.5rem;\n  align-items: start;\n  margin-top: 1rem;\n}\n\n/*\n * Settings and Preview (A1633), as Android's Appearance draws them (A1619): two tabs across the\n * page under its header, each with its icon, a line above and below and one between. The one\n * shown has the page's background and the accent under it; the other is darker. They hold still\n * under the pinned header while the page scrolls under them.\n */\n.lf-tabs {\n  --lf-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 5%);\n\n  position: sticky;\n  z-index: 3;\n  top: calc(var(--pm-hit) + 1px);\n  display: grid;\n  grid-auto-columns: minmax(0, 1fr);\n  grid-auto-flow: column;\n  margin-top: 1rem;\n  border-block: 1px solid var(--pm-border-soft);\n  background: var(--pm-bg);\n}\n\n:root[data-mode='dark'] .lf-tabs {\n  --lf-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 25%);\n}\n\n.lf-tab {\n  position: relative;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 0.5rem;\n  min-height: var(--pm-hit);\n  padding: 0 1rem;\n  border: 0;\n  border-radius: 0;\n  background: var(--lf-tab-off);\n  color: var(--pm-muted);\n  font: inherit;\n  font-size: var(--pm-text-item);\n  font-weight: var(--pm-weight-semibold);\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.lf-tab + .lf-tab {\n  border-left: 1px solid var(--pm-border-soft);\n}\n\n.lf-tab:hover {\n  color: var(--pm-fg);\n}\n\n.lf-tab[aria-selected='true'] {\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n}\n\n.lf-tab[aria-selected='true']::after {\n  position: absolute;\n  inset: auto 0 -1px;\n  height: 2px;\n  background: var(--pm-accent);\n  content: '';\n}\n\n.lf-tab:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: -2px;\n}\n\n.lf-tabpanel {\n  min-width: 0;\n  margin-top: 1rem;\n}\n\n.lf-tabpanel[hidden] {\n  display: none;\n}\n\n/* The Preview tab: a line naming what it shows, then the preview as large as the page allows. */\n.lf-preview-panel {\n  --preview-zoom-height: calc(100vh - 16rem);\n\n  display: grid;\n  gap: 0.75rem;\n}\n\n.lf-preview-panel > .lf-help {\n  margin: 0;\n  font-size: var(--pm-text-help);\n}\n\n.lf-preview-panel .app-preview {\n  margin: 0 auto;\n}\n\n.lf-controls {\n  min-width: 0;\n}\n\n/* A group's subhead, its rule running to the column's edge. */\n.lf-sub {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.35rem 0.5rem;\n  margin: 1.5rem 0 0.5rem;\n  color: var(--pm-fg);\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n}\n\n.lf-sub::after {\n  flex: 1 1 2rem;\n  height: 1px;\n  background: var(--pm-border-soft);\n  content: '';\n}\n\n.lf-controls > .lf-sub:first-child {\n  margin-top: 0;\n}\n\n/*\n * The group's name, a heading inside the subhead (A1559). The subhead keeps the place and size\n * `.settings-section h3` gave it while it was the heading itself; the name inside only inherits.\n */\n.settings-section .lf-sub {\n  margin: 2rem 0 0.5rem;\n  font-size: var(--pm-text-lg);\n}\n\n.lf-sub > .lf-sub-name {\n  margin: 0;\n  font: inherit;\n}\n\n.lf-sub-hint {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-help);\n}\n\n/*\n * A setting kept on this device alone (A1559): a laptop, its words in the tooltip. Beside the\n * row's label (`lf-row-name`) or after a group's name.\n */\n.lf-row-name {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem;\n}\n\n.lf-scope {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  color: var(--pm-muted);\n  cursor: help;\n}\n\n.lf-scope:hover {\n  color: var(--pm-fg);\n}\n\n/* A bordered list of rows. */\n.lf-group {\n  min-width: 0;\n  margin: 0;\n  padding: 0;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  list-style: none;\n}\n\n.lf-group > * + * {\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n/* Two columns of rows (the title bar's buttons); one on a narrow page. */\n.lf-group-two {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);\n}\n\n.lf-group-two > * {\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.lf-group-two > :nth-child(-n + 2) {\n  border-top: 0;\n}\n\n.lf-group-two > :nth-child(even) {\n  border-left: 1px solid var(--pm-border-soft);\n}\n\n/* Each cell one line at any width: icon, name, then its switch at the end. */\n.lf-group-two > .lf-row {\n  flex-wrap: nowrap;\n}\n\n.lf-group-two > .lf-row > .lf-row-text {\n  flex: 1 1 0;\n}\n\n.lf-group-two > .lf-row > .lf-row-control {\n  flex: none;\n}\n\n/* A long name wraps beside its icon, never under it. */\n.lf-group-two .lf-row-label {\n  flex-wrap: nowrap;\n  align-items: flex-start;\n}\n\n.lf-group-two .lf-row-label > .i {\n  flex: none;\n  margin-top: 0.15rem;\n}\n\n.lf-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem 0.75rem;\n  min-height: var(--pm-control);\n  padding: 0.5rem 0.75rem;\n}\n\n.lf-row-text {\n  display: grid;\n  flex: 1 1 10rem;\n  gap: 0.15rem;\n  min-width: 0;\n}\n\n.lf-row-label {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem;\n  color: var(--pm-fg);\n  font-size: var(--pm-text-row-label);\n  font-weight: var(--pm-weight-row-label);\n}\n\n.lf-row-label .i {\n  color: var(--pm-muted);\n}\n\n.lf-row-help {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n.lf-row-control {\n  display: flex;\n  flex: 0 1 auto;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 0.5rem;\n  min-width: 0;\n  margin-left: auto;\n}\n\n.lf-row-control > .pm-select {\n  width: 12rem;\n}\n\n/* A row's own status or alert, under its help (SettingRow's `extra`). */\n.lf-row-note {\n  margin: 0.2rem 0 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n.lf-row-note[role='alert'] {\n  color: var(--pm-danger);\n}\n\n/* A control's empty value (no hotkey). */\n.lf-none {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n}\n\n/* A choice that fills its row (Quick Capture's Saves To): the whole row is the radio's label. */\n.lf-choice {\n  cursor: pointer;\n}\n\n.lf-choice:hover {\n  background: var(--pm-hover);\n}\n\n.lf-choice input {\n  flex: none;\n  margin: 0;\n  accent-color: var(--pm-accent);\n}\n\n.lf-choice:has(input:focus-visible) {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: -2px;\n}\n\n.lf-help {\n  margin: 0.5rem 0 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n.lf-actions {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem 0.75rem;\n  margin-top: 0.75rem;\n}\n\n.lf-actions > .lf-help {\n  margin: 0;\n}\n\n/* A switch: a native checkbox drawn as on and off. */\n.lf-switch {\n  position: relative;\n  flex: none;\n  width: 2.1rem;\n  height: 1.2rem;\n  margin: 0;\n  border: 1px solid var(--pm-border-strong);\n  background: var(--pm-sidebar);\n  cursor: pointer;\n  appearance: none;\n  -webkit-appearance: none;\n  transition:\n    background var(--pm-fast),\n    border-color var(--pm-fast);\n}\n\n.lf-switch::before {\n  position: absolute;\n  top: 2px;\n  left: 2px;\n  width: calc(1.2rem - 6px);\n  height: calc(1.2rem - 6px);\n  background: var(--pm-muted);\n  content: '';\n  transition: transform var(--pm-fast);\n}\n\n.lf-switch:checked {\n  border-color: var(--pm-accent);\n  background: var(--pm-accent);\n}\n\n.lf-switch:checked::before {\n  background: var(--pm-on-accent);\n  transform: translateX(0.9rem);\n}\n\n.lf-switch:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 2px;\n}\n\n.lf-switch:disabled {\n  cursor: default;\n  opacity: 0.5;\n}\n\n/* An option under a row's name (Show Notebook Names under Quick Access). */\n.lf-suboption {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.35rem;\n  color: var(--pm-fg);\n  cursor: pointer;\n}\n\n.lf-suboption input {\n  margin: 0;\n  accent-color: var(--pm-accent);\n}\n\n/* \u2212 10 + */\n.lf-stepper {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.15rem;\n}\n\n.lf-stepper-value {\n  min-width: 1.75rem;\n  font-size: var(--pm-text-item);\n  font-variant-numeric: tabular-nums;\n  text-align: center;\n}\n\n/* Fields turned on and off as chips; the checkbox covers its chip, so a click lands on it. */\n.lf-chips {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.4rem;\n}\n\n.lf-chip {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  gap: 0.3rem;\n  min-height: var(--pm-control-sm);\n  padding: 0 0.65rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n  transition:\n    background var(--pm-fast),\n    border-color var(--pm-fast),\n    color var(--pm-fast);\n}\n\n.lf-chip input {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  margin: 0;\n  cursor: pointer;\n  opacity: 0;\n}\n\n.lf-chip:hover {\n  border-color: var(--pm-border-strong);\n  color: var(--pm-fg);\n}\n\n.lf-chip:has(input:checked) {\n  border-color: var(--pm-accent-line);\n  background: var(--pm-accent-soft);\n  color: var(--pm-fg);\n}\n\n.lf-chip:has(input:checked) .i {\n  color: var(--pm-accent);\n}\n\n.lf-chip:has(input:focus-visible) {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 2px;\n}\n\n.lf-chip:has(input:disabled) {\n  opacity: 0.6;\n}\n\n.lf-chip:has(input:disabled) input {\n  cursor: not-allowed;\n}\n\n/* Rows that reorder: a handle, and a line where a dragged row will land. */\n.lf-grip {\n  flex: none;\n  color: var(--pm-muted);\n  cursor: grab;\n}\n\n.lf-grip:active {\n  cursor: grabbing;\n}\n\n[data-reorder-id][data-dragging] {\n  opacity: 0.5;\n}\n\n[data-reorder-id][data-drop='before'] {\n  box-shadow: inset 0 2px 0 var(--pm-accent);\n}\n\n[data-reorder-id][data-drop='after'] {\n  box-shadow: inset 0 -2px 0 var(--pm-accent);\n}\n\n.lf-reorder-item > .lf-row {\n  padding-left: 0.35rem;\n}\n\n/* The preview beside the controls, in sight as the page scrolls, under the pinned header. */\n.lf-preview-col {\n  position: sticky;\n  top: calc(var(--pm-hit) + 0.75rem);\n  display: grid;\n  gap: 0.5rem;\n  min-width: 0;\n}\n\n.lf-label {\n  margin: 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n}\n\n.lf-preview-col > .lf-help {\n  margin: 0;\n  font-size: var(--pm-text-help);\n}\n\n.lf-preview-col .app-preview,\n.lf-preview-col .theme-contrast {\n  margin: 0;\n}\n\n.lf-controls .theme-grid {\n  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));\n  margin-top: 0.75rem;\n}\n\n/* The Sidebar's preview's frame (the Note's is AppPreview's), in the theme's colours. */\n.lf-preview {\n  overflow: hidden;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n  font-family: var(--pm-font);\n}\n\n/*\n * Settings \u2192 Sidebar's preview (A1564): the sidebar itself, at its real size and own width on the\n * Preview tab (A1633), cut off at a height with its foot fading out, as a window's sidebar runs on.\n */\n.lf-sidebar-preview {\n  display: block;\n  width: max-content;\n  max-width: 100%;\n  max-height: min(40rem, calc(100vh - 16rem));\n  margin-inline: auto;\n  padding: 0;\n  background: var(--pm-sidebar);\n  mask-image: linear-gradient(to bottom, currentcolor 85%, transparent);\n}\n\n.lf-sidebar-preview > .sidebar {\n  width: var(--lf-sidebar-width);\n  border-right: 0;\n}\n\n/* Settings \u2192 Symbols (Show the Keys): each row its handle, keys, glyph, colour and Remove. */\n.symbol-list.lf-group {\n  display: block;\n  margin: 1rem 0;\n}\n\n.symbol-list.lf-group > .symbol-row {\n  flex-wrap: nowrap;\n  padding: 0.35rem 0.6rem 0.35rem 0.35rem;\n}\n\n.symbol-row .glyph-trigger {\n  justify-content: center;\n  width: 2.5rem;\n  padding: 0;\n}\n\n.symbol-row .colour-trigger {\n  justify-content: flex-start;\n  width: 9.5rem;\n}\n\n/* A list item's row (A1632): its icon where a glyph goes, then its name and what it does. */\n.symbol-row .symbol-kind-icon {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  width: 2.5rem;\n  height: var(--pm-control);\n}\n\n.symbol-row .symbol-kind-name {\n  flex: none;\n  width: 9.5rem;\n}\n\n.symbol-row .symbol-kind-does {\n  flex: 0 1 auto;\n  min-width: 0;\n  margin: 0;\n}\n\n/* An emoji's colour can't be changed (A1588): the note beside its disabled colour. */\n.symbol-row .symbol-colour-note {\n  flex: 0 1 auto;\n  min-width: 0;\n  margin: 0;\n}\n\n.symbol-row .symbol-actions {\n  margin-left: auto;\n}\n\n.symbol-foot {\n  flex-wrap: wrap;\n  gap: 0.5rem 0.75rem;\n}\n\n/* Add \u25BE opens from the button's left edge: the column clips what hangs left of it (A1632). */\n.symbol-foot .menu {\n  right: auto;\n  left: 0;\n}\n\n.symbol-foot > .lf-help {\n  margin: 0;\n  font-variant-numeric: tabular-nums;\n}\n\n.symbol-foot-end {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.25rem;\n  margin-left: auto;\n}\n\n/* The Text group's rows. */\n.font-control {\n  display: grid;\n  gap: 0.25rem;\n  width: 12rem;\n}\n\n.font-control .pm-select {\n  width: 100%;\n}\n\n.lf-row .font-size-row {\n  flex-wrap: nowrap;\n}\n\n.lf-row .font-size-range {\n  width: 6.5rem;\n  min-width: 0;\n  flex: none;\n}\n\n@container (max-width: 40rem) {\n  .lf-split {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .lf-preview-col {\n    position: static;\n  }\n\n  .lf-group-two {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .lf-group-two > :nth-child(2) {\n    border-top: 1px solid var(--pm-border-soft);\n  }\n\n  .lf-group-two > :nth-child(even) {\n    border-left: 0;\n  }\n\n  .symbol-list.lf-group > .symbol-row {\n    flex-wrap: wrap;\n  }\n}\n\n@media (max-width: 700px), (pointer: coarse) {\n  .lf-row {\n    min-height: var(--pm-hit);\n  }\n\n  .lf-chip {\n    min-height: var(--pm-hit);\n  }\n}\n\n/*\n * The fonts at their real size (A1582), under a preview: each sample is the app's own text (a\n * type role's class, or the note's `.note-body .ProseMirror` and `.doc-title`), its label under\n * it. Nothing here sets a size: the samples take theirs from the roles and the note's scale.\n */\n.type-specimen {\n  display: grid;\n  gap: 0.75rem;\n  min-width: 0;\n  padding: 0.75rem 0.9rem;\n  border: 1px solid var(--pm-border-soft);\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n}\n\n.type-specimen-group {\n  display: grid;\n  gap: 0.5rem;\n  min-width: 0;\n}\n\n.type-specimen-row {\n  display: grid;\n  gap: 0.1rem;\n  min-width: 0;\n}\n\n.type-specimen-row > :first-child {\n  min-width: 0;\n  margin: 0;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n\n.type-specimen-row [data-specimen-label] {\n  color: var(--pm-muted);\n}\n\n/* The sidebar's rows' size (the touch layout's step larger, A1561). */\n.type-specimen-sidebar {\n  font-size: var(--pm-text-sidebar-item);\n}\n\n/* The note's samples in the note's own rules, without a note's height or margins. */\n.type-specimen-note .ProseMirror {\n  display: grid;\n  gap: 0.5rem;\n  min-height: 0;\n}\n\n.type-specimen-note .ProseMirror > .type-specimen-row {\n  margin: 0;\n}\n\n.type-specimen-note .ProseMirror > .type-specimen-row > :first-child,\n.type-specimen-note .ProseMirror p {\n  margin: 0;\n}\n\n.type-specimen-note .doc-title {\n  field-sizing: initial;\n}\n\n/*\n * A preview that opens larger (A1589): one button over the inert preview, the magnifying glass\n * over a soft dim on hover and on keyboard focus; the dialog draws the preview as large as the\n * window leaves room for (`--preview-zoom-height`), at its real size at most.\n */\n.preview-zoom {\n  position: relative;\n  min-width: 0;\n}\n\n.preview-zoom-button {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  padding: 0;\n  border: 0;\n  border-radius: 0;\n  background: transparent;\n  color: var(--pm-fg);\n  cursor: zoom-in;\n  transition: background-color var(--pm-fast) var(--pm-ease);\n}\n\n.preview-zoom-icon {\n  display: grid;\n  place-items: center;\n  width: 2.75rem;\n  height: 2.75rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  box-shadow: var(--pm-shadow);\n  opacity: 0;\n  transform: scale(0.92);\n  transition:\n    opacity var(--pm-fast) var(--pm-ease),\n    transform var(--pm-fast) var(--pm-ease);\n}\n\n.preview-zoom-button:hover,\n.preview-zoom-button:focus-visible {\n  background: color-mix(in oklab, var(--pm-scrim) 55%, transparent);\n}\n\n.preview-zoom-button:hover .preview-zoom-icon,\n.preview-zoom-button:focus-visible .preview-zoom-icon {\n  opacity: 1;\n  transform: none;\n}\n\n.preview-zoom-overlay {\n  align-items: center;\n  padding: 1rem;\n}\n\n.dialog.preview-zoom-dialog {\n  width: min(100%, 68rem);\n  max-height: calc(100vh - 2rem);\n}\n\n.preview-zoom-body {\n  --preview-zoom-height: calc(100vh - 8rem);\n\n  min-height: 0;\n  padding: 1rem;\n  overflow: auto;\n  background: var(--pm-bg);\n}\n\n.badge-preview-places.large {\n  display: flex;\n  justify-content: center;\n  zoom: 2;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .preview-zoom-button,\n  .preview-zoom-icon {\n    transition: none;\n  }\n}\n\n/* apps/web/src/pages/settings.css */\n/* Settings (T36 layout): back to the notes, the sections beside the open one. */\n.settings-shell {\n  max-width: 64rem;\n  margin: 0 auto;\n  padding: max(1rem, env(safe-area-inset-top)) 1.5rem 4rem;\n}\n\n.settings-bar {\n  display: flex;\n  align-items: center;\n  min-height: var(--pm-bar);\n}\n\n.settings-layout {\n  display: grid;\n  grid-template-columns: 14rem minmax(0, 1fr);\n  gap: 2.5rem;\n  align-items: start;\n}\n\n.settings-nav {\n  /* An entry's padding, its icon and the gap after it: Analytics Data's entry is set in by them. */\n  --settings-nav-pad: 0.6rem;\n  --settings-nav-icon: 16px;\n  --settings-nav-gap: 0.6rem;\n\n  position: sticky;\n  top: 1rem;\n  display: grid;\n  gap: 2px;\n}\n\n.settings-nav a {\n  display: flex;\n  align-items: center;\n  gap: var(--settings-nav-gap);\n  min-height: var(--pm-control);\n  padding: 0 var(--settings-nav-pad);\n  border-radius: 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n  text-decoration: none;\n}\n\n.settings-nav a:hover {\n  background: var(--pm-hover);\n  color: var(--pm-fg);\n}\n\n.settings-nav a[aria-current='page'] {\n  background: var(--pm-active);\n  color: var(--pm-fg);\n  font-weight: var(--pm-weight-semibold);\n}\n\n.settings-nav a[aria-current='page'] .i {\n  color: var(--pm-accent);\n}\n\n.settings-content {\n  min-width: 0;\n}\n\n/* Search Settings over the nav (PEN-146). */\n.settings-side {\n  display: grid;\n  align-content: start;\n  gap: 0.75rem;\n  min-width: 0;\n}\n\n.settings-search {\n  position: relative;\n  display: flex;\n  align-items: center;\n}\n\n.settings-search > .i {\n  position: absolute;\n  left: 0.6rem;\n  color: var(--pm-muted);\n  pointer-events: none;\n}\n\n.settings-search > .input {\n  padding-left: 1.85rem;\n}\n\n/* The nav's five groups, each under its heading; This Mac's says it is not synced. */\n.settings-nav-group {\n  display: grid;\n  gap: 2px;\n}\n\n.settings-nav-group + .settings-nav-group {\n  margin-top: 0.75rem;\n}\n\n.settings-nav-heading {\n  margin: 0 0 0.15rem;\n  padding: 0 0.6rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n}\n\n.settings-nav-scope {\n  font-weight: var(--pm-weight-regular);\n}\n\n/* The results while there is a query: each a label (its match marked) over its place. */\n.setting-results {\n  display: grid;\n  margin: 1rem 0 0;\n  padding: 0;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  list-style: none;\n}\n\n.setting-results li + li {\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.setting-results a {\n  display: grid;\n  gap: 0.15rem;\n  padding: 0.6rem 0.8rem;\n  color: var(--pm-fg);\n  text-decoration: none;\n}\n\n.setting-results a:hover {\n  background: var(--pm-hover);\n}\n\n.setting-results a:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: -2px;\n}\n\n.setting-result-label {\n  font-size: var(--pm-text-row-label);\n  font-weight: var(--pm-weight-row-label);\n}\n\n.setting-result-label mark {\n  background: var(--pm-accent-soft);\n  color: inherit;\n}\n\n.setting-result-place {\n  font-size: var(--pm-text-meta);\n}\n\n/* The setting a result opened, marked for a moment on its page. */\n.settings-content [data-setting][data-found] {\n  outline: 2px solid var(--pm-accent-line);\n  outline-offset: -2px;\n  background: var(--pm-accent-softer);\n  transition: background-color var(--pm-fast);\n}\n\n/* This Mac's pages (GitHub, Semantic Search, Updates): their groups and cards apart. */\n.settings-content .settings-section > :is(.lf-group, .updates-card, .github-token) {\n  margin-top: 1rem;\n}\n\n.settings-content .settings-section > .lf-group + .lf-group {\n  margin-top: 1rem;\n}\n\n.settings-content .settings-section > .repo-sign-in {\n  margin-top: 1rem;\n}\n\n/* A progress bar (Semantic Search's indexing): a track, its fill, and the percentage. */\n.settings-progress {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.5rem;\n  width: 15rem;\n  max-width: 100%;\n}\n\n.settings-progress-track {\n  position: relative;\n  flex: 1;\n  height: 6px;\n  overflow: hidden;\n  background: var(--pm-border);\n}\n\n.settings-progress-fill {\n  position: absolute;\n  inset: 0 auto 0 0;\n  background: var(--pm-accent);\n  transition: width var(--pm-fast);\n}\n\n.settings-progress-value {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  font-variant-numeric: tabular-nums;\n}\n\n/* Updates' version card: the version, its chip and Check Now, then the channel and last check. */\n.updates-card {\n  padding: 0.85rem 1rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n}\n\n.updates-card-head {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem 0.75rem;\n}\n\n.updates-card-name {\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n}\n\n.updates-card-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.5rem;\n  margin-left: auto;\n}\n\n.updates-card-line,\n.updates-card .updates-status {\n  margin: 0.35rem 0 0;\n  font-size: var(--pm-text-meta);\n}\n\n/* A segmented control's group inside a row: no frame of its own. */\n.seg-field {\n  min-width: 0;\n  margin: 0;\n  padding: 0;\n  border: 0;\n}\n\n.updates-whats-new .release-notes {\n  margin-top: 0;\n}\n\n/* Back and Forward before \"\u2190 Notes\" (T51, A943). */\n.settings-bar {\n  gap: 0.75rem;\n}\n\n/*\n * Settings scrolls only its content (T51, A942): the bar, the heading and the sections' list\n * stay put, and the list scrolls on its own only in a short window. The page fills the window\n * under anything above it (#root is a column the window's height); the content column scrolls,\n * its scrollbar at the window's edge, and the 64rem column stays centred by its gutters. A phone\n * keeps its sticky bar and its row of tabs over a page that scrolls (below).\n */\n@media (min-width: 701px) {\n  .settings-shell {\n    --settings-gutter: max(1.5rem, calc((100vw - 64rem) / 2 + 1.5rem));\n    display: flex;\n    flex: 1 1 0;\n    flex-direction: column;\n    min-height: 0;\n    max-width: none;\n    margin: 0;\n    padding: max(1rem, env(safe-area-inset-top)) 0 0;\n  }\n\n  .settings-bar {\n    flex: none;\n    padding-inline: var(--settings-gutter);\n  }\n\n  .settings-page {\n    display: flex;\n    flex: 1 1 0;\n    flex-direction: column;\n    min-height: 0;\n  }\n\n  .settings-layout {\n    flex: 1 1 0;\n    grid-template-rows: minmax(0, 1fr);\n    align-items: stretch;\n    min-height: 0;\n    padding-left: var(--settings-gutter);\n  }\n\n  .settings-nav {\n    position: static;\n    align-self: start;\n    max-height: 100%;\n    box-sizing: border-box;\n    overflow-y: auto;\n    padding: 2px 2px 1rem;\n  }\n\n  /* Search Settings stays over the nav; in a short window the nav alone scrolls (PEN-146). */\n  .settings-side {\n    display: flex;\n    flex-direction: column;\n    gap: 0.75rem;\n    min-height: 0;\n  }\n\n  .settings-side > .settings-search {\n    flex: none;\n    padding: 2px 2px 0;\n  }\n\n  .settings-side > .settings-nav {\n    flex: 0 1 auto;\n    align-self: stretch;\n    min-height: 0;\n    max-height: none;\n  }\n\n  .settings-content {\n    min-height: 0;\n    overflow-y: auto;\n    /* Room for focus rings at its left edge, which the scroll box would clip. */\n    margin-left: -4px;\n    padding: 0 var(--settings-gutter) 4rem 4px;\n  }\n\n  /* The pinned row runs to the content column's edges, its words where the page's are. */\n  .settings-head-bar {\n    margin-inline: -4px calc(-1 * var(--settings-gutter));\n    padding-inline: 4px var(--settings-gutter);\n  }\n}\n\n/*\n * Every page's header (A1560): \"Settings (i)\" in a row that pins to the top of the content\n * column, the page's title large under it, and one line. Scrolled past the title, the row takes\n * a hairline, a soft shadow and the title, small, after a slash. The row is the same height\n * either way, so nothing below it moves; only the crumb fades in.\n */\n.settings-head,\n.settings-head-bar {\n  --settings-page-title: var(--pm-text-page-title);\n  --settings-bar-title: var(--pm-text-bar-title);\n}\n\n.settings-head-bar {\n  position: sticky;\n  z-index: 4;\n  top: 0;\n  display: flex;\n  align-items: center;\n  gap: 0.4rem;\n  min-height: var(--pm-hit);\n  border-bottom: 1px solid transparent;\n  background: var(--pm-bg);\n  transition:\n    border-color var(--pm-medium) var(--pm-ease),\n    box-shadow var(--pm-medium) var(--pm-ease);\n}\n\n.settings-head-bar[data-pinned] {\n  border-bottom-color: var(--pm-border-soft);\n  box-shadow: 0 2px 8px color-mix(in oklab, var(--pm-shadow-color) 6%, transparent);\n}\n\n.settings-head-root {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-md);\n}\n\n.settings-head-crumb {\n  display: inline-flex;\n  align-items: baseline;\n  gap: 0.6rem;\n  min-width: 0;\n  overflow: hidden;\n  color: var(--pm-fg);\n  font-size: var(--settings-bar-title);\n  font-weight: var(--pm-weight-bar-title);\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  visibility: hidden;\n  opacity: 0;\n  transform: translateY(0.3rem);\n  transition:\n    opacity var(--pm-medium) var(--pm-ease),\n    transform var(--pm-medium) var(--pm-ease),\n    visibility 0s linear var(--pm-medium);\n}\n\n.settings-head-bar[data-pinned] .settings-head-crumb {\n  visibility: visible;\n  opacity: 1;\n  transform: none;\n  transition:\n    opacity var(--pm-medium) var(--pm-ease),\n    transform var(--pm-medium) var(--pm-ease),\n    visibility 0s;\n}\n\n.settings-head-slash {\n  color: var(--pm-border-strong);\n  font-weight: var(--pm-weight-regular);\n}\n\n.settings-head {\n  margin: 0 0 1.25rem;\n}\n\n.settings-head-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem 0.75rem;\n}\n\n.settings-head-title {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  min-width: 0;\n  margin: 0.15rem 0 0;\n  color: var(--pm-fg);\n  font-size: var(--settings-page-title);\n  font-weight: var(--pm-weight-page-title);\n  line-height: var(--pm-leading-page-title);\n  letter-spacing: -0.02em;\n}\n\n.settings-head-actions {\n  display: flex;\n  margin-left: auto;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem;\n}\n\n.settings-head-intro {\n  margin: 0.35rem 0 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-body);\n  line-height: var(--pm-leading-body);\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .settings-head-bar,\n  .settings-head-crumb,\n  .settings-head-bar[data-pinned] .settings-head-crumb {\n    transition: none;\n  }\n\n  .settings-head-crumb {\n    transform: none;\n  }\n}\n\n/* The (i): where settings are kept, in the tooltip's own colours, with a link that works. */\n.settings-info {\n  position: relative;\n  display: inline-flex;\n}\n\n.settings-info-button {\n  color: var(--pm-muted);\n}\n\n.settings-info-tip {\n  position: absolute;\n  z-index: 6;\n  top: calc(100% + 0.35rem);\n  left: -0.5rem;\n  width: max-content;\n  max-width: min(19rem, calc(100vw - 2rem));\n  padding: 0.55rem 0.7rem;\n  background: var(--pm-fg);\n  box-shadow: var(--pm-popover-shadow);\n  color: var(--pm-bg);\n  font-family: var(--pm-font);\n  font-size: var(--pm-text-sm);\n  font-weight: var(--pm-weight-tooltip);\n  line-height: var(--pm-leading-tooltip);\n  animation: pm-fade var(--pm-fast) var(--pm-ease);\n}\n\n.settings-info-tip[hidden] {\n  display: none;\n}\n\n.settings-info-tip a {\n  color: inherit;\n  font-weight: var(--pm-weight-semibold);\n  text-decoration: underline;\n  text-underline-offset: 2px;\n}\n\n.settings-info-laptop {\n  display: inline-flex;\n  vertical-align: -0.15em;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .settings-info-tip {\n    animation: none;\n  }\n}\n\n.settings-section h2,\n.settings > h2 {\n  margin: 0 0 0.35rem;\n  font-size: var(--pm-text-section-head);\n  font-weight: var(--pm-weight-section-head);\n  line-height: var(--pm-leading-section-head);\n}\n\n.settings-section > p {\n  margin: 0 0 0.8rem;\n}\n\n/* A section's explanations read the same in every section (T36). */\n.settings-content :is(.settings, .settings-section) > p {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-body);\n  line-height: var(--pm-leading-body);\n}\n\n/*\n * One rhythm for a section's controls (A988): each field, list of toggles or group of choices\n * starts 1.5rem under what is above it, and a hint sits 0.5rem under its control, in the\n * hint's size on every page. They were 13, 16 or 24px apart by kind, and a hint was 13 or 14px\n * and 0 to 16px under its control.\n */\n.settings-content\n  :is(.settings, .settings-section)\n  > :is(.settings-field, .display-toggles, .display-toggle) {\n  margin: 1.5rem 0 0;\n}\n\n.settings-content :is(.settings, .settings-section) > p.settings-help {\n  margin: 0.5rem 0 0;\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n/* Sections stacked on one page (Status, Devices) stand as far apart; one touched the next. */\n.settings-content > section + section {\n  margin-top: 2rem;\n}\n\n.input,\n.app-shell input:not([type]) {\n  box-sizing: border-box;\n  width: 100%;\n  height: var(--pm-control);\n  padding: 0 0.65rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-field);\n  font-weight: var(--pm-weight-regular);\n  transition:\n    border-color var(--pm-fast),\n    box-shadow var(--pm-fast);\n}\n\n.input:focus,\n.app-shell input:not([type]):focus {\n  border-color: var(--pm-accent-line);\n  outline: none;\n  box-shadow: var(--pm-ring);\n}\n\n.input:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 0;\n}\n\n/*\n * The one select (T51 item 13, A941; packages/ui/src/controls/Select.tsx): a native select\n * with a text field's box and a chevron of its own, drawn as two strokes in the muted colour\n * so it follows the theme. `.pm-select-sm` for toolbars and filters; `.pm-select-quiet` shows\n * its frame only on hover and focus, inside something already framed.\n */\n.pm-select {\n  --pm-select-chevron: var(--pm-muted);\n  box-sizing: border-box;\n  width: 100%;\n  max-width: 100%;\n  height: var(--pm-control);\n  margin: 0;\n  padding: 0 1.75rem 0 0.65rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background-color: var(--pm-raised);\n  background-image:\n    linear-gradient(\n      45deg,\n      transparent calc(50% - 0.75px),\n      var(--pm-select-chevron) calc(50% - 0.75px) calc(50% + 0.75px),\n      transparent calc(50% + 0.75px)\n    ),\n    linear-gradient(\n      135deg,\n      transparent calc(50% - 0.75px),\n      var(--pm-select-chevron) calc(50% - 0.75px) calc(50% + 0.75px),\n      transparent calc(50% + 0.75px)\n    );\n  background-position:\n    right 15px center,\n    right 10px center;\n  background-size: 5px 5px;\n  background-repeat: no-repeat;\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-field);\n  font-weight: var(--pm-weight-regular);\n  line-height: normal;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  cursor: pointer;\n  appearance: none;\n  -webkit-appearance: none;\n  transition:\n    background-color var(--pm-fast),\n    border-color var(--pm-fast),\n    box-shadow var(--pm-fast);\n}\n\n.pm-select:hover:not(:disabled) {\n  --pm-select-chevron: var(--pm-fg);\n  border-color: var(--pm-border-strong);\n}\n\n.pm-select:focus {\n  border-color: var(--pm-accent-line);\n  outline: none;\n  box-shadow: var(--pm-ring);\n}\n\n.pm-select:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 0;\n}\n\n.pm-select:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n\n.pm-select option,\n.pm-select optgroup {\n  background: var(--pm-raised);\n  color: var(--pm-fg);\n}\n\n.pm-select-sm {\n  width: auto;\n  height: var(--pm-control-sm);\n  padding: 0 1.5rem 0 0.5rem;\n  background-position:\n    right 12px center,\n    right 7px center;\n}\n\n.pm-select-quiet {\n  border-color: transparent;\n  background-color: transparent;\n  box-shadow: none;\n}\n\n.pm-select-quiet:hover:not(:disabled),\n.pm-select-quiet:focus {\n  border-color: var(--pm-border);\n  background-color: var(--pm-raised);\n}\n\n.chip {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.25rem;\n  padding: 0.1rem 0.5rem;\n  border: 1px solid transparent;\n  border-radius: 0;\n  background: var(--pm-accent-softer);\n  color: var(--pm-fg);\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-medium);\n}\n\n.kb-conflict,\n.kb-error,\n.kb-done {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem;\n  margin-top: 0.35rem;\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-regular);\n}\n\n.kb-conflict,\n.kb-error {\n  color: var(--pm-danger);\n}\n\n.kb-done {\n  color: var(--pm-muted);\n}\n\n.kb-conflict .btn {\n  height: 1.6rem;\n}\n\n/*\n * A narrow window (PEN-146): the search over a row of tabs; the groups' headings go, and their\n * entries run on in the one row.\n */\n@media (max-width: 700px) {\n  .settings-nav-group {\n    display: contents;\n  }\n\n  .settings-nav-heading {\n    display: none;\n  }\n}\n\n/* apps/web/src/sources/sources.css */\n/* Git notebooks in the Mac app (T50 G3\u2013G5, A862): the sidebar's sections, their sync state, and\n   Settings \u2192 Notebooks' cards. Tokens only (shell/base.css :root). */\n\n/*\n * A notebook's name is in the accent (T52), a quarter of the way to the text colour: plain accent\n * text is under 4.5:1 on some themes' sidebars (Nord and Solarized light). theme/contrast.ts\n * checks the same mix.\n */\n.sidebar {\n  --pm-notebook-name: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 25%);\n}\n\n.sb-section + .sb-section {\n  margin-top: 0.25rem;\n  padding-top: 0.25rem;\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.sb-section-head {\n  display: flex;\n  align-items: center;\n  gap: 0.35rem;\n  min-width: 0;\n  padding: 0.15rem calc(var(--sb-gutter, 0rem) + 0.5rem) 0.15rem 0;\n}\n\n/* A section's title (A988): a heading holding its toggle, taking the row. */\n.sb-section-title {\n  display: flex;\n  flex: 1;\n  min-width: 0;\n  margin: 0;\n  font: inherit;\n}\n\n.sb-section-toggle {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: var(--sb-name-gap, 0.425rem);\n  min-width: 0;\n  padding: 0.2rem 0.3rem 0.2rem var(--sb-chevron-inset, 0.375rem);\n  border: 0;\n  border-radius: 0;\n  background: none;\n  color: var(--pm-muted);\n  font: inherit;\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  cursor: pointer;\n}\n\n.sb-section-toggle:hover {\n  color: var(--pm-fg);\n}\n\n/* The chevron never gives way, however narrow the row: the name does (finding 19). */\n.sb-section-toggle > .i {\n  flex: none;\n}\n\n/* A notebook's own toggle keeps its colour; a hover shades the row instead (T52). */\n.sb-section-toggle.sb-notebook-name,\n.sb-section-toggle.sb-notebook-name:hover {\n  color: var(--pm-notebook-name);\n}\n\n/*\n * The whole row shades, its buttons and sync dot included, not the name alone (T62 item 3). A\n * button under the pointer shades twice as deep, so it still stands out on the shaded row.\n */\n.sb-source > .sb-section-head:hover {\n  background: var(--pm-hover);\n}\n\n/*\n * A notebook's buttons and sync dot sit flush with its row's end, each as tall as the row and\n * square, with no margin (feedback of 6 Nov 2026). The row keeps its height: the dot's 1.5rem\n * target and the 0.15rem it had above and below.\n */\n.sb-source > .sb-section-head {\n  --sb-head-height: 1.8rem;\n  container: sb-notebook-row / inline-size;\n  align-items: stretch;\n  min-height: var(--sb-head-height);\n  padding-block: 0;\n  padding-inline-end: 0;\n}\n\n/*\n * In a sidebar near its narrowest, the badge (PEN-140) and its gaps tighten, so the notebook's\n * name keeps room to be read beside the row's buttons (R2-21, finding 19).\n */\n@container sb-notebook-row (max-width: 15.5rem) {\n  .sb-source > .sb-section-head .sb-notebook-name {\n    gap: 0.2rem;\n    padding-inline-end: 0.1rem;\n  }\n\n  .sb-source > .sb-section-head .nb-badge.sb-source-badge {\n    inline-size: 1rem;\n    block-size: 1rem;\n    font-size: var(--pm-text-2xs);\n  }\n}\n\n.sb-source > .sb-section-head .tree-actions {\n  align-items: stretch;\n}\n\n.sb-source > .sb-section-head :is(.tree-actions .icon-btn, .sync-dot) {\n  width: var(--sb-head-height);\n  height: auto;\n}\n\n@media (max-width: 700px), (pointer: coarse) {\n  .sb-source > .sb-section-head {\n    --sb-head-height: var(--pm-hit);\n  }\n}\n\n.sb-source > .sb-section-head :is(.icon-btn, .sync-dot):hover {\n  background: color-mix(in oklab, var(--pm-fg) 13%, transparent);\n}\n\n.sb-section-toggle:focus-visible {\n  outline: 2px solid var(--pm-accent);\n  outline-offset: 1px;\n}\n\n.sb-section-name {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n/*\n * A source's sync state on its header (T51, A933): a dot alone, in the state's colour, with the\n * words as its tooltip and name. The link around it is a 24 px target (WCAG 2.2 target size).\n * Each kind of state has its own shape too (T52), so it never rests on colour alone, nor reads as\n * part of the name in the accent beside it: a solid dot when all is well or syncing, a ring when\n * offline, and a dot ringed with a gap when sync needs you.\n */\n.sync-dot {\n  display: inline-grid;\n  flex: none;\n  place-items: center;\n  width: 1.5rem;\n  height: 1.5rem;\n  border-radius: 0;\n  text-decoration: none;\n}\n\n.sync-dot:hover {\n  background: var(--pm-hover);\n}\n\n.sync-dot:focus-visible {\n  outline: 2px solid var(--pm-accent);\n  outline-offset: -2px;\n}\n\n.sync-dot .dot {\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--pm-accent);\n}\n\n.sync-dot:is([data-state='starting'], [data-state='syncing']) .dot {\n  animation: pm-pulse 1s ease-in-out infinite;\n}\n\n.sync-dot[data-state='offline'] .dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px var(--pm-muted);\n}\n\n.sync-dot[data-state='stopped'] .dot {\n  width: 6px;\n  height: 6px;\n  background: var(--pm-danger);\n  outline: 1.5px solid var(--pm-danger);\n  outline-offset: 1.5px;\n}\n\n/*\n * Sync stopped (Ryan's review of #193, R2-5): the notebook's row is a band in the danger colour\n * with the page's colour as its text and icons, as the status bar's Sync Stopped (A1396), so it\n * is as legible as danger text on the page, which every theme's contrast checks hold to AA. The\n * dot is the status bar's (!). The band keeps its colour under the pointer; a button on it\n * shades with the text colour, which moves it away from the page colour in light and dark alike.\n */\n.sb-source > .sb-section-head[data-sync='stopped'],\n.sb-source > .sb-section-head[data-sync='stopped']:hover {\n  --pm-notebook-name: var(--pm-bg);\n  background: var(--pm-danger);\n  color: var(--pm-bg);\n}\n\n.sb-source > .sb-section-head[data-sync='stopped'] :is(.icon-btn, .sync-dot),\n.sb-source > .sb-section-head[data-sync='stopped'] .icon-btn[aria-expanded='true'] {\n  color: var(--pm-bg);\n}\n\n.sb-source > .sb-section-head[data-sync='stopped'] .icon-btn[aria-expanded='true'] {\n  background: color-mix(in oklab, var(--pm-fg) 13%, transparent);\n}\n\n.sb-source > .sb-section-head[data-sync='stopped'] :is(.sb-section-toggle, .icon-btn, .sync-dot) {\n  outline-color: var(--pm-bg);\n}\n\n.sync-dot[data-state='stopped'] .i {\n  color: currentColor;\n}\n\n.sb-section {\n  flex: none;\n  min-width: 0;\n}\n\n/* Settings \u2192 Notebooks. */\n.settings-card {\n  margin: 0 0 1rem;\n  padding: 0.85rem 1rem;\n  border: 1px solid var(--pm-border-soft);\n  border-radius: 0;\n  background: var(--pm-raised);\n}\n\n.settings-card > :is(h2, h3):first-child,\n.settings-card > header:first-child {\n  margin-top: 0;\n}\n\n/* A card's title with its icon (Agents \u2192 The penmoss Command), and its words at the rows' size. */\n.settings-card > h3 {\n  display: flex;\n  align-items: center;\n  gap: 0.45rem;\n}\n\n.settings-card > p {\n  font-size: var(--pm-text-body);\n}\n\n.settings-facts {\n  display: grid;\n  grid-template-columns: max-content minmax(0, 1fr);\n  gap: 0.35rem 1.25rem;\n  margin: 0 0 0.85rem;\n  font-size: var(--pm-text-body);\n}\n\n.settings-facts dt {\n  color: var(--pm-muted);\n}\n\n.settings-facts dd {\n  margin: 0;\n  color: var(--pm-fg);\n  overflow-wrap: anywhere;\n}\n\n.git-notebook [data-testid='git-error'] {\n  color: var(--pm-danger);\n}\n\n.settings-card .settings-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: flex-end;\n  gap: 0.6rem 1rem;\n  margin: 0.6rem 0 0;\n}\n\n.settings-card .settings-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.5rem;\n  margin: 0.6rem 0 0;\n}\n\n/* Rename Notebook on a notebook's row (Ryan's review of PR #192): its name, edited in place. */\n.sb-section-rename {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: var(--sb-name-gap, 0.425rem);\n  min-width: 0;\n  padding: 0.2rem 0.3rem 0.2rem var(--sb-chevron-inset, 0.375rem);\n  color: var(--pm-notebook-name);\n}\n\n/* What Rename says under the row: that it renames it everywhere, or a name already in use. */\n.sb-section-clash {\n  margin: 0.25rem 0.5rem 0.4rem;\n  font-size: var(--pm-text-meta);\n}\n\n/* A name another notebook on this Mac has (add and Rename): a free one to use instead. */\n.name-clash {\n  margin: 0.5rem 0 0;\n  padding: 0.55rem 0.7rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-warn-bg);\n  border-radius: 0;\n}\n\n.name-clash p {\n  margin: 0;\n}\n\n.name-clash-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.4rem;\n  margin-top: 0.5rem;\n}\n\n/* Settings \u2192 Notebooks \u2192 the notebook's Name: the field and Rename side by side. */\n.git-notebook-rename {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: flex-end;\n  gap: 0.5rem;\n}\n\n/* Remove with changes not pushed: what would be lost, and the way to keep it. */\n.git-remove-confirm {\n  margin: 0.75rem 0 0;\n  padding: 0.65rem 0.8rem;\n  border: 1px solid var(--pm-danger);\n  border-radius: 0;\n}\n\n.git-remove-confirm p {\n  margin: 0;\n}\n\n/* Delete for good to confirm again: the notes it takes, named before Touch ID. */\n.git-reconfirm {\n  margin: 0.5rem 0 0;\n  padding: 0.65rem 0.8rem;\n  border: 1px solid var(--pm-danger);\n  border-radius: 0;\n  color: var(--pm-fg);\n}\n\n.git-reconfirm p,\n.git-reconfirm ul {\n  margin: 0 0 0.4rem;\n}\n\n/*\n * Settings \u2192 Notebooks lists the notebooks, and each opens a page of its own (Ryan's\n * feedback, 5 Nov 2026; A1098): a row with the name, the repository under it and the sync state.\n */\n.git-notebook-list {\n  margin: 0.25rem 0 1rem;\n  padding: 0;\n  border: 1px solid var(--pm-border-soft);\n  background: var(--pm-raised);\n  list-style: none;\n}\n\n.git-notebook-list > li + li {\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.git-notebook-row {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  padding: 0.6rem 0.85rem;\n  color: var(--pm-fg);\n  text-decoration: none;\n}\n\n.git-notebook-row:hover {\n  background: var(--pm-hover);\n}\n\n.git-notebook-row:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: -2px;\n}\n\n.git-notebook-row > .i {\n  flex: none;\n  color: var(--pm-muted);\n}\n\n.git-notebook-row-text {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n}\n\n.git-notebook-row-name {\n  font-size: var(--pm-text-row-label);\n  font-weight: var(--pm-weight-row-label);\n}\n\n.git-notebook-row-repo {\n  overflow: hidden;\n  font-size: var(--pm-text-meta);\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.git-notebook-row-state {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.35rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n}\n\n.git-notebook-row-state .dot {\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--pm-accent);\n}\n\n.git-notebook-row-state[data-phase='offline'] .dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px var(--pm-muted);\n}\n\n.git-notebook-row-state[data-phase='stopped'] {\n  color: var(--pm-danger);\n}\n\n.git-notebook-row-state[data-phase='stopped'] .dot {\n  background: var(--pm-danger);\n}\n\n.git-message:empty {\n  display: none;\n}\n\n.git-message {\n  margin: 0.5rem 0 0;\n  font-size: var(--pm-text-help);\n}\n\n/* Commits and Access: each field a line of its own, one width, its buttons under it. */\n.git-notebook-form {\n  display: grid;\n  max-width: 30rem;\n}\n\n.git-notebook-form > .settings-field {\n  margin: 0 0 0.75rem;\n}\n\n.git-notebook-form .settings-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.5rem;\n  margin: 0;\n}\n\n.git-notebook-form > [data-testid='git-author-now'] {\n  margin: 0.6rem 0 0;\n  font-size: var(--pm-text-help);\n}\n\n.git-notebook-row-name {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.5rem;\n}\n\n/* Settings \u2192 Agents (PEN-146): a notebook unfolded, its agents under its row. */\n.notebook-agents .local-agents {\n  margin-top: 0.5rem;\n  padding-top: 0.5rem;\n}\n\n/* Agents on This Mac and the penmoss command (T54, A992, A993). */\n.local-agents {\n  margin: 1rem 0 0;\n  padding: 0.75rem 0 0;\n  border-top: 1px solid var(--pm-border);\n}\n\n.local-agents > h4 {\n  margin: 0 0 0.4rem;\n}\n\n.local-agents > p {\n  margin: 0 0 0.5rem;\n}\n\n.local-agent-list {\n  display: grid;\n  gap: 0.85rem;\n  margin: 0.6rem 0 0;\n  padding: 0;\n  list-style: none;\n}\n\n.local-agent-head {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem 0.75rem;\n}\n\n.local-agent-head .btn {\n  margin-left: auto;\n}\n\n/* T60 (A1073): the switch that shows the Claude Code command with its channel. */\n.local-agent-channel {\n  display: flex;\n  align-items: center;\n  gap: 0.45rem;\n  margin: 0.45rem 0 0;\n  font-size: var(--pm-text-item);\n}\n\n.local-agent-copy {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  gap: 0.25rem 0.5rem;\n  align-items: start;\n  margin: 0.45rem 0 0;\n}\n\n.local-agent-copy > span {\n  grid-column: 1 / -1;\n  font-size: var(--pm-text-item);\n}\n\n.local-agent-copy > span:empty {\n  display: none;\n}\n\n.local-agent-copy pre {\n  margin: 0;\n  padding: 0.45rem 0.6rem;\n  overflow-x: auto;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-code);\n  line-height: var(--pm-leading-code);\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  user-select: text;\n}\n\n.local-agent-direct {\n  margin: 0.6rem 0 0;\n}\n\n.local-agent-direct summary {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n  cursor: default;\n}\n\n/*\n * The first run (T59, A1030; Ryan's review of #192, findings 2\u20134, First Run C): no git notebook\n * yet, so the window holds one screen at a time, a column in the middle of it: the \"Step n of 3\"\n * bar, a title, the one thing the screen asks, and a footer with Back and its button.\n */\n.first-run {\n  display: flex;\n  box-sizing: border-box;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  min-height: 100%;\n  padding: 1.5rem 1rem;\n}\n\n.first-run-plain {\n  max-width: 34rem;\n}\n\n/* The flow's screen stack: the screen itself is the column's child. */\n.fr-steps {\n  display: contents;\n}\n\n/*\n * Add Notebook from Settings (A1562): the first run's screens over Settings, on the dialogs' scrim,\n * the card in the middle as on the first run. It scrolls itself when the window is short.\n */\n.fr-sheet {\n  position: fixed;\n  inset: 0;\n  z-index: 60;\n  overflow: auto;\n  background: var(--pm-scrim);\n}\n\n.fr-sheet > .first-run {\n  min-height: 100%;\n}\n\n.fr-screen {\n  display: flex;\n  box-sizing: border-box;\n  flex-direction: column;\n  width: min(100%, 30rem);\n  min-height: min(36rem, calc(100vh - 6rem));\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  box-shadow: var(--pm-shadow);\n  font-size: var(--pm-text-body);\n  /* A page's title in a card this size is a step smaller, as on a phone (A1561). */\n  --pm-text-page-title: var(--pm-text-3xl);\n}\n\n.fr-body {\n  display: flex;\n  flex: 1 1 auto;\n  flex-direction: column;\n  gap: 0.8rem;\n  min-width: 0;\n  padding: 1.25rem 1.6rem 1.4rem;\n}\n\n.fr-centered {\n  justify-content: center;\n  gap: 0.9rem;\n  padding-bottom: 2.5rem;\n}\n\n.fr-screen h2 {\n  margin: 0;\n  font-size: var(--pm-text-page-title);\n  font-weight: var(--pm-weight-page-title);\n  letter-spacing: -0.01em;\n  line-height: var(--pm-leading-page-title);\n}\n\n.fr-screen h2:focus {\n  outline: none;\n}\n\n.fr-brand {\n  display: flex;\n}\n\n.fr-foot {\n  display: flex;\n  flex: none;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.5rem;\n  padding: 0.75rem 1.6rem;\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.fr-actions {\n  display: flex;\n  flex-wrap: wrap;\n  justify-content: flex-end;\n  gap: 0.4rem;\n  margin-inline-start: auto;\n}\n\n.fr-progress {\n  display: grid;\n  gap: 0.45rem;\n}\n\n.fr-step {\n  margin: 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n}\n\n.fr-bars {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 4px;\n}\n\n.fr-bars > span {\n  height: 3px;\n  background: var(--pm-border);\n}\n\n.fr-bars > .on {\n  background: var(--pm-accent);\n}\n\n.fr-lead {\n  margin: 0;\n  color: var(--pm-muted);\n  line-height: var(--pm-leading-body);\n}\n\n.fr-welcome {\n  font-size: var(--pm-text-body);\n}\n\n.fr-small {\n  font-size: var(--pm-text-help);\n}\n\n/* A button that reads as a link (Try Again, Use field-notes-2, Start One Here). */\n.fr-link {\n  display: inline;\n  align-self: flex-start;\n  padding: 0;\n  border: 0;\n  background: none;\n  font: inherit;\n  text-decoration: underline;\n  text-underline-offset: 2px;\n  cursor: pointer;\n}\n\n.fr-learn,\n.fr-link {\n  color: var(--pm-link);\n  font-size: var(--pm-text-item);\n}\n\n/* Inside a line of words, a link is the line's size. */\n:is(.fr-lead, .fr-warn, .fr-invalid-words, .fr-tree-none) .fr-link {\n  align-self: auto;\n  font-size: inherit;\n}\n\n/* The choices of 1.2 and 1.3: wide rows, each a radio button. */\n.fr-options {\n  display: grid;\n  gap: 0.5rem;\n}\n\n.fr-option {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  min-height: 3.4rem;\n  padding: 0.6rem 0.9rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  cursor: pointer;\n}\n\n.fr-option:hover {\n  border-color: var(--pm-border-strong);\n}\n\n.fr-option:has(input:checked) {\n  border-color: var(--pm-accent);\n  background: var(--pm-accent-softer);\n  box-shadow: inset 0 0 0 1px var(--pm-accent);\n}\n\n.fr-option:has(input:focus-visible),\n.fr-choice:has(input:focus-visible) {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 2px;\n}\n\n.fr-option input,\n.fr-choice input {\n  flex: none;\n  width: 16px;\n  height: 16px;\n  margin: 0;\n  accent-color: var(--pm-accent);\n}\n\n.fr-option-text {\n  display: grid;\n  flex: 1;\n  gap: 0.1rem;\n  min-width: 0;\n}\n\n.fr-option-text strong {\n  font-weight: var(--pm-weight-semibold);\n}\n\n.fr-option-text > span {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n}\n\n/*\n * The account switcher above Pick Repository and Create New Repo (option 2, A1617): the account\n * as a wide button, its menu as wide as it.\n */\n.menu-anchor:has(> .fr-switcher) {\n  display: grid;\n}\n\n.fr-switcher {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  min-height: 3.4rem;\n  padding: 0.55rem 0.9rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  color: var(--pm-fg);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n}\n\n.fr-switcher:hover,\n.fr-switcher[aria-expanded='true'] {\n  border-color: var(--pm-border-strong);\n}\n\n.fr-switcher:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 2px;\n}\n\n.fr-switcher > .i {\n  color: var(--pm-muted);\n}\n\n.fr-switcher-initial {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 2rem;\n  height: 2rem;\n  background: var(--pm-accent);\n  color: var(--pm-on-accent);\n  font-weight: var(--pm-weight-semibold);\n}\n\n.fr-switcher-text {\n  display: grid;\n  flex: 1;\n  gap: 0.1rem;\n  min-width: 0;\n}\n\n.fr-switcher-text strong {\n  overflow: hidden;\n  font-weight: var(--pm-weight-semibold);\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.fr-switcher-text > span {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n}\n\n.menu-anchor > .fr-switcher ~ .menu {\n  left: 0;\n}\n\n.menu-item .fr-switcher-line {\n  margin-left: 0.6rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n}\n\n/* Work going on, and what went wrong. */\n.fr-status {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  margin: 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n}\n\n.fr-spin {\n  box-sizing: border-box;\n  flex: none;\n  width: 14px;\n  height: 14px;\n  border: 2px solid var(--pm-border);\n  border-top-color: var(--pm-accent);\n  border-radius: 50%;\n  animation: fr-spin 0.8s linear infinite;\n}\n\n.btn.primary .fr-spin {\n  border-color: color-mix(in oklab, var(--pm-on-accent) 40%, transparent);\n  border-top-color: var(--pm-on-accent);\n}\n\n.fr-spin-lg {\n  width: 18px;\n  height: 18px;\n}\n\n@keyframes fr-spin {\n  to {\n    transform: rotate(1turn);\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .fr-spin {\n    animation-duration: 2.4s;\n  }\n}\n\n.fr-error {\n  display: flex;\n  gap: 0.5rem;\n  margin: 0;\n  padding: 0.6rem 0.75rem;\n  border: 1px solid color-mix(in oklab, var(--pm-danger) 35%, transparent);\n  background: var(--pm-danger-soft);\n  line-height: var(--pm-leading-snug);\n}\n\n.fr-error > .i {\n  flex: none;\n  margin-top: 0.1rem;\n  color: var(--pm-danger);\n}\n\n.fr-ok {\n  margin: 0;\n  padding: 0.75rem;\n  border: 1px solid color-mix(in oklab, var(--pm-accent) 35%, transparent);\n  background: var(--pm-accent-softer);\n}\n\n.fr-empty {\n  margin: 0;\n  padding: 1.75rem 1rem;\n  border: 1px dashed var(--pm-border-strong);\n  color: var(--pm-muted);\n  text-align: center;\n}\n\n/* The device code (2.4): large enough to read across a desk, and copied whole. */\n.fr-code {\n  display: block;\n  padding: 1rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-bg);\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-display);\n  font-weight: var(--pm-weight-display);\n  line-height: var(--pm-leading-none);\n  letter-spacing: 0.12em;\n  text-align: center;\n  user-select: all;\n}\n\n.fr-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem;\n}\n\n/* Copy Code and Open GitHub's Page, side by side, each half the row. */\n.fr-row.fr-even > .btn {\n  flex: 1 1 0;\n}\n\n.fr-grow {\n  flex: 1 1 8rem;\n  min-width: 0;\n}\n\n/* Fields: the settings field, without its margins. */\n.fr-form,\n.fr-fields {\n  display: grid;\n  gap: 0.8rem;\n  min-width: 0;\n  margin: 0;\n  padding: 0;\n  border: 0;\n}\n\n.fr-screen .fr-field {\n  margin: 0;\n}\n\n.fr-field .input {\n  width: 100%;\n  box-sizing: border-box;\n}\n\n/*\n * The card is the raised colour, as a field is, so a field on it read as none (Ryan's review of\n * #193): every field on the card takes the page's colour and a stronger edge, in either theme.\n */\n.fr-screen :is(.input, .pm-select) {\n  background-color: var(--pm-bg);\n}\n\n.fr-screen :is(.input, .pm-select):not(:focus, .fr-invalid) {\n  border-color: var(--pm-border-strong);\n}\n\n.fr-repo-name {\n  display: flex;\n  align-items: center;\n  gap: 0.4rem;\n  font-weight: var(--pm-weight-regular);\n}\n\n.fr-facts {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem;\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-regular);\n}\n\n.fr-owner {\n  font-weight: var(--pm-weight-regular);\n}\n\n.input.fr-invalid {\n  border-color: var(--pm-danger);\n}\n\n.fr-invalid-words {\n  color: var(--pm-danger);\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-regular);\n}\n\n.fr-warn {\n  padding: 0.4rem 0.5rem;\n  background: var(--pm-warn-bg);\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-regular);\n}\n\n.fr-more > summary {\n  color: var(--pm-link);\n  font-size: var(--pm-text-item);\n  cursor: pointer;\n}\n\n.fr-more .settings-field {\n  margin: 0.6rem 0 0;\n}\n\n/* Where a notebook is or goes: its folder and branch, each with its icon. */\n.fr-loc {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.6rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-regular);\n}\n\n.fr-loc > span {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.25rem;\n}\n\n.fr-card {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  padding: 0.75rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-bg);\n  overflow-wrap: anywhere;\n}\n\n.fr-card-icon {\n  display: flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  width: 30px;\n  height: 30px;\n  background: var(--pm-accent-soft);\n  color: var(--pm-accent);\n}\n\n.fr-card-text {\n  display: grid;\n  gap: 0.15rem;\n  min-width: 0;\n}\n\n.fr-card-title {\n  font-weight: var(--pm-weight-semibold);\n}\n\n.fr-or {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  margin: 0.2rem 0 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n}\n\n.fr-or > span {\n  flex: 1;\n  height: 1px;\n  background: var(--pm-border);\n}\n\n.fr-another {\n  display: grid;\n  gap: 0.5rem;\n}\n\n/* Use Existing Repo (4.2): each repository, the notebooks in it beneath (Notebook List A). */\n.fr-filter {\n  position: relative;\n  display: block;\n}\n\n.fr-filter > .i {\n  position: absolute;\n  top: 50%;\n  left: 0.6rem;\n  color: var(--pm-muted);\n  transform: translateY(-50%);\n}\n\n.fr-filter > .input {\n  width: 100%;\n  box-sizing: border-box;\n  padding-left: 1.9rem;\n}\n\n.fr-tree,\n.fr-tree-in {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n\n/* The count above the tree keeps its line whatever it says, so the tree never moves under it. */\n.fr-count {\n  min-height: 1lh;\n}\n\n.fr-tree {\n  box-sizing: border-box;\n  max-height: 22rem;\n  overflow-y: auto;\n  border: 1px solid var(--pm-border);\n}\n\n.fr-tree-repo,\n.fr-tree-notebook,\n.fr-tree-none {\n  display: flex;\n  align-items: center;\n  gap: 0.45rem;\n  min-width: 0;\n  border-bottom: 1px solid var(--pm-border-soft);\n}\n\n.fr-tree > li:last-child > :last-child,\n.fr-tree > li:last-child .fr-tree-in > li:last-child {\n  border-bottom: 0;\n}\n\n.fr-tree-repo {\n  min-height: 2rem;\n  padding: 0 0.6rem 0 0.25rem;\n  background: var(--pm-bg);\n  font-size: var(--pm-text-item);\n}\n\n.fr-tree-toggle {\n  display: flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  width: 1.5rem;\n  height: 1.5rem;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: var(--pm-muted);\n  cursor: pointer;\n}\n\n.fr-tree-name {\n  min-width: 0;\n  padding: 0.2rem 0;\n  overflow: hidden;\n  border: 0;\n  background: none;\n  color: var(--pm-fg);\n  font: inherit;\n  text-align: start;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.fr-tree-name:hover:not(:disabled) strong {\n  text-decoration: underline;\n}\n\n.fr-tree-name:disabled,\n.fr-tree-toggle:disabled {\n  color: var(--pm-muted);\n  cursor: not-allowed;\n}\n\n.fr-tree-name strong {\n  font-weight: var(--pm-weight-semibold);\n}\n\n/* What the filter matched (4.3). */\n.fr-tree mark {\n  background: var(--pm-highlight-bg);\n  color: inherit;\n}\n\n.fr-chip {\n  flex: none;\n  background: color-mix(in oklab, var(--pm-fg) 6%, transparent);\n  color: var(--pm-muted);\n}\n\n.fr-when {\n  flex: none;\n  margin-inline-start: auto;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  white-space: nowrap;\n}\n\n.fr-tree-notebook {\n  min-height: 2.4rem;\n  padding: 0.2rem 0.6rem 0.2rem 2rem;\n  cursor: default;\n}\n\n.fr-tree-notebook > .i {\n  flex: none;\n  color: var(--pm-accent);\n}\n\n.fr-tree-notebook > strong {\n  min-width: 0;\n  overflow: hidden;\n  font-weight: var(--pm-weight-semibold);\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.fr-tree-notebook > .btn {\n  height: var(--pm-control-sm);\n  margin-inline-start: auto;\n}\n\n.fr-tree-notebook.on {\n  background: var(--pm-accent-softer);\n}\n\n.fr-tree-none {\n  min-height: 1.9rem;\n  padding: 0 0.6rem 0 2rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n}\n\n.fr-tree-none > span:not(.fr-spin) {\n  flex: 1;\n}\n\n/* Several notebooks (4.7) and Pick Folder (4.8): one row each, a radio button. */\n.fr-choices {\n  display: grid;\n  border: 1px solid var(--pm-border);\n}\n\n.fr-choice {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  min-height: 2.5rem;\n  padding: 0.35rem 0.75rem;\n  font-size: var(--pm-text-item);\n  border-bottom: 1px solid var(--pm-border-soft);\n  cursor: pointer;\n}\n\n.fr-choice:last-child {\n  border-bottom: 0;\n}\n\n.fr-choice:has(input:checked) {\n  background: var(--pm-accent-softer);\n}\n\n.fr-choice > .i {\n  flex: none;\n  color: var(--pm-muted);\n}\n\n.fr-choice-text {\n  display: grid;\n}\n\n.fr-choice-text strong {\n  font-weight: var(--pm-weight-semibold);\n}\n\n.fr-choice-text .muted {\n  font-size: var(--pm-text-help);\n}\n\n/* Setting Up (7.1, 7.3): each part of the work, done, going or failed. */\n.fr-checklist {\n  display: grid;\n  gap: 0.75rem;\n  margin: 0.2rem 0 0;\n  padding: 0;\n  list-style: none;\n}\n\n.fr-checklist > li {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n}\n\n.fr-checklist > li[data-mark='todo'] {\n  color: var(--pm-muted);\n}\n\n.fr-mark {\n  display: flex;\n  box-sizing: border-box;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  border-radius: 50%;\n}\n\n.fr-mark-done {\n  background: var(--pm-accent);\n  color: var(--pm-on-accent);\n}\n\n.fr-mark-failed {\n  background: var(--pm-danger);\n  color: var(--pm-on-accent);\n}\n\n.fr-mark-todo {\n  border: 2px solid var(--pm-border);\n}\n\n@media (max-width: 480px) {\n  .first-run {\n    justify-content: flex-start;\n    padding: 0;\n  }\n\n  .fr-screen {\n    min-height: 100%;\n    border: 0;\n    box-shadow: none;\n  }\n\n  .fr-body,\n  .fr-foot {\n    padding-inline: 1rem;\n  }\n}\n\n.boot {\n  max-width: 40rem;\n  margin: 0 auto;\n  padding: max(3rem, env(safe-area-inset-top)) 1rem 3rem;\n  color: var(--pm-muted);\n}\n\n/* Search: which notebook a hit is in. */\n.search-notebook {\n  padding: 0 0.4rem;\n  border-radius: 0;\n  background: var(--pm-raised);\n  color: var(--pm-fg);\n  font-weight: var(--pm-weight-semibold);\n}\n\n@media (max-width: 640px) {\n  .settings-facts {\n    grid-template-columns: minmax(0, 1fr);\n    gap: 0.1rem;\n  }\n\n  .settings-facts dd {\n    margin-bottom: 0.4rem;\n  }\n}\n\n/* Sign in with GitHub (T82, A1170): the code to enter, large enough to read across a desk. */\n.repo-sign-in {\n  display: grid;\n  gap: 0.5rem;\n  min-width: 0;\n  margin-block: 0.5rem;\n  padding: 0.75rem;\n  border: 1px solid var(--pm-border);\n}\n\n.repo-sign-in > p {\n  margin: 0;\n}\n\n.repo-sign-in-code {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.6rem;\n}\n\n.repo-sign-in-code code {\n  font-size: var(--pm-text-display);\n  font-weight: var(--pm-weight-display);\n  letter-spacing: 0.12em;\n  user-select: all;\n}\n\n/* Pick Folder (4.8; A1620, A1703): the tree with a filter, as Android draws it. */\n.fr-strip {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.75rem;\n  padding: 0.6rem 1.6rem;\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.fr-strip-text {\n  display: grid;\n  flex: 1 1 auto;\n  min-width: 0;\n}\n\n.fr-strip-label {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-meta);\n}\n\n.fr-strip-text code {\n  overflow: hidden;\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-help);\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.fr-strip .fr-link {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.3rem;\n}\n\n.fr-filter-clear {\n  position: absolute;\n  top: 50%;\n  right: 0.25rem;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 1.75rem;\n  height: 1.75rem;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: var(--pm-muted);\n  cursor: pointer;\n  transform: translateY(-50%);\n}\n\n.fr-filter-clear:hover {\n  color: var(--pm-fg);\n}\n\n/* Room for the \xD7 (and no second, native one). */\n.fr-filter:has(.fr-filter-clear) > .input {\n  padding-right: 2rem;\n}\n\n.fr-filter > .input::-webkit-search-cancel-button {\n  appearance: none;\n}\n\n.fr-square {\n  flex: none;\n  justify-content: center;\n  width: 2.25rem;\n  padding-inline: 0;\n}\n\n.fr-toggle-chip {\n  border-color: var(--pm-border);\n  background: none;\n  color: var(--pm-muted);\n  cursor: pointer;\n}\n\n.fr-toggle-chip[aria-pressed='true'] {\n  border-color: var(--pm-accent-line);\n  background: var(--pm-accent-softer);\n  color: var(--pm-fg);\n}\n\n/* The tree scrolls on its own, so the filter and Notebook Goes In stay in view. */\n.fr-ftree {\n  flex: 1 1 12rem;\n  min-height: 10rem;\n  max-height: 22rem;\n  overflow-y: auto;\n  border: 1px solid var(--pm-border);\n  font-size: var(--pm-text-item);\n}\n\n.fr-frow-line {\n  display: flex;\n  align-items: stretch;\n  min-height: 2.25rem;\n}\n\n.fr-frow-line[data-dim] .fr-frow-text {\n  color: var(--pm-muted);\n}\n\n.fr-guide {\n  position: relative;\n  flex: none;\n  width: 1.1rem;\n}\n\n.fr-guide::before {\n  position: absolute;\n  inset: 0 auto 0 50%;\n  width: 1px;\n  background: var(--pm-border);\n  content: '';\n}\n\n.fr-guide[data-lit]::before {\n  background: var(--pm-accent-line);\n}\n\n.fr-twisty {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  width: 1.6rem;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: var(--pm-muted);\n}\n\nbutton.fr-twisty {\n  cursor: pointer;\n}\n\nbutton.fr-twisty:hover {\n  color: var(--pm-fg);\n}\n\n.fr-frow {\n  display: flex;\n  position: relative;\n  flex: 1 1 auto;\n  align-items: center;\n  gap: 0.55rem;\n  min-width: 0;\n  padding: 0.25rem 0.6rem 0.25rem 0.2rem;\n  cursor: pointer;\n}\n\n.fr-frow-root {\n  padding-left: 0.6rem;\n}\n\n.fr-frow > input {\n  position: absolute;\n  opacity: 0;\n  pointer-events: none;\n}\n\n.fr-frow:has(input:focus-visible) {\n  outline: 2px solid var(--pm-accent);\n  outline-offset: -2px;\n}\n\n.fr-frow:has(input:checked) {\n  background: var(--pm-accent-softer);\n}\n\n.fr-frow:has(input:checked) strong,\n.fr-frow:has(input:checked) .fr-frow-text > :first-child {\n  font-weight: var(--pm-weight-medium);\n}\n\n.fr-frow > .i {\n  flex: none;\n  color: var(--pm-muted);\n}\n\n.fr-frow-line[data-on-line] .fr-frow > .i,\n.fr-frow-root:has(input:checked) > .i,\n.fr-frow-held > .i {\n  color: var(--pm-accent);\n}\n\n.fr-frow-held {\n  cursor: default;\n}\n\n.fr-frow-held .btn {\n  flex: none;\n}\n\n.fr-frow-text {\n  display: grid;\n}\n\n.fr-ellipsis {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.fr-frow-notebook {\n  overflow: hidden;\n  color: var(--pm-accent);\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-meta);\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.fr-frow-text > .muted {\n  font-size: var(--pm-text-meta);\n}\n\n.fr-frow-count {\n  flex: none;\n  padding: 0 0.4rem;\n  background: color-mix(in oklab, var(--pm-fg) 8%, transparent);\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-meta);\n}\n\n.fr-ftree mark {\n  background: none;\n  color: var(--pm-accent);\n  font-weight: var(--pm-weight-semibold);\n}\n\n.fr-ftree-none {\n  display: grid;\n  gap: 0.4rem;\n  padding: 1.25rem 0.75rem;\n}\n\n.fr-ftree-note {\n  padding: 0.5rem 0.75rem;\n}\n";
 
 // src/version.ts
-var relayVersion = "878f423 (28 Nov 2026)" ? "878f423 (28 Nov 2026)" : "development";
+var relayVersion = "90ed9b9 (28 Nov 2026)" ? "90ed9b9 (28 Nov 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/agents/claude-ai/#update-your-relay";
 
 // src/pages.ts
-var escape2 = /* @__PURE__ */ __name((text7) => text7.replace(
+var escape2 = /* @__PURE__ */ __name((text8) => text8.replace(
   /[&<>"']/g,
   (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
 ), "escape");
@@ -51466,7 +51668,7 @@ function tokenPage(session, notebook, status = 200, trouble = null) {
   );
 }
 __name(tokenPage, "tokenPage");
-var text6 = /* @__PURE__ */ __name((form, name) => {
+var text7 = /* @__PURE__ */ __name((form, name) => {
   const value2 = form.get(name);
   return typeof value2 === "string" ? value2 : "";
 }, "text");
@@ -51515,7 +51717,7 @@ async function notebooksRoute(request, session, store, now) {
     const removed = await store.remove(notebook.key);
     return "problem" in removed ? removePage(session, notebook, 409, removed.problem) : done();
   }
-  const replaced = await store.replaceToken(notebook.key, text6(form, "token").trim());
+  const replaced = await store.replaceToken(notebook.key, text7(form, "token").trim());
   return "problem" in replaced ? tokenPage(session, notebook, 400, replaced.problem) : done();
 }
 __name(notebooksRoute, "notebooksRoute");
@@ -51879,8 +52081,8 @@ var ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 var NOTE_REF_LENGTH = 8;
 var NOTEBOOK_TAG_LENGTH = 4;
 var SHORT = /^([0-9A-Z]{4})-([0-9A-Z]{8}|[0-9A-Z]{26})$/;
-function normalise(text7) {
-  return text7.trim().toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
+function normalise(text8) {
+  return text8.trim().toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
 }
 __name(normalise, "normalise");
 function notebookTag(notebookId) {
@@ -51938,8 +52140,8 @@ function readDescription(doc2) {
   return typeof value2 === "string" && value2.trim() !== "" ? value2 : null;
 }
 __name(readDescription, "readDescription");
-function setHandDescription(doc2, text7, options = {}, origin = null) {
-  const clean3 = text7.replace(/\s+/g, " ").trim();
+function setHandDescription(doc2, text8, options = {}, origin = null) {
+  const clean3 = text8.replace(/\s+/g, " ").trim();
   const meta = doc2.get(NOTE_META);
   doc2.transact(() => {
     if (clean3 === "") {
@@ -52061,8 +52263,8 @@ __name(withMarkdown, "withMarkdown");
 // ../../packages/model/src/edit-engine.ts
 var fail = /* @__PURE__ */ __name((status, code3, message2, details) => ({ ok: false, status, code: code3, message: message2, ...details ? { details } : {} }), "fail");
 var MAX_CONFLICT_TEXT = 4e3;
-function clip2(text7) {
-  return text7.length > MAX_CONFLICT_TEXT ? `${text7.slice(0, MAX_CONFLICT_TEXT)}\u2026` : text7;
+function clip2(text8) {
+  return text8.length > MAX_CONFLICT_TEXT ? `${text8.slice(0, MAX_CONFLICT_TEXT)}\u2026` : text8;
 }
 __name(clip2, "clip");
 function headingRefs(body) {
@@ -52205,11 +52407,11 @@ function planOp(live, op, links) {
       if (!op.find) return fail(400, "invalid_request", "find must not be empty");
       const body = noteBody(live);
       if (!body) return unsupportedContent(live);
-      const text7 = bodyText2(body, links);
+      const text8 = bodyText2(body, links);
       const textOnly = (op.scope ?? "text") === "text";
-      const found2 = markdownOccurrences(text7, op.find, { textOnly });
+      const found2 = markdownOccurrences(text8, op.find, { textOnly });
       if (found2.length === 0) {
-        const inLinks = textOnly && markdownOccurrences(text7, op.find).length > 0;
+        const inLinks = textOnly && markdownOccurrences(text8, op.find).length > 0;
         return fail(
           422,
           "text_not_found",
@@ -52224,7 +52426,7 @@ function planOp(live, op, links) {
           { occurrences: found2.length }
         );
       }
-      const next = spliceAll(text7, op.all ? found2 : found2.slice(0, 1), op);
+      const next = spliceAll(text8, op.all ? found2 : found2.slice(0, 1), op);
       const parsed = parseMarkdown(next, { links });
       if (parsed.frontmatter) {
         return fail(
@@ -52289,14 +52491,14 @@ function planOp(live, op, links) {
   }
 }
 __name(planOp, "planOp");
-function spliceAll(text7, at, op) {
+function spliceAll(text8, at, op) {
   let out = "";
   let from3 = 0;
   for (const { index: index3 } of at) {
-    out += text7.slice(from3, index3) + op.replace;
+    out += text8.slice(from3, index3) + op.replace;
     from3 = index3 + op.find.length;
   }
-  return out + text7.slice(from3);
+  return out + text8.slice(from3);
 }
 __name(spliceAll, "spliceAll");
 function validTags(raw) {
@@ -53731,8 +53933,8 @@ var LocalSearchIndex = class _LocalSearchIndex {
     const counts = /* @__PURE__ */ new Map();
     const words = /* @__PURE__ */ new Set();
     let length3 = 0;
-    columns.forEach((text7, column) => {
-      for (const { term: word } of tokenize(text7, { stem: false })) {
+    columns.forEach((text8, column) => {
+      for (const { term: word } of tokenize(text8, { stem: false })) {
         const term = stemTerm(word);
         let perColumn = counts.get(term);
         if (!perColumn) counts.set(term, perColumn = FTS_COLUMNS.map(() => 0));
@@ -53760,8 +53962,8 @@ var LocalSearchIndex = class _LocalSearchIndex {
     if (number === void 0) return;
     const entry = this.entries.get(number);
     const words = /* @__PURE__ */ new Set();
-    for (const text7 of entry.columns) {
-      for (const { term: word } of tokenize(text7, { stem: false })) {
+    for (const text8 of entry.columns) {
+      for (const { term: word } of tokenize(text8, { stem: false })) {
         words.add(word);
         const term = stemTerm(word);
         const postings = this.terms.get(term);
@@ -53918,7 +54120,7 @@ var LocalSearchIndex = class _LocalSearchIndex {
       if (!postings.every((list4) => list4.has(number))) continue;
       let columns = cache.get(number);
       if (!columns) {
-        columns = this.entries.get(number).columns.map((text7) => tokenize(text7).map((token2) => token2.term));
+        columns = this.entries.get(number).columns.map((text8) => tokenize(text8).map((token2) => token2.term));
         cache.set(number, columns);
       }
       let f = 0;
@@ -54414,17 +54616,17 @@ var NOTEBOOK_SETTING_KEYS = [
 ];
 var TEMPLATE_MAX_CHARS = 1e4;
 var encoder6 = new TextEncoder();
-var utf8 = /* @__PURE__ */ __name((text7) => encoder6.encode(text7).byteLength, "utf8");
-function readPart(text7, offset, maxBytes = READ_PART_BYTES) {
-  const window2 = text7.slice(offset, offset + maxBytes);
+var utf8 = /* @__PURE__ */ __name((text8) => encoder6.encode(text8).byteLength, "utf8");
+function readPart(text8, offset, maxBytes = READ_PART_BYTES) {
+  const window2 = text8.slice(offset, offset + maxBytes);
   const { read } = encoder6.encodeInto(window2, new Uint8Array(maxBytes));
-  if (offset + read >= text7.length) return { text: window2.slice(0, read), nextOffset: null };
+  if (offset + read >= text8.length) return { text: window2.slice(0, read), nextOffset: null };
   const lineEnd = window2.lastIndexOf("\n", read - 1);
   const end = lineEnd >= read / 2 ? lineEnd + 1 : read;
   return { text: window2.slice(0, end), nextOffset: offset + end };
 }
 __name(readPart, "readPart");
-var nocase = /* @__PURE__ */ __name((text7) => text7.replace(/[A-Z]/g, (c) => c.toLowerCase()), "nocase");
+var nocase = /* @__PURE__ */ __name((text8) => text8.replace(/[A-Z]/g, (c) => c.toLowerCase()), "nocase");
 var LocalNotebook = class {
   constructor(ops, clock = Date.now, commitNow, served = {}) {
     this.ops = ops;
@@ -54601,7 +54803,7 @@ var LocalNotebook = class {
     const { doc: doc2, info } = this.notes.require(id2);
     const state = readNoteState(doc2);
     const links = this.notes.resolver(doc2);
-    let text7 = bodyText2(state.body, links);
+    let text8 = bodyText2(state.body, links);
     let heading2;
     if (options.heading !== void 0 && state.unsupported) {
       throw new LocalError(
@@ -54625,19 +54827,19 @@ var LocalNotebook = class {
       const { section } = lookup2;
       const blocks = [];
       for (let i = section.heading; i < section.end; i++) blocks.push(state.body.child(i));
-      text7 = bodyText2(state.body.type.create(state.body.attrs, blocks), links);
+      text8 = bodyText2(state.body.type.create(state.body.attrs, blocks), links);
       heading2 = `${"#".repeat(section.level)} ${section.text}`;
     }
     const offset = options.offset ?? 0;
-    if (offset > text7.length) {
+    if (offset > text8.length) {
       throw new LocalError(
         422,
         "offset_past_end",
-        `offset ${offset} is past the end of the text (${text7.length} characters)`,
-        { length: text7.length }
+        `offset ${offset} is past the end of the text (${text8.length} characters)`,
+        { length: text8.length }
       );
     }
-    const part = readPart(text7, offset, options.maxBytes ?? READ_PART_BYTES);
+    const part = readPart(text8, offset, options.maxBytes ?? READ_PART_BYTES);
     return {
       id: id2,
       title: state.title,
@@ -54650,7 +54852,7 @@ var LocalNotebook = class {
       ...heading2 === void 0 ? {} : { heading: heading2 },
       text: part.text,
       offset,
-      length: text7.length,
+      length: text8.length,
       nextOffset: part.nextOffset,
       ...state.unsupported ? { notice: unsupportedNotice(state.unsupported) } : {}
     };
@@ -55056,7 +55258,7 @@ var LocalNotebook = class {
     return this.comments.changeComments(id2, change);
   }
 };
-var markdownMarks = /* @__PURE__ */ __name((text7) => text7.replaceAll(MATCH_START, "**").replaceAll(MATCH_END, "**"), "markdownMarks");
+var markdownMarks = /* @__PURE__ */ __name((text8) => text8.replaceAll(MATCH_START, "**").replaceAll(MATCH_END, "**"), "markdownMarks");
 function propertiesOp(input) {
   const keys3 = Object.keys(input).filter((key) => input[key] !== void 0);
   const unknown2 = keys3.filter((key) => !SETTABLE_PROPERTIES.includes(key));
@@ -58776,11 +58978,11 @@ var LocalMcpServer = class {
   /** This process's own session id, for a client that names none (A1583). */
   ownSession = `penmoss-${ulid()}`;
   /** One line of stdio: the reply to send (a line of JSON), or null for none. */
-  async line(text7) {
-    if (!text7.trim()) return null;
+  async line(text8) {
+    if (!text8.trim()) return null;
     let message2;
     try {
-      message2 = JSON.parse(text7);
+      message2 = JSON.parse(text8);
     } catch {
       return JSON.stringify(rpcError(null, PARSE_ERROR, "Parse error"));
     }
@@ -58959,9 +59161,9 @@ Each event also says which notebook its thread is in (notebook="\u2026"); the no
 function result(outcome) {
   if ("error" in outcome)
     return { content: [{ type: "text", text: outcome.error }], isError: true };
-  const text7 = outcome.text ?? [JSON.stringify(outcome.data)];
+  const text8 = outcome.text ?? [JSON.stringify(outcome.data)];
   return {
-    content: text7.map((part) => ({ type: "text", text: part })),
+    content: text8.map((part) => ({ type: "text", text: part })),
     structuredContent: outcome.data
   };
 }
@@ -59073,7 +59275,7 @@ var NOTE = "note:";
 var ATTACHMENT = "attachment:";
 var ATTACHMENT_FILE = /^[0-9a-f]{64}\.[a-z0-9]{1,10}$/;
 var encoder7 = new TextEncoder();
-var decoder5 = new TextDecoder();
+var decoder6 = new TextDecoder();
 var BlobStorage = class {
   constructor(blobs) {
     this.blobs = blobs;
@@ -59091,7 +59293,7 @@ var BlobStorage = class {
     return Promise.resolve({
       workspace: this.blobs.get("workspace"),
       notes,
-      meta: { ...EMPTY_META, ...JSON.parse(decoder5.decode(meta)) }
+      meta: { ...EMPTY_META, ...JSON.parse(decoder6.decode(meta)) }
     });
   }
   save(change) {
@@ -59126,7 +59328,7 @@ var BlobSecrets = class {
   }
   get() {
     const bytes = this.blobs.get("writer-secret");
-    return Promise.resolve(bytes ? decoder5.decode(bytes) : null);
+    return Promise.resolve(bytes ? decoder6.decode(bytes) : null);
   }
   set(secret) {
     this.blobs.put("writer-secret", encoder7.encode(secret));
@@ -59199,8 +59401,21 @@ var Copy = class {
   get info() {
     return this.open?.engine.info ?? null;
   }
-  log(text7) {
-    this.relay.log(`relay: ${this.place.repository}: ${text7}`);
+  log(text8) {
+    this.relay.log(`relay: ${this.place.repository}: ${text8}`);
+  }
+  /** The name and id it was kept under, once told to the host. */
+  kept = null;
+  /** Tells the host the notebook's id and name when the list doesn't have them yet (A1706). */
+  keepName() {
+    const info = this.info;
+    if (!info) return;
+    const said = `${info.id}
+${info.name}`;
+    if (said === this.kept || `${this.place.id}
+${this.place.name}` === said) return;
+    this.kept = said;
+    this.relay.keepName?.(placeKey(this.place), info.id, info.name);
   }
   /** One thing at a time, on this copy. With `waitMs`, a queue not free in time is busy. */
   exclusive(run, busy) {
@@ -59294,9 +59509,10 @@ var Copy = class {
     if (this.first === null && this.relay.clock() - this.failedAt >= PULL_AFTER_MS) {
       this.first = this.exclusive(async () => {
         const { engine } = await this.opened();
-        if (engine.info) return;
+        if (engine.info) return this.keepName();
         try {
           await this.synced();
+          this.keepName();
         } catch (error) {
           this.log(`the first sync failed: ${message(error)}`);
           this.failedAt = this.relay.clock();
@@ -59381,6 +59597,7 @@ var Relay = class {
       agentLabel: config.agentLabel,
       clock: this.clock,
       log: host.log,
+      ...host.keepName ? { keepName: host.keepName } : {},
       schedule: /* @__PURE__ */ __name((copy2, at) => this.schedule(copy2, at), "schedule")
     };
     this.copies = config.notebooks.map(
@@ -59485,7 +59702,10 @@ var Relay = class {
    * Notebook's Setting Up asks again until then).
    */
   async rows() {
-    for (const copy2 of this.copies) void copy2.ready();
+    for (const copy2 of this.copies) {
+      copy2.keepName();
+      void copy2.ready();
+    }
     return [...await this.named(false)].map(([name, copy2]) => ({
       name,
       id: copy2.info?.id ?? copy2.place.id ?? null,
@@ -59590,7 +59810,12 @@ var RelayNotebook = class extends DurableObject {
     this.built = "problem" in config ? config : new Relay(config, {
       blobs: this.blobs,
       scheduleSync: /* @__PURE__ */ __name((at) => this.ctx.storage.setAlarm(at), "scheduleSync"),
-      log: /* @__PURE__ */ __name((text7) => console.log(text7), "log")
+      log: /* @__PURE__ */ __name((text8) => console.log(text8), "log"),
+      // Kept for the next build; this one names it from its copy already.
+      keepName: /* @__PURE__ */ __name((key, id2, name) => {
+        const named3 = namedIn(readNotebookList(this.blobs), key, id2, name);
+        if (named3) writeNotebookList(this.blobs, named3);
+      }, "keepName")
     });
     return this.built;
   }
