@@ -9,10 +9,17 @@
     <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#161a17" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="/app/favicon.svg" />
+    <!-- Add to Home Screen (PEN-204): opens the app on its own, with the Moss Pen. The manifest is
+         asked for with the session's cookie, as a relay's /app answers only its owner. -->
+    <link rel="manifest" href="/app/manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" href="/app/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Penmoss" />
     <title>Penmoss</title>
     <script src="/app/theme-boot.js"></script>
     <style>.boot{color:var(--pm-muted,GrayText);place-items:center;margin:0;font:14px system-ui,sans-serif;animation:.2s .8s both boot-in;display:grid;position:fixed;inset:0}@keyframes boot-in{0%{opacity:0}}</style>
-    <script type="module" crossorigin src="/app/assets/main-CkojgpFT.js"></script>
+    <script type="module" crossorigin src="/app/assets/main-Dsb6-ZC5.js"></script>
     <link rel="modulepreload" crossorigin href="/app/assets/rolldown-runtime-COiEfhsA.js">
     <link rel="modulepreload" crossorigin href="/app/assets/jsx-runtime-CldxteV5.js">
     <link rel="modulepreload" crossorigin href="/app/assets/client-CJfyssrC.js">
@@ -41,7 +48,7 @@
     <link rel="modulepreload" crossorigin href="/app/assets/icon-grid-D2vO80GD.js">
     <link rel="modulepreload" crossorigin href="/app/assets/history-Be9UKemr.js">
     <link rel="modulepreload" crossorigin href="/app/assets/ConfirmDialog-CPgW1BGV.js">
-    <link rel="stylesheet" crossorigin href="/app/assets/main-Blt8QJLX.css">
+    <link rel="stylesheet" crossorigin href="/app/assets/main-fVXMXNUu.css">
   </head>
   <body>
     <div id="root"><p class="boot" role="status">Opening Penmoss…</p></div>
