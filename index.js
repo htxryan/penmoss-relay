@@ -1278,9 +1278,9 @@ async function readJsonWithSizeLimit(response, maxBytes, signal) {
     bytes.set(chunk, offset);
     offset += chunk.length;
   }
-  let text8;
+  let text9;
   try {
-    text8 = new TextDecoder("utf-8", {
+    text9 = new TextDecoder("utf-8", {
       fatal: true,
       ignoreBOM: false
     }).decode(bytes);
@@ -1289,7 +1289,7 @@ async function readJsonWithSizeLimit(response, maxBytes, signal) {
   }
   try {
     return {
-      value: JSON.parse(text8),
+      value: JSON.parse(text9),
       bytes
     };
   } catch {
@@ -3762,8 +3762,8 @@ var OAuthProviderImpl = class {
     const callbackRequest = request.clone();
     let parsedJson;
     try {
-      const text8 = await readTextWithLimit(request, 1048576);
-      if (text8 === void 0) {
+      const text9 = await readTextWithLimit(request, 1048576);
+      if (text9 === void 0) {
         callbackRequest.body?.cancel().catch(() => void 0);
         return this.createErrorResponse("invalid_request", {
           description: "Request payload too large, must be under 1 MiB",
@@ -3773,7 +3773,7 @@ var OAuthProviderImpl = class {
           reason: "payload_too_large"
         });
       }
-      parsedJson = JSON.parse(text8);
+      parsedJson = JSON.parse(text9);
     } catch {
       return this.createErrorResponse("invalid_request", {
         description: "Invalid JSON payload",
@@ -5375,14 +5375,14 @@ __name(fnv1a, "fnv1a");
 // ../../packages/core/src/invisible.ts
 var KEPT = /\u{1F3F4}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,30}\u{E007F}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)+/gu;
 var INVISIBLE = /(?!\u200C)[\p{Cf}\u2028\u2029]/gu;
-function stripInvisible(text8, by = "") {
+function stripInvisible(text9, by = "") {
   let out = "";
   let from3 = 0;
-  for (const match of text8.matchAll(KEPT)) {
-    out += text8.slice(from3, match.index).replace(INVISIBLE, by) + match[0];
+  for (const match of text9.matchAll(KEPT)) {
+    out += text9.slice(from3, match.index).replace(INVISIBLE, by) + match[0];
     from3 = match.index + match[0].length;
   }
-  return out + text8.slice(from3).replace(INVISIBLE, by);
+  return out + text9.slice(from3).replace(INVISIBLE, by);
 }
 __name(stripInvisible, "stripInvisible");
 
@@ -5417,21 +5417,21 @@ function noteName(title) {
   return trimEdges(cutToChars(sanitizeName(title), MAX_NOTE_NAME_CHARS)) || "Untitled";
 }
 __name(noteName, "noteName");
-function cutToChars(text8, max2) {
-  if (text8.length <= max2) return text8;
+function cutToChars(text9, max2) {
+  if (text9.length <= max2) return text9;
   let out = "";
-  for (const char of text8) {
+  for (const char of text9) {
     if (out.length + char.length > max2) break;
     out += char;
   }
   return out;
 }
 __name(cutToChars, "cutToChars");
-function cutToBytes(text8, max2) {
-  if (encoder.encode(text8).byteLength <= max2) return text8;
+function cutToBytes(text9, max2) {
+  if (encoder.encode(text9).byteLength <= max2) return text9;
   let out = "";
   let bytes = 0;
-  for (const char of text8) {
+  for (const char of text9) {
     const size2 = encoder.encode(char).byteLength;
     if (bytes + size2 > max2) break;
     out += char;
@@ -5475,8 +5475,8 @@ function cutName(base, id2, max2, attempt = 0) {
   return `${head}~${shortHash(attempt === 0 ? id2 : `${id2}#${attempt}`)}`;
 }
 __name(cutName, "cutName");
-function shortHash(text8) {
-  return fnv1a(text8).toString(36).padStart(7, "0").slice(-6);
+function shortHash(text9) {
+  return fnv1a(text9).toString(36).padStart(7, "0").slice(-6);
 }
 __name(shortHash, "shortHash");
 function assignFolders(folders, previous3, reserved = () => false) {
@@ -5769,15 +5769,15 @@ var LOG_MAX_COMMITS = 1e3;
 var PAGE = 100;
 var encodePath = /* @__PURE__ */ __name((path) => path.split("/").map(encodeURIComponent).join("/"), "encodePath");
 function toBase64(bytes) {
-  let text8 = "";
+  let text9 = "";
   for (let i = 0; i < bytes.length; i += 32768) {
-    text8 += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    text9 += String.fromCharCode(...bytes.subarray(i, i + 32768));
   }
-  return btoa(text8);
+  return btoa(text9);
 }
 __name(toBase64, "toBase64");
-function fromBase64(text8) {
-  const raw = atob(text8.replace(/\s/g, ""));
+function fromBase64(text9) {
+  const raw = atob(text9.replace(/\s/g, ""));
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
   return out;
@@ -5840,10 +5840,10 @@ var GitHubTransport = class {
     throw await this.failure(response);
   }
   async failure(response) {
-    const text8 = await response.text().catch(() => "");
-    let message2 = text8;
+    const text9 = await response.text().catch(() => "");
+    let message2 = text9;
     try {
-      const parsed = JSON.parse(text8);
+      const parsed = JSON.parse(text9);
       if (typeof parsed.message === "string") message2 = parsed.message;
     } catch {
     }
@@ -6527,15 +6527,15 @@ function ulid(now = Date.now()) {
   if (!Number.isInteger(now) || now < 0 || now > 2 ** 48 - 1) {
     throw new RangeError(`ULID time out of range: ${now}`);
   }
-  let time2 = "";
+  let time3 = "";
   for (let rest = now, i = 0; i < 10; i++) {
-    time2 = ALPHABET[rest % 32] + time2;
+    time3 = ALPHABET[rest % 32] + time3;
     rest = Math.floor(rest / 32);
   }
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   let random2 = "";
   for (let i = 0; i < 16; i++) random2 += ALPHABET[bytes[i] & 31];
-  return time2 + random2;
+  return time3 + random2;
 }
 __name(ulid, "ulid");
 function isUlid(value2) {
@@ -7049,18 +7049,18 @@ function normaliseTag(raw) {
   return name;
 }
 __name(normaliseTag, "normaliseTag");
-function inlineTags(text8) {
+function inlineTags(text9) {
   const found2 = /* @__PURE__ */ new Set();
-  for (const match of text8.matchAll(INLINE_TAG)) {
+  for (const match of text9.matchAll(INLINE_TAG)) {
     const tag = normaliseTag(match[2]);
     if (tag) found2.add(tag);
   }
   return [...found2];
 }
 __name(inlineTags, "inlineTags");
-function inlineTagRanges(text8) {
+function inlineTagRanges(text9) {
   const out = [];
-  for (const match of text8.matchAll(INLINE_TAG)) {
+  for (const match of text9.matchAll(INLINE_TAG)) {
     const tag = normaliseTag(match[2]);
     if (tag) out.push({ index: match.index + match[1].length, length: match[2].length + 1, tag });
   }
@@ -7091,9 +7091,9 @@ function renamedTag(tag, from3, to, nested = true) {
   return null;
 }
 __name(renamedTag, "renamedTag");
-function inlineTagEdits(text8, from3, to, nested = true) {
+function inlineTagEdits(text9, from3, to, nested = true) {
   const edits = [];
-  for (const match of text8.matchAll(INLINE_TAG)) {
+  for (const match of text9.matchAll(INLINE_TAG)) {
     const raw = match[2];
     const tag = normaliseTag(raw);
     if (!tag) continue;
@@ -7134,8 +7134,8 @@ function describeTags(notes, descriptions, wanted) {
   }, "walk");
   walk(tagTree(notes));
   const described2 = /* @__PURE__ */ __name((tag) => {
-    const text8 = Object.hasOwn(descriptions, tag) ? descriptions[tag] : "";
-    return text8.trim() === "" ? null : text8.trim();
+    const text9 = Object.hasOwn(descriptions, tag) ? descriptions[tag] : "";
+    return text9.trim() === "" ? null : text9.trim();
   }, "described");
   const names = /* @__PURE__ */ new Set();
   if (wanted === void 0) for (const tag of counts.keys()) names.add(tag);
@@ -7150,8 +7150,8 @@ function describeTags(notes, descriptions, wanted) {
     description: described2(name),
     notes: counts.get(name) ?? 0,
     ancestors: tagAncestors(name).slice(0, -1).flatMap((parent) => {
-      const text8 = described2(parent);
-      return text8 === null ? [] : [{ name: parent, description: text8 }];
+      const text9 = described2(parent);
+      return text9 === null ? [] : [{ name: parent, description: text9 }];
     })
   }));
 }
@@ -7225,8 +7225,8 @@ function plainDate(year, month, day) {
   return Object.freeze({ year, month, day, toString: /* @__PURE__ */ __name(() => iso3, "toString") });
 }
 __name(plainDate, "plainDate");
-function parsePlainDate(text8) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text8);
+function parsePlainDate(text9) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text9);
   if (!match) return null;
   try {
     return plainDate(Number(match[1]), Number(match[2]), Number(match[3]));
@@ -7253,8 +7253,8 @@ function isoWeekday(date) {
 }
 __name(isoWeekday, "isoWeekday");
 function isoWeekOf(year, week) {
-  const text8 = `${String(year).padStart(4, "0")}-W${pad2(week)}`;
-  return Object.freeze({ year, week, toString: /* @__PURE__ */ __name(() => text8, "toString") });
+  const text9 = `${String(year).padStart(4, "0")}-W${pad2(week)}`;
+  return Object.freeze({ year, week, toString: /* @__PURE__ */ __name(() => text9, "toString") });
 }
 __name(isoWeekOf, "isoWeekOf");
 function isoWeek(date) {
@@ -7267,8 +7267,8 @@ function weeksInYear(year) {
   return isoWeek(plainDate(year, 12, 28)).week;
 }
 __name(weeksInYear, "weeksInYear");
-function parseIsoWeek(text8) {
-  const match = /^(\d{4})-W(\d{2})$/.exec(text8);
+function parseIsoWeek(text9) {
+  const match = /^(\d{4})-W(\d{2})$/.exec(text9);
   if (!match) return null;
   const year = Number(match[1]);
   const week = Number(match[2]);
@@ -7343,9 +7343,9 @@ function seededFnv(input, seed) {
 }
 __name(seededFnv, "seededFnv");
 var ALPHABET2 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-function deterministicUlid(time2, name) {
+function deterministicUlid(time3, name) {
   let out = "";
-  for (let rest = time2, i = 0; i < 10; i++) {
+  for (let rest = time3, i = 0; i < 10; i++) {
     out = ALPHABET2[rest % 32] + out;
     rest = Math.floor(rest / 32);
   }
@@ -15712,7 +15712,7 @@ var $Delta = class extends Schema {
   }
 };
 var $delta = /* @__PURE__ */ __name((optsOrName, opts) => {
-  const { name, attrs, children: children3, text: text8, formats, recursiveChildren: recursive } = $string.check(optsOrName) ? { ...opts, name: optsOrName } : optsOrName;
+  const { name, attrs, children: children3, text: text9, formats, recursiveChildren: recursive } = $string.check(optsOrName) ? { ...opts, name: optsOrName } : optsOrName;
   return (
     /** @type {any} */
     new $Delta(
@@ -15722,7 +15722,7 @@ var $delta = /* @__PURE__ */ __name((optsOrName, opts) => {
       attrs == null ? $object({}) : $(attrs),
       /** @type {any} */
       children3 == null ? $never : $(children3),
-      text8 ?? false,
+      text9 ?? false,
       recursive ?? false,
       formats == null ? $any : $(formats)
     )
@@ -15839,14 +15839,14 @@ var commonLen = /* @__PURE__ */ __name((c, max2, back) => {
   return len;
 }, "commonLen");
 var interiorTokens = /* @__PURE__ */ __name((op, off, len, tokens) => {
-  let text8 = "";
+  let text9 = "";
   for (; op !== null && len > 0; op = op.next, off = 0) {
     const stop = min(off + len, op.length);
     if ($textOp.check(op)) {
-      text8 += op.insert.slice(off, stop);
+      text9 += op.insert.slice(off, stop);
     } else if ($insertOp.check(op)) {
-      text8.length > 0 && tokens.push(text8);
-      text8 = "";
+      text9.length > 0 && tokens.push(text9);
+      text9 = "";
       for (let i = off; i < stop; i++) {
         const item = op.insert[i];
         tokens.push(typeof item === "string" ? new _DiffStringWrapper(item) : item);
@@ -15856,7 +15856,7 @@ var interiorTokens = /* @__PURE__ */ __name((op, off, len, tokens) => {
     }
     len -= stop - off;
   }
-  text8.length > 0 && tokens.push(text8);
+  text9.length > 0 && tokens.push(text9);
 }, "interiorTokens");
 var childOptions = /* @__PURE__ */ __name((options, step) => {
   const hint = options.hint;
@@ -19996,14 +19996,14 @@ var DEFAULT_SYMBOLS = [
   { glyph: "\u2192", name: "Next", colour: "accent" },
   kindSymbol("strike")
 ];
-function withoutLeadingSymbols(text8) {
-  const trimmed = text8.trim();
+function withoutLeadingSymbols(text9) {
+  const trimmed = text9.trim();
   const rest = trimmed.replace(/^(?:[^\p{L}\p{N}\s]+[ \t]+)+/u, "");
   return rest.length > 0 ? rest : trimmed;
 }
 __name(withoutLeadingSymbols, "withoutLeadingSymbols");
-var headingKey = /* @__PURE__ */ __name((text8) => withoutLeadingSymbols(text8).toLowerCase(), "headingKey");
-var exactHeadingKey = /* @__PURE__ */ __name((text8) => text8.trim().toLowerCase(), "exactHeadingKey");
+var headingKey = /* @__PURE__ */ __name((text9) => withoutLeadingSymbols(text9).toLowerCase(), "headingKey");
+var exactHeadingKey = /* @__PURE__ */ __name((text9) => text9.trim().toLowerCase(), "exactHeadingKey");
 
 // ../../packages/core/src/links.ts
 var CONTEXT_RADIUS = 100;
@@ -20109,13 +20109,13 @@ function trimContext(parts2, index3) {
   return out;
 }
 __name(trimContext, "trimContext");
-function cutWord(text8, side) {
+function cutWord(text9, side) {
   if (side === "start") {
-    const space2 = text8.search(/\s/);
-    return space2 > 0 && space2 < 20 ? text8.slice(space2 + 1) : text8;
+    const space2 = text9.search(/\s/);
+    return space2 > 0 && space2 < 20 ? text9.slice(space2 + 1) : text9;
   }
-  const space = text8.search(/\s\S*$/);
-  return space > text8.length - 20 && space > 0 ? text8.slice(0, space) : text8;
+  const space = text9.search(/\s\S*$/);
+  return space > text9.length - 20 && space > 0 ? text9.slice(0, space) : text9;
 }
 __name(cutWord, "cutWord");
 function linkLabel(ref2, title) {
@@ -20183,12 +20183,12 @@ function regexCheck(regex) {
 __name(regexCheck, "regexCheck");
 
 // ../../packages/core/src/markdown/table-pipes.ts
-function toTableCell(text8) {
-  return text8.replace(/(\\*)\|/g, (_match, slashes) => `${slashes}${slashes}\\|`);
+function toTableCell(text9) {
+  return text9.replace(/(\\*)\|/g, (_match, slashes) => `${slashes}${slashes}\\|`);
 }
 __name(toTableCell, "toTableCell");
-function fromTableCell(text8) {
-  return text8.replace(
+function fromTableCell(text9) {
+  return text9.replace(
     /(\\*)\|/g,
     (match, slashes) => slashes.length % 2 === 1 ? `${slashes.slice(0, (slashes.length - 1) / 2)}|` : match
   );
@@ -20296,11 +20296,11 @@ function parseWikiReference(raw, inTableCell = false) {
 }
 __name(parseWikiReference, "parseWikiReference");
 function escapePart(value2, escapeHash) {
-  const text8 = value2.replace(/[\r\n]+/g, " ");
+  const text9 = value2.replace(/[\r\n]+/g, " ");
   let out = "";
-  for (let i = 0; i < text8.length; i++) {
-    const char = text8[i];
-    const next = text8[i + 1];
+  for (let i = 0; i < text9.length; i++) {
+    const char = text9[i];
+    const next = text9[i + 1];
     if (char === "\\") {
       out += next === void 0 || ESCAPABLE.has(next) ? "\\\\" : "\\";
     } else if (char === "[" || char === "]" || char === "|" || char === "#" && escapeHash) {
@@ -20313,10 +20313,10 @@ function escapePart(value2, escapeHash) {
 }
 __name(escapePart, "escapePart");
 function formatWikiReference(reference2, inTableCell) {
-  let text8 = escapePart(reference2.target, true);
-  if (reference2.heading !== null) text8 += `#${escapePart(reference2.heading, false)}`;
-  if (reference2.alias !== null) text8 += `|${escapePart(reference2.alias, false)}`;
-  return inTableCell ? toTableCell(text8) : text8;
+  let text9 = escapePart(reference2.target, true);
+  if (reference2.heading !== null) text9 += `#${escapePart(reference2.heading, false)}`;
+  if (reference2.alias !== null) text9 += `|${escapePart(reference2.alias, false)}`;
+  return inTableCell ? toTableCell(text9) : text9;
 }
 __name(formatWikiReference, "formatWikiReference");
 function wikiLinkFromMarkdown() {
@@ -20380,7 +20380,7 @@ function editDistance(a, b) {
   return previous3[b.length];
 }
 __name(editDistance, "editDistance");
-var compared = /* @__PURE__ */ __name((text8) => text8.length <= COMPARED_CHARS ? text8 : text8.slice(0, COMPARED_CHARS / 2) + text8.slice(-COMPARED_CHARS / 2), "compared");
+var compared = /* @__PURE__ */ __name((text9) => text9.length <= COMPARED_CHARS ? text9 : text9.slice(0, COMPARED_CHARS / 2) + text9.slice(-COMPARED_CHARS / 2), "compared");
 function similarity(a, b) {
   const x = compared(a);
   const y = compared(b);
@@ -20389,32 +20389,32 @@ function similarity(a, b) {
   return 1 - editDistance(x, y) / longest;
 }
 __name(similarity, "similarity");
-function occurrences(text8, piece) {
+function occurrences(text9, piece) {
   const found2 = [];
   if (!piece) return found2;
-  for (let at = text8.indexOf(piece); at >= 0 && found2.length < MAX_OCCURRENCES; ) {
+  for (let at = text9.indexOf(piece); at >= 0 && found2.length < MAX_OCCURRENCES; ) {
     found2.push(at);
-    at = text8.indexOf(piece, at + 1);
+    at = text9.indexOf(piece, at + 1);
   }
   return found2;
 }
 __name(occurrences, "occurrences");
-function contextScore(text8, target, start, end) {
+function contextScore(text9, target, start, end) {
   const { prefix, suffix } = target;
   const total = prefix.length + suffix.length;
   if (total === 0) return null;
-  const before = text8.slice(Math.max(0, start - prefix.length), start);
-  const after = text8.slice(end, end + suffix.length);
+  const before = text9.slice(Math.max(0, start - prefix.length), start);
+  const after = text9.slice(end, end + suffix.length);
   return (similarity(before, prefix) * prefix.length + similarity(after, suffix) * suffix.length) / total;
 }
 __name(contextScore, "contextScore");
-function findAnchorText(text8, target) {
-  return target.quote ? findRange(text8, target) : findPoint(text8, target);
+function findAnchorText(text9, target) {
+  return target.quote ? findRange(text9, target) : findPoint(text9, target);
 }
 __name(findAnchorText, "findAnchorText");
-function findRange(text8, target) {
+function findRange(text9, target) {
   const { quote: quote2, prefix, suffix } = target;
-  const exact = occurrences(text8, quote2);
+  const exact = occurrences(text9, quote2);
   if (exact.length === 1) {
     return { start: exact[0], end: exact[0] + quote2.length, how: "exact", similarity: 1 };
   }
@@ -20422,7 +20422,7 @@ function findRange(text8, target) {
     let best2 = exact[0];
     let bestScore2 = -1;
     for (const at of exact) {
-      const score = contextScore(text8, target, at, at + quote2.length) ?? 0;
+      const score = contextScore(text9, target, at, at + quote2.length) ?? 0;
       if (score > bestScore2) [best2, bestScore2] = [at, score];
     }
     return { start: best2, end: best2 + quote2.length, how: "exact-context", similarity: 1 };
@@ -20434,23 +20434,23 @@ function findRange(text8, target) {
   const offsets = /* @__PURE__ */ new Set([0, Math.max(0, length3 - piece)]);
   for (let i = 1; i < 6; i++) offsets.add(Math.floor((length3 - piece) * i / 6));
   for (const offset of offsets) {
-    for (const at of occurrences(text8, quote2.slice(offset, offset + piece))) {
+    for (const at of occurrences(text9, quote2.slice(offset, offset + piece))) {
       starts.add(Math.max(0, at - offset));
-      ends.add(Math.min(text8.length, at - offset + length3));
+      ends.add(Math.min(text9.length, at - offset + length3));
     }
   }
   const fromPrefix = /* @__PURE__ */ new Set();
   const fromSuffix = /* @__PURE__ */ new Set();
   if (prefix.length >= 4) {
     const tail = prefix.slice(-PIECE);
-    for (const at of occurrences(text8, tail)) fromPrefix.add(at + tail.length);
+    for (const at of occurrences(text9, tail)) fromPrefix.add(at + tail.length);
   }
   if (suffix.length >= 4) {
-    for (const at of occurrences(text8, suffix.slice(0, PIECE))) fromSuffix.add(at);
+    for (const at of occurrences(text9, suffix.slice(0, PIECE))) fromSuffix.add(at);
   }
   for (const at of fromPrefix) {
     starts.add(at);
-    ends.add(Math.min(text8.length, at + length3));
+    ends.add(Math.min(text9.length, at + length3));
   }
   for (const at of fromSuffix) {
     ends.add(at);
@@ -20466,7 +20466,7 @@ function findRange(text8, target) {
   }, "add");
   const sortedEnds = [...ends].sort((a, b) => a - b);
   for (const start of starts) {
-    add(start, Math.min(text8.length, start + length3));
+    add(start, Math.min(text9.length, start + length3));
     for (const end of sortedEnds) {
       if (end <= start + length3 / 2) continue;
       if (end > start + length3 * 2 + 20) break;
@@ -20482,8 +20482,8 @@ function findRange(text8, target) {
   let best = null;
   let bestScore = -1;
   for (const span of spans.values()) {
-    const close3 = similarity(text8.slice(span.start, span.end), quote2);
-    const context = contextScore(text8, target, span.start, span.end) ?? 0;
+    const close3 = similarity(text9.slice(span.start, span.end), quote2);
+    const context = contextScore(text9, target, span.start, span.end) ?? 0;
     let how = null;
     if (close3 >= MIN_QUOTE_SIMILARITY) how = "fuzzy";
     else if (span.between && context >= MIN_CONTEXT_SIMILARITY) how = "context";
@@ -20497,17 +20497,17 @@ function findRange(text8, target) {
   return best;
 }
 __name(findRange, "findRange");
-function findPoint(text8, target) {
+function findPoint(text9, target) {
   const { prefix, suffix } = target;
   if (!prefix && !suffix) return null;
   const tail = prefix.slice(-PIECE);
   const head = suffix.slice(0, PIECE);
-  const joined = occurrences(text8, tail + head).map((at) => at + tail.length);
+  const joined = occurrences(text9, tail + head).map((at) => at + tail.length);
   const pick3 = /* @__PURE__ */ __name((candidates3) => {
     let best = null;
     let bestScore = -1;
     for (const at of candidates3) {
-      const score = contextScore(text8, target, at, at) ?? 0;
+      const score = contextScore(text9, target, at, at) ?? 0;
       if (score > bestScore) [best, bestScore] = [at, score];
     }
     return best === null ? null : { at: best, score: bestScore };
@@ -20522,8 +20522,8 @@ function findPoint(text8, target) {
     };
   }
   const candidates2 = /* @__PURE__ */ new Set();
-  if (tail) for (const at of occurrences(text8, tail)) candidates2.add(at + tail.length);
-  if (head) for (const at of occurrences(text8, head)) candidates2.add(at);
+  if (tail) for (const at of occurrences(text9, tail)) candidates2.add(at + tail.length);
+  if (head) for (const at of occurrences(text9, head)) candidates2.add(at);
   const found2 = pick3(candidates2);
   if (!found2 || found2.score < MIN_CONTEXT_SIMILARITY) return null;
   return { start: found2.at, end: found2.at, how: "context", similarity: found2.score };
@@ -20593,12 +20593,12 @@ var strings = /* @__PURE__ */ __name((value2) => Array.isArray(value2) ? value2.
 function contextOf(value2) {
   if (typeof value2 !== "object" || value2 === null) return null;
   const { prefix, suffix, headings, block } = value2;
-  const { ordinal, text: text8 } = typeof block === "object" && block !== null ? block : {};
+  const { ordinal, text: text9 } = typeof block === "object" && block !== null ? block : {};
   return {
     prefix: str3(prefix) ?? "",
     suffix: str3(suffix) ?? "",
     headings: strings(headings),
-    block: { ordinal: num(ordinal) ?? 0, text: str3(text8) ?? "" }
+    block: { ordinal: num(ordinal) ?? 0, text: str3(text9) ?? "" }
   };
 }
 __name(contextOf, "contextOf");
@@ -20669,8 +20669,8 @@ function readThread(doc2, id2) {
   return node2 ? threadOf(id2, node2) : null;
 }
 __name(readThread, "readThread");
-function keptQuote(text8) {
-  const trimmed = text8.replace(/^\s*\n|\n\s*$/g, "");
+function keptQuote(text9) {
+  const trimmed = text9.replace(/^\s*\n|\n\s*$/g, "");
   return trimmed.length > MAX_QUOTE_CHARS ? `${trimmed.slice(0, MAX_QUOTE_CHARS - 1).trimEnd()}\u2026` : trimmed;
 }
 __name(keptQuote, "keptQuote");
@@ -20844,12 +20844,12 @@ function inlineText2(node2, links) {
 }
 __name(inlineText2, "inlineText");
 function bodyText(doc2, links = "label") {
-  let text8 = "";
+  let text9 = "";
   const chars2 = [];
   const add = /* @__PURE__ */ __name((part, at) => {
     for (const char of part) {
-      if (char === "\n" && (text8.length === 0 || text8.endsWith("\n"))) continue;
-      text8 += char;
+      if (char === "\n" && (text9.length === 0 || text9.endsWith("\n"))) continue;
+      text9 += char;
       for (let unit = 0; unit < char.length; unit++) chars2.push(at ? { path: at } : null);
     }
   }, "add");
@@ -20864,7 +20864,7 @@ function bodyText(doc2, links = "label") {
       if (typeof op.insert === "string") {
         start();
         for (let i = 0; i < op.insert.length; i++) {
-          text8 += op.insert[i];
+          text9 += op.insert[i];
           chars2.push({ path: [...path, index3 + i] });
         }
         index3 += op.insert.length;
@@ -20883,23 +20883,23 @@ function bodyText(doc2, links = "label") {
     }
   }, "walk");
   walk(doc2.get(NOTE_ROOT).toDeltaDeep().toJSON(), []);
-  return collapseBlankLines({ text: text8, chars: chars2 });
+  return collapseBlankLines({ text: text9, chars: chars2 });
 }
 __name(bodyText, "bodyText");
 var BLANK_LINES = /\n(?:[ \t]*\n)+/g;
 function collapseBlankLines(body) {
-  let text8 = "";
+  let text9 = "";
   const chars2 = [];
   let from3 = 0;
   for (const run of body.text.matchAll(BLANK_LINES)) {
     const keep = run.index + 1;
-    text8 += body.text.slice(from3, keep);
+    text9 += body.text.slice(from3, keep);
     chars2.push(...body.chars.slice(from3, keep));
     from3 = run.index + run[0].length;
   }
-  text8 += body.text.slice(from3);
+  text9 += body.text.slice(from3);
   chars2.push(...body.chars.slice(from3));
-  return { text: text8, chars: chars2 };
+  return { text: text9, chars: chars2 };
 }
 __name(collapseBlankLines, "collapseBlankLines");
 function anchorPositions(doc2, positions) {
@@ -21159,14 +21159,14 @@ __name(headingLevel, "headingLevel");
 function textBlocks(doc2) {
   const blocks = [];
   const own7 = /* @__PURE__ */ __name((node2) => {
-    let text8 = "";
+    let text9 = "";
     for (const op of node2.children ?? []) {
-      if (typeof op.insert === "string") text8 += op.insert;
+      if (typeof op.insert === "string") text9 += op.insert;
       else if (Array.isArray(op.insert)) {
-        for (const child2 of op.insert) text8 += inlineText2(child2, "label");
+        for (const child2 of op.insert) text9 += inlineText2(child2, "label");
       }
     }
-    return text8;
+    return text9;
   }, "own");
   const walk = /* @__PURE__ */ __name((node2, path) => {
     let index3 = 0;
@@ -21214,10 +21214,10 @@ function headingsAbove(blocks, index3) {
     while (stack.length > 0 && stack[stack.length - 1].level >= block.heading) stack.pop();
     stack.push({ level: block.heading, text: block.text.trim() });
   }
-  return stack.map((each) => each.text).filter((text8) => text8 !== "");
+  return stack.map((each) => each.text).filter((text9) => text9 !== "");
 }
 __name(headingsAbove, "headingsAbove");
-var clip = /* @__PURE__ */ __name((text8, max2) => text8.length > max2 ? `${text8.slice(0, max2 - 1).trimEnd()}\u2026` : text8, "clip");
+var clip = /* @__PURE__ */ __name((text9, max2) => text9.length > max2 ? `${text9.slice(0, max2 - 1).trimEnd()}\u2026` : text9, "clip");
 function textSpan(body, resolved) {
   const from3 = resolved.from.path;
   if (!resolved.to) {
@@ -21283,12 +21283,12 @@ function locateThreads(doc2, threads) {
     }
     const point3 = thread.anchor?.to == null;
     const resolved = resolveAnchor(doc2, thread.anchor);
-    const { body: text8, blocks } = body();
+    const { body: text9, blocks } = body();
     const place = /* @__PURE__ */ __name((span2, path) => {
-      const now = contextAt(text8, blocks, span2, path);
+      const now = contextAt(text9, blocks, span2, path);
       const index3 = now.block.ordinal - 1;
       const blockText3 = blocks[index3]?.text ?? "";
-      const at = text8.text.slice(span2.start, span2.end);
+      const at = text9.text.slice(span2.start, span2.end);
       return {
         text: at,
         matches: point3 ? thread.quote === "" || blockText3.includes(thread.quote) : sameText(at, thread.quote),
@@ -21297,15 +21297,15 @@ function locateThreads(doc2, threads) {
       };
     }, "place");
     if (!resolved.orphaned) {
-      return { found: "anchor", ...place(textSpan(text8, resolved), resolved.from.path) };
+      return { found: "anchor", ...place(textSpan(text9, resolved), resolved.from.path) };
     }
     const context = thread.context;
     const quote2 = matchable(thread.quote).replace(BLANK_LINES, "\n");
-    const match = context ? findAnchorText(text8.text, {
+    const match = context ? findAnchorText(text9.text, {
       quote: point3 ? "" : quote2,
       prefix: context.prefix,
       suffix: context.suffix
-    }) : quote2 ? findAnchorText(text8.text, { quote: quote2, prefix: "", suffix: "" }) : null;
+    }) : quote2 ? findAnchorText(text9.text, { quote: quote2, prefix: "", suffix: "" }) : null;
     if (!match) {
       return { found: "lost", text: "", matches: false, headings: [], block: null };
     }
@@ -21621,9 +21621,9 @@ function merge3(base, ours, theirs) {
   return { lines, conflicts };
 }
 __name(merge3, "merge3");
-function splitLines(text8) {
-  if (text8 === "") return [];
-  const lines = text8.split("\n");
+function splitLines(text9) {
+  if (text9 === "") return [];
+  const lines = text9.split("\n");
   if (lines.at(-1) === "") lines.pop();
   return lines;
 }
@@ -21676,7 +21676,7 @@ function plainLine(line) {
   return line.trim().replace(/^(?:>\s*)+/, "").replace(/^(?:[-*+]|\d+[.)])\s+/, "").replace(/^\[[ xX]\]\s+/, "").replace(/^#{1,6}\s+/, "").replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2").replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/(\*\*|__|~~|==|`)/g, "").replace(/\s+/g, " ").trim();
 }
 __name(plainLine, "plainLine");
-var quote = /* @__PURE__ */ __name((text8) => `\u201C${text8.length > GIST_QUOTE ? `${text8.slice(0, GIST_QUOTE - 1).trimEnd()}\u2026` : text8}\u201D`, "quote");
+var quote = /* @__PURE__ */ __name((text9) => `\u201C${text9.length > GIST_QUOTE ? `${text9.slice(0, GIST_QUOTE - 1).trimEnd()}\u2026` : text9}\u201D`, "quote");
 function taskState(line) {
   const match = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s/.exec(line);
   return match ? match[1] !== " " : null;
@@ -21718,7 +21718,7 @@ function gist(before, after) {
   if (lines.length === 1 && isImage(lines[0])) {
     return verb === "Added" ? "Added an image" : "Removed an image";
   }
-  const first = lines.map(plainLine).find((text8) => text8 !== "");
+  const first = lines.map(plainLine).find((text9) => text9 !== "");
   if (!first) return `${verb} ${lines.length === 1 ? "a line" : `${lines.length} lines`}`;
   const more = lines.length - 1;
   return more > 0 ? `${verb} ${quote(first)} and ${more} more` : `${verb} ${quote(first)}`;
@@ -21960,18 +21960,18 @@ var Fragment = class _Fragment {
   [`Node`](https://prosemirror.net/docs/ref/#model.Node.textBetween).
   */
   textBetween(from3, to, blockSeparator, leafText) {
-    let text8 = "", first = true;
+    let text9 = "", first = true;
     this.nodesBetween(from3, to, (node2, pos) => {
       let nodeText = node2.isText ? node2.text.slice(Math.max(from3, pos) - pos, to - pos) : !node2.isLeaf ? "" : leafText ? typeof leafText === "function" ? leafText(node2) : leafText : node2.type.spec.leafText ? node2.type.spec.leafText(node2) : "";
       if (node2.isBlock && (node2.isLeaf && nodeText || node2.isTextblock) && blockSeparator) {
         if (first)
           first = false;
         else
-          text8 += blockSeparator;
+          text9 += blockSeparator;
       }
-      text8 += nodeText;
+      text9 += nodeText;
     }, 0);
-    return text8;
+    return text9;
   }
   /**
   Create a new fragment containing the combined content of this
@@ -23365,10 +23365,10 @@ var TextNode = class _TextNode extends Node {
   mark(marks) {
     return marks == this.marks ? this : new _TextNode(this.type, this.attrs, this.text, marks);
   }
-  withText(text8) {
-    if (text8 == this.text)
+  withText(text9) {
+    if (text9 == this.text)
       return this;
-    return new _TextNode(this.type, this.attrs, text8, this.marks);
+    return new _TextNode(this.type, this.attrs, text9, this.marks);
   }
   cut(from3 = 0, to = this.text.length) {
     if (from3 == 0 && to == this.text.length)
@@ -24216,9 +24216,9 @@ var Schema2 = class {
   Create a text node in the schema. Empty text nodes are not
   allowed.
   */
-  text(text8, marks) {
+  text(text9, marks) {
     let type = this.nodes.text;
-    return new TextNode(type, type.defaultAttrs, text8, Mark2.setFrom(marks));
+    return new TextNode(type, type.defaultAttrs, text9, Mark2.setFrom(marks));
   }
   /**
   Create a mark with the given type and attributes.
@@ -25278,14 +25278,14 @@ var lineComment = /* @__PURE__ */ __name((str4, indent2, comment) => str4.endsWi
 var FOLD_FLOW = "flow";
 var FOLD_BLOCK = "block";
 var FOLD_QUOTED = "quoted";
-function foldFlowLines(text8, indent2, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
+function foldFlowLines(text9, indent2, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
   if (!lineWidth || lineWidth < 0)
-    return text8;
+    return text9;
   if (lineWidth < minContentWidth)
     minContentWidth = 0;
   const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent2.length);
-  if (text8.length <= endStep)
-    return text8;
+  if (text9.length <= endStep)
+    return text9;
   const folds = [];
   const escapedFolds = {};
   let end = lineWidth - indent2.length;
@@ -25302,14 +25302,14 @@ function foldFlowLines(text8, indent2, mode = "flow", { indentAtStart, lineWidth
   let escStart = -1;
   let escEnd = -1;
   if (mode === FOLD_BLOCK) {
-    i = consumeMoreIndentedLines(text8, i, indent2.length);
+    i = consumeMoreIndentedLines(text9, i, indent2.length);
     if (i !== -1)
       end = i + endStep;
   }
-  for (let ch; ch = text8[i += 1]; ) {
+  for (let ch; ch = text9[i += 1]; ) {
     if (mode === FOLD_QUOTED && ch === "\\") {
       escStart = i;
-      switch (text8[i + 1]) {
+      switch (text9[i + 1]) {
         case "x":
           i += 3;
           break;
@@ -25326,12 +25326,12 @@ function foldFlowLines(text8, indent2, mode = "flow", { indentAtStart, lineWidth
     }
     if (ch === "\n") {
       if (mode === FOLD_BLOCK)
-        i = consumeMoreIndentedLines(text8, i, indent2.length);
+        i = consumeMoreIndentedLines(text9, i, indent2.length);
       end = i + indent2.length + endStep;
       split = void 0;
     } else {
       if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
-        const next = text8[i + 1];
+        const next = text9[i + 1];
         if (next && next !== " " && next !== "\n" && next !== "	")
           split = i;
       }
@@ -25343,12 +25343,12 @@ function foldFlowLines(text8, indent2, mode = "flow", { indentAtStart, lineWidth
         } else if (mode === FOLD_QUOTED) {
           while (prev === " " || prev === "	") {
             prev = ch;
-            ch = text8[i += 1];
+            ch = text9[i += 1];
             overflow = true;
           }
           const j = i > escEnd + 1 ? i - 2 : escStart - 1;
           if (escapedFolds[j])
-            return text8;
+            return text9;
           folds.push(j);
           escapedFolds[j] = true;
           end = j + endStep;
@@ -25363,40 +25363,40 @@ function foldFlowLines(text8, indent2, mode = "flow", { indentAtStart, lineWidth
   if (overflow && onOverflow)
     onOverflow();
   if (folds.length === 0)
-    return text8;
+    return text9;
   if (onFold)
     onFold();
-  let res = text8.slice(0, folds[0]);
+  let res = text9.slice(0, folds[0]);
   for (let i2 = 0; i2 < folds.length; ++i2) {
     const fold = folds[i2];
-    const end2 = folds[i2 + 1] || text8.length;
+    const end2 = folds[i2 + 1] || text9.length;
     if (fold === 0)
       res = `
-${indent2}${text8.slice(0, end2)}`;
+${indent2}${text9.slice(0, end2)}`;
     else {
       if (mode === FOLD_QUOTED && escapedFolds[fold])
-        res += `${text8[fold]}\\`;
+        res += `${text9[fold]}\\`;
       res += `
-${indent2}${text8.slice(fold + 1, end2)}`;
+${indent2}${text9.slice(fold + 1, end2)}`;
     }
   }
   return res;
 }
 __name(foldFlowLines, "foldFlowLines");
-function consumeMoreIndentedLines(text8, i, indent2) {
+function consumeMoreIndentedLines(text9, i, indent2) {
   let end = i;
   let start = i + 1;
-  let ch = text8[start];
+  let ch = text9[start];
   while (ch === " " || ch === "	") {
     if (i < start + indent2) {
-      ch = text8[++i];
+      ch = text9[++i];
     } else {
       do {
-        ch = text8[++i];
+        ch = text9[++i];
       } while (ch && ch !== "\n");
       end = i;
       start = i + 1;
-      ch = text8[start];
+      ch = text9[start];
     }
   }
   return end;
@@ -30922,8 +30922,8 @@ function canonicalOrder(meta) {
   return ordered;
 }
 __name(canonicalOrder, "canonicalOrder");
-function ensureFinalNewline(text8) {
-  return text8 === "" || text8.endsWith("\n") ? text8 : `${text8}
+function ensureFinalNewline(text9) {
+  return text9 === "" || text9.endsWith("\n") ? text9 : `${text9}
 `;
 }
 __name(ensureFinalNewline, "ensureFinalNewline");
@@ -33699,7 +33699,7 @@ function resolveAllAttention(events, context) {
             },
             end
           };
-          const text8 = {
+          const text9 = {
             type: use > 1 ? "strongText" : "emphasisText",
             start: {
               ...events[open][1].end
@@ -33727,9 +33727,9 @@ function resolveAllAttention(events, context) {
           if (events[open][1].end.offset - events[open][1].start.offset) {
             nextEvents = push(nextEvents, [["enter", events[open][1], context], ["exit", events[open][1], context]]);
           }
-          nextEvents = push(nextEvents, [["enter", group2, context], ["enter", openingSequence, context], ["exit", openingSequence, context], ["enter", text8, context]]);
+          nextEvents = push(nextEvents, [["enter", group2, context], ["enter", openingSequence, context], ["exit", openingSequence, context], ["enter", text9, context]]);
           nextEvents = push(nextEvents, resolveAll(context.parser.constructs.insideSpan.null, events.slice(open + 1, index3), context));
-          nextEvents = push(nextEvents, [["exit", text8, context], ["enter", closingSequence, context], ["exit", closingSequence, context], ["exit", group2, context]]);
+          nextEvents = push(nextEvents, [["exit", text9, context], ["enter", closingSequence, context], ["exit", closingSequence, context], ["exit", group2, context]]);
           let offset = 0;
           if (events[index3][1].end.offset - events[index3][1].start.offset) {
             offset = 2;
@@ -35310,13 +35310,13 @@ function resolveHeadingAtx(events, context) {
       start: events[contentStart][1].start,
       end: events[contentEnd][1].end
     };
-    const text8 = {
+    const text9 = {
       type: "chunkText",
       start: events[contentStart][1].start,
       end: events[contentEnd][1].end,
       contentType: "text"
     };
-    splice(events, contentStart, contentEnd - contentStart + 1, [["enter", content3, context], ["enter", text8, context], ["exit", text8, context], ["exit", content3, context]]);
+    splice(events, contentStart, contentEnd - contentStart + 1, [["enter", content3, context], ["enter", text9, context], ["exit", text9, context], ["exit", content3, context]]);
   }
   return events;
 }
@@ -36258,7 +36258,7 @@ function resolveToLabelEnd(events, context) {
       ...events[close3][1].end
     }
   };
-  const text8 = {
+  const text9 = {
     type: "labelText",
     start: {
       ...events[open + offset + 2][1].end
@@ -36269,9 +36269,9 @@ function resolveToLabelEnd(events, context) {
   };
   media = [["enter", group2, context], ["enter", label, context]];
   media = push(media, events.slice(open + 1, open + offset + 3));
-  media = push(media, [["enter", text8, context]]);
+  media = push(media, [["enter", text9, context]]);
   media = push(media, resolveAll(context.parser.constructs.insideSpan.null, events.slice(open + offset + 4, close3 - 3), context));
-  media = push(media, [["exit", text8, context], events[close3 - 2], events[close3 - 1], ["exit", label, context]]);
+  media = push(media, [["exit", text9, context], events[close3 - 2], events[close3 - 1], ["exit", label, context]]);
   media = push(media, events.slice(close3 + 1));
   media = push(media, [["exit", group2, context]]);
   splice(events, open, events.length, media);
@@ -36718,7 +36718,7 @@ function resolveToSetextUnderline(events, context) {
   const editMap = new EditMap();
   let index3 = events.length;
   let content3;
-  let text8;
+  let text9;
   let definition3;
   while (index3--) {
     if (events[index3][0] === "enter") {
@@ -36727,7 +36727,7 @@ function resolveToSetextUnderline(events, context) {
         break;
       }
       if (events[index3][1].type === "paragraph") {
-        text8 = index3;
+        text9 = index3;
       }
     } else {
       if (events[index3][1].type === "content") {
@@ -36747,9 +36747,9 @@ function resolveToSetextUnderline(events, context) {
       ...events[events.length - 1][1].end
     }
   };
-  events[text8][1].type = "setextHeadingText";
+  events[text9][1].type = "setextHeadingText";
   if (definition3) {
-    editMap.add(text8, 0, [["enter", heading2, context]]);
+    editMap.add(text9, 0, [["enter", heading2, context]]);
     editMap.add(definition3 + 1, 0, [["exit", events[content3][1], context]]);
     events[content3][1].end = {
       ...events[definition3][1].end
@@ -36863,10 +36863,10 @@ function initializeFactory(field) {
   function initializeText(effects) {
     const self = this;
     const constructs2 = this.parser.constructs[field];
-    const text8 = effects.attempt(constructs2, start, notText);
+    const text9 = effects.attempt(constructs2, start, notText);
     return start;
     function start(code3) {
-      return atBreak(code3) ? text8(code3) : notText(code3);
+      return atBreak(code3) ? text9(code3) : notText(code3);
     }
     __name(start, "start");
     function notText(code3) {
@@ -36882,7 +36882,7 @@ function initializeFactory(field) {
     function data(code3) {
       if (atBreak(code3)) {
         effects.exit("data");
-        return text8(code3);
+        return text9(code3);
       }
       effects.consume(code3);
       return data;
@@ -38048,7 +38048,7 @@ function compiler(options) {
     const siblings = node2.children;
     let tail = siblings[siblings.length - 1];
     if (!tail || tail.type !== "text") {
-      tail = text8();
+      tail = text9();
       tail.position = {
         start: point2(token2.start),
         // @ts-expect-error: we’ll add `end` later.
@@ -38342,14 +38342,14 @@ function compiler(options) {
     };
   }
   __name(strong2, "strong");
-  function text8() {
+  function text9() {
     return {
       type: "text",
       value: "",
       position: void 0
     };
   }
-  __name(text8, "text");
+  __name(text9, "text");
   function thematicBreak3() {
     return {
       type: "thematicBreak",
@@ -39336,12 +39336,12 @@ function linkReference(node2, _, state, info) {
   let subexit = state.enter("label");
   const tracker = state.createTracker(info);
   let value2 = tracker.move("[");
-  const text8 = state.containerPhrasing(node2, {
+  const text9 = state.containerPhrasing(node2, {
     before: value2,
     after: "]",
     ...tracker.current()
   });
-  value2 += tracker.move(text8 + "][");
+  value2 += tracker.move(text9 + "][");
   subexit();
   const stack = state.stack;
   state.stack = stack.filter(function(d) {
@@ -39356,7 +39356,7 @@ function linkReference(node2, _, state, info) {
   subexit();
   state.stack = stack;
   exit3();
-  if (type === "full" || !text8 || text8 !== reference2) {
+  if (type === "full" || !text9 || text9 !== reference2) {
     value2 += tracker.move(reference2 + "]");
   } else if (type === "shortcut") {
     value2 = value2.slice(0, -1);
@@ -42016,17 +42016,17 @@ function gfmStrikethrough(options) {
               start: Object.assign({}, events[open][1].start),
               end: Object.assign({}, events[index3][1].end)
             };
-            const text8 = {
+            const text9 = {
               type: "strikethroughText",
               start: Object.assign({}, events[open][1].end),
               end: Object.assign({}, events[index3][1].start)
             };
-            const nextEvents = [["enter", strikethrough, context], ["enter", events[open][1], context], ["exit", events[open][1], context], ["enter", text8, context]];
+            const nextEvents = [["enter", strikethrough, context], ["enter", events[open][1], context], ["exit", events[open][1], context], ["enter", text9, context]];
             const insideSpan2 = context.parser.constructs.insideSpan.null;
             if (insideSpan2) {
               splice(nextEvents, nextEvents.length, 0, resolveAll(insideSpan2, events.slice(open + 1, index3), context));
             }
-            splice(nextEvents, nextEvents.length, 0, [["exit", text8, context], ["enter", events[index3][1], context], ["exit", events[index3][1], context], ["exit", strikethrough, context]]);
+            splice(nextEvents, nextEvents.length, 0, [["exit", text9, context], ["enter", events[index3][1], context], ["exit", events[index3][1], context], ["exit", strikethrough, context]]);
             splice(events, open - 1, index3 - open + 3, nextEvents);
             index3 = open + nextEvents.length - 2;
             break;
@@ -43016,7 +43016,7 @@ var resolveAllHighlight = /* @__PURE__ */ __name((events, context) => {
             start: { ...opener2[1].start },
             end: { ...closer[1].end }
           };
-          const text8 = {
+          const text9 = {
             type: "highlightText",
             start: { ...opener2[1].end },
             end: { ...closer[1].start }
@@ -43025,7 +43025,7 @@ var resolveAllHighlight = /* @__PURE__ */ __name((events, context) => {
             ["enter", highlight2, context],
             ["enter", opener2[1], context],
             ["exit", opener2[1], context],
-            ["enter", text8, context]
+            ["enter", text9, context]
           ];
           const insideSpan2 = context.parser.constructs.insideSpan.null;
           if (insideSpan2) {
@@ -43037,7 +43037,7 @@ var resolveAllHighlight = /* @__PURE__ */ __name((events, context) => {
             );
           }
           splice(nextEvents, nextEvents.length, 0, [
-            ["exit", text8, context],
+            ["exit", text9, context],
             ["enter", closer[1], context],
             ["exit", closer[1], context],
             ["exit", highlight2, context]
@@ -43213,10 +43213,10 @@ var handleText = /* @__PURE__ */ __name((node2, parent, state, info) => {
   });
   return head + escaped + tail;
 }, "handleText");
-function escapeText(text8, node2, state, info) {
+function escapeText(text9, node2, state, info) {
   const before = info.before.slice(-1);
   const after = info.after.slice(0, 1);
-  let value2 = `${before}${safeText(text8, state, info)}${after}`;
+  let value2 = `${before}${safeText(text9, state, info)}${after}`;
   for (const [pattern, replacement] of UNESCAPES) value2 = value2.replace(pattern, replacement);
   value2 = value2.slice(before.length, value2.length - after.length);
   if (before === "=" && value2.startsWith("=")) {
@@ -43690,10 +43690,10 @@ var MdastToDoc = class {
         out.push(node2);
         return;
       }
-      let text8 = node2.text;
-      if (kept.has(content3[index3 + 1])) text8 = text8.replace(/[ \t]+$/, "");
-      if (kept.has(content3[index3 - 1])) text8 = text8.replace(/^[ \t]+/, "");
-      if (text8) out.push(text8 === node2.text ? node2 : schema.text(text8, node2.marks));
+      let text9 = node2.text;
+      if (kept.has(content3[index3 + 1])) text9 = text9.replace(/[ \t]+$/, "");
+      if (kept.has(content3[index3 - 1])) text9 = text9.replace(/^[ \t]+/, "");
+      if (text9) out.push(text9 === node2.text ? node2 : schema.text(text9, node2.marks));
     });
     return out;
   }
@@ -44000,12 +44000,12 @@ function splitEdgeWhitespace(parent) {
   while (children3[children3.length - 1]?.type.name === "hardBreak") children3.pop();
   const pieces = [];
   for (const node2 of children3) {
-    const text8 = node2.text ?? "";
-    if (!node2.isText || isCode(node2.marks) || !text8) {
+    const text9 = node2.text ?? "";
+    if (!node2.isText || isCode(node2.marks) || !text9) {
       pieces.push({ node: node2, marks: node2.marks, space: false });
       continue;
     }
-    const [, lead = "", middle = "", trail = ""] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text8) ?? [];
+    const [, lead = "", middle = "", trail = ""] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text9) ?? [];
     for (const [part, space] of [
       [lead, true],
       [middle, false],
@@ -44037,11 +44037,11 @@ function trimBlockEdges(pieces) {
   const trim = /* @__PURE__ */ __name((index3, pattern) => {
     const piece = pieces[index3];
     if (!piece?.node.isText || isCode(piece.marks)) return false;
-    const text8 = (piece.node.text ?? "").replace(pattern, "");
-    if (text8)
-      pieces[index3] = { node: piece.node.type.schema.text(text8, piece.marks), marks: piece.marks };
+    const text9 = (piece.node.text ?? "").replace(pattern, "");
+    if (text9)
+      pieces[index3] = { node: piece.node.type.schema.text(text9, piece.marks), marks: piece.marks };
     else pieces.splice(index3, 1);
-    return !text8;
+    return !text9;
   }, "trim");
   while (trim(0, /^[ \t]+/)) ;
   while (trim(pieces.length - 1, /[ \t]+$/)) ;
@@ -44168,7 +44168,7 @@ function parseAttachmentPath(path) {
 }
 __name(parseAttachmentPath, "parseAttachmentPath");
 var startsWith = /* @__PURE__ */ __name((bytes, offset, signature) => bytes.length >= offset + signature.length && signature.every((byte, index3) => bytes[offset + index3] === byte), "startsWith");
-var ascii = /* @__PURE__ */ __name((text8) => [...text8].map((char) => char.charCodeAt(0)), "ascii");
+var ascii = /* @__PURE__ */ __name((text9) => [...text9].map((char) => char.charCodeAt(0)), "ascii");
 var AVIF_BRANDS = /* @__PURE__ */ new Set(["avif", "avis"]);
 function isAvif(bytes) {
   if (!startsWith(bytes, 4, ascii("ftyp"))) return false;
@@ -44221,8 +44221,8 @@ async function sha256Hex2(bytes) {
   return hex2;
 }
 __name(sha256Hex2, "sha256Hex");
-function sha256HexText(text8) {
-  return sha256Hex2(new Uint8Array(new TextEncoder().encode(text8)));
+function sha256HexText(text9) {
+  return sha256Hex2(new Uint8Array(new TextEncoder().encode(text9)));
 }
 __name(sha256HexText, "sha256HexText");
 
@@ -44240,26 +44240,26 @@ function sectionsOf(doc2) {
   blocks.forEach((block, index3) => {
     if (block.type.name !== "heading") return;
     const level = Number(block.attrs["level"] ?? 1);
-    const text8 = headingsOf({ type: "doc", content: [block.toJSON()] })[0]?.text ?? "";
+    const text9 = headingsOf({ type: "doc", content: [block.toJSON()] })[0]?.text ?? "";
     let end = index3 + 1;
     while (end < blocks.length) {
       const next = blocks[end];
       if (next.type.name === "heading" && Number(next.attrs["level"] ?? 1) <= level) break;
       end++;
     }
-    out.push({ heading: index3, level, text: text8, start: index3 + 1, end });
+    out.push({ heading: index3, level, text: text9, start: index3 + 1, end });
   });
   return out;
 }
 __name(sectionsOf, "sectionsOf");
 function findSection(doc2, ref2) {
-  const { level, text: text8 } = parseHeadingRef(ref2);
+  const { level, text: text9 } = parseHeadingRef(ref2);
   const all3 = sectionsOf(doc2);
   const atLevel = all3.filter((section) => level === null || section.level === level);
   const exact = atLevel.filter(
-    (section) => exactHeadingKey(section.text) === exactHeadingKey(text8)
+    (section) => exactHeadingKey(section.text) === exactHeadingKey(text9)
   );
-  const matches = exact.length ? exact : atLevel.filter((section) => headingKey(section.text) === headingKey(text8));
+  const matches = exact.length ? exact : atLevel.filter((section) => headingKey(section.text) === headingKey(text9));
   if (matches.length === 1) return { ok: true, section: matches[0] };
   return matches.length === 0 ? { ok: false, reason: "not-found", matches: all3 } : { ok: false, reason: "ambiguous", matches };
 }
@@ -44316,19 +44316,19 @@ function blocksOf(doc2) {
   return out;
 }
 __name(blocksOf, "blocksOf");
-function markdownOccurrences(text8, find, options = {}) {
+function markdownOccurrences(text9, find, options = {}) {
   if (!find) return [];
-  const skip = options.textOnly ? linkRanges(text8) : [];
+  const skip = options.textOnly ? linkRanges(text9) : [];
   const out = [];
-  let at = text8.indexOf(find);
+  let at = text9.indexOf(find);
   while (at >= 0) {
     const end = at + find.length;
     if (!skip.some(([from3, to]) => at < to && end > from3)) {
-      const start = text8.lastIndexOf("\n", at - 1) + 1;
-      const newline = text8.indexOf("\n", end);
-      out.push({ index: at, lines: text8.slice(start, newline === -1 ? text8.length : newline) });
+      const start = text9.lastIndexOf("\n", at - 1) + 1;
+      const newline = text9.indexOf("\n", end);
+      out.push({ index: at, lines: text9.slice(start, newline === -1 ? text9.length : newline) });
     }
-    at = text8.indexOf(find, end);
+    at = text9.indexOf(find, end);
   }
   return out;
 }
@@ -44346,9 +44346,9 @@ function linkRanges(markdown) {
     switch (node2.type) {
       case "link":
       case "linkReference": {
-        const text8 = node2.children.at(-1)?.position?.end.offset;
+        const text9 = node2.children.at(-1)?.position?.end.offset;
         const autolink2 = node2.type === "link" && markdown[from3] === "<";
-        out.push([autolink2 || text8 === void 0 ? from3 : text8, to]);
+        out.push([autolink2 || text9 === void 0 ? from3 : text9, to]);
         break;
       }
       case "image":
@@ -44568,7 +44568,7 @@ function stemTerm(term) {
   return out + stemmed.slice(used);
 }
 __name(stemTerm, "stemTerm");
-function tokenize(text8, options = {}) {
+function tokenize(text9, options = {}) {
   const stem = options.stem ?? true;
   const tokens = [];
   let term = "";
@@ -44578,17 +44578,17 @@ function tokenize(text8, options = {}) {
     term = "";
     start = -1;
   }, "flush");
-  for (let i = 0; i < text8.length; ) {
-    const code3 = text8.charCodeAt(i);
+  for (let i = 0; i < text9.length; ) {
+    const code3 = text9.charCodeAt(i);
     if (code3 < 128) {
       if (asciiTokenChar(code3)) {
         if (start === -1) start = i;
-        term += code3 <= 90 && code3 >= 65 ? String.fromCharCode(code3 + 32) : text8[i];
+        term += code3 <= 90 && code3 >= 65 ? String.fromCharCode(code3 + 32) : text9[i];
       } else flush(i);
       i++;
       continue;
     }
-    const cp = text8.codePointAt(i);
+    const cp = text9.codePointAt(i);
     const width = cp > 65535 ? 2 : 1;
     if (isSeparator(cp)) flush(i);
     else {
@@ -44597,7 +44597,7 @@ function tokenize(text8, options = {}) {
     }
     i += width;
   }
-  flush(text8.length);
+  flush(text9.length);
   return tokens;
 }
 __name(tokenize, "tokenize");
@@ -44660,12 +44660,12 @@ function parseQuery(input, options = {}) {
       clauses.push({ kind: "phrase", texts, ...extra });
       return;
     }
-    const text8 = texts[0];
+    const text9 = texts[0];
     const wantsPrefix = !part.negated && (starred || !part.quoted && typingLast && index3 === all3.length - 1);
     clauses.push({
       kind: "term",
-      text: text8,
-      prefix: wantsPrefix && text8.length >= MIN_PREFIX_LENGTH,
+      text: text9,
+      prefix: wantsPrefix && text9.length >= MIN_PREFIX_LENGTH,
       ...extra
     });
   });
@@ -44678,7 +44678,7 @@ function queryMatcher(query, column) {
   for (const clause of query.clauses) {
     if (clause.negated) continue;
     if (column !== void 0 && clause.column !== void 0 && clause.column !== column) continue;
-    if (clause.kind === "phrase") for (const text8 of clause.texts) exact.add(stemTerm(text8));
+    if (clause.kind === "phrase") for (const text9 of clause.texts) exact.add(stemTerm(text9));
     else {
       if (clause.prefix) prefixes.push(stemTerm(clause.text));
       else exact.add(stemTerm(clause.text));
@@ -44754,14 +44754,14 @@ __name(withCompletions, "withCompletions");
 var MATCH_START = "";
 var MATCH_END = "";
 var ELLIPSIS = "\u2026";
-function searchText(text8) {
-  return text8.includes(MATCH_START) || text8.includes(MATCH_END) ? text8.replaceAll(MATCH_START, " ").replaceAll(MATCH_END, " ") : text8;
+function searchText(text9) {
+  return text9.includes(MATCH_START) || text9.includes(MATCH_END) ? text9.replaceAll(MATCH_START, " ").replaceAll(MATCH_END, " ") : text9;
 }
 __name(searchText, "searchText");
 function snippet(raw, matches, size2 = 16) {
-  const text8 = searchText(raw);
-  const tokens = tokenize(text8);
-  if (tokens.length === 0) return text8.slice(0, 200);
+  const text9 = searchText(raw);
+  const tokens = tokenize(text9);
+  if (tokens.length === 0) return text9.slice(0, 200);
   const hits = tokens.map((token2) => matches(token2.term));
   let best = 0;
   let bestCount = -1;
@@ -44789,24 +44789,24 @@ function snippet(raw, matches, size2 = 16) {
   for (let i = start; i <= end; i++) {
     const token2 = tokens[i];
     if (!hits[i]) continue;
-    out += text8.slice(at, token2.start) + MATCH_START + text8.slice(token2.start, token2.end) + MATCH_END;
+    out += text9.slice(at, token2.start) + MATCH_START + text9.slice(token2.start, token2.end) + MATCH_END;
     at = token2.end;
   }
-  out += text8.slice(at, tokens[end].end);
+  out += text9.slice(at, tokens[end].end);
   if (end < tokens.length - 1) out += ELLIPSIS;
   return out;
 }
 __name(snippet, "snippet");
 function highlight(raw, matches) {
-  const text8 = searchText(raw);
+  const text9 = searchText(raw);
   let out = "";
   let at = 0;
-  for (const token2 of tokenize(text8)) {
+  for (const token2 of tokenize(text9)) {
     if (!matches(token2.term)) continue;
-    out += text8.slice(at, token2.start) + MATCH_START + text8.slice(token2.start, token2.end) + MATCH_END;
+    out += text9.slice(at, token2.start) + MATCH_START + text9.slice(token2.start, token2.end) + MATCH_END;
     at = token2.end;
   }
-  return out + text8.slice(at);
+  return out + text9.slice(at);
 }
 __name(highlight, "highlight");
 
@@ -44852,10 +44852,10 @@ function noteSections(doc2) {
   for (const block of doc2.content ?? []) {
     if (block.type === "heading") {
       const level = Number(block.attrs?.["level"] ?? 1);
-      const text8 = inlineText3(block);
+      const text9 = inlineText3(block);
       while (trail.length > 0 && trail.at(-1).level >= level) trail.pop();
-      trail.push({ level, text: text8 });
-      sections.push({ heading: text8, path: trail.map((entry) => entry.text), lines: [] });
+      trail.push({ level, text: text9 });
+      sections.push({ heading: text9, path: trail.map((entry) => entry.text), lines: [] });
       continue;
     }
     blockLines(block, sections.at(-1).lines);
@@ -44894,7 +44894,7 @@ function fuseHybrid(textHits, meaningHits, floor2) {
   const fused = reciprocalRankFusion([
     textHits.map((hit) => hit.id),
     meaningHits.map((hit) => hit.id)
-  ]).map(({ id: id2 }) => ({ id: id2, text: byText.get(id2), meaning: byMeaning.get(id2) })).filter(({ text: text8, meaning }) => text8 !== void 0 || (meaning?.score ?? -Infinity) >= floor2);
+  ]).map(({ id: id2 }) => ({ id: id2, text: byText.get(id2), meaning: byMeaning.get(id2) })).filter(({ text: text9, meaning }) => text9 !== void 0 || (meaning?.score ?? -Infinity) >= floor2);
   const inTitle = /* @__PURE__ */ __name((hit) => hit.text?.titleHighlighted?.includes(MATCH_START) ?? false, "inTitle");
   return [...fused.filter(inTitle), ...fused.filter((hit) => !inTitle(hit))];
 }
@@ -44949,28 +44949,28 @@ function setFrontmatterTag(doc2, raw, on, origin = null) {
 }
 __name(setFrontmatterTag, "setFrontmatterTag");
 function blockText(node2) {
-  let text8 = "";
+  let text9 = "";
   const runs = [];
   const children3 = [];
   for (const op of node2.children ?? []) {
     if (typeof op.insert === "string") {
-      runs.push({ start: text8.length, format: op.format ?? null });
-      text8 += isCode2(op.format) ? " ".repeat(op.insert.length) : op.insert;
+      runs.push({ start: text9.length, format: op.format ?? null });
+      text9 += isCode2(op.format) ? " ".repeat(op.insert.length) : op.insert;
     } else if (Array.isArray(op.insert)) {
       for (const child2 of op.insert) {
-        children3.push({ index: text8.length, node: child2 });
-        text8 += " ";
+        children3.push({ index: text9.length, node: child2 });
+        text9 += " ";
       }
     }
   }
-  return { text: text8, runs, children: children3 };
+  return { text: text9, runs, children: children3 };
 }
 __name(blockText, "blockText");
 function proseRuns(node2, out) {
   if (node2.name && CODE_BLOCKS.has(node2.name)) return;
-  const { text: text8, children: children3 } = blockText(node2);
+  const { text: text9, children: children3 } = blockText(node2);
   for (const child2 of children3) proseRuns(child2.node, out);
-  if (text8.trim()) out.push(text8);
+  if (text9.trim()) out.push(text9);
 }
 __name(proseRuns, "proseRuns");
 function bodyTags(doc2) {
@@ -45031,18 +45031,18 @@ function changeTagInDoc(doc2, change, origin = null) {
         });
       }
     }, "visit");
-    const renames = /* @__PURE__ */ __name((text8) => inlineTagEdits(text8, from3, to ?? from3, nested).map((edit2) => ({ ...edit2, after: "" })), "renames");
+    const renames = /* @__PURE__ */ __name((text9) => inlineTagEdits(text9, from3, to ?? from3, nested).map((edit2) => ({ ...edit2, after: "" })), "renames");
     visit4(doc2.get(NOTE_ROOT), void 0);
   }, origin);
   return removed.length + inline2.length > 0 ? { removed, added, inline: inline2 } : null;
 }
 __name(changeTagInDoc, "changeTagInDoc");
-function inlineTagRemovals(text8, tag, nested) {
-  return inlineTagRanges(text8).filter((range) => range.tag === tag || nested && range.tag.startsWith(`${tag}/`)).map((range) => ({
+function inlineTagRemovals(text9, tag, nested) {
+  return inlineTagRanges(text9).filter((range) => range.tag === tag || nested && range.tag.startsWith(`${tag}/`)).map((range) => ({
     index: range.index,
     length: 1,
     text: "",
-    after: text8.slice(range.index + 1, range.index + range.length)
+    after: text9.slice(range.index + 1, range.index + range.length)
   }));
 }
 __name(inlineTagRemovals, "inlineTagRemovals");
@@ -47141,12 +47141,12 @@ function textLines(node2, out) {
 }
 __name(textLines, "textLines");
 function textOf(node2) {
-  let text8 = "";
+  let text9 = "";
   for (const op of node2.children ?? []) {
-    if (typeof op.insert === "string") text8 += op.insert;
-    else if (Array.isArray(op.insert)) for (const child2 of op.insert) text8 += textOf(child2);
+    if (typeof op.insert === "string") text9 += op.insert;
+    else if (Array.isArray(op.insert)) for (const child2 of op.insert) text9 += textOf(child2);
   }
-  return text8;
+  return text9;
 }
 __name(textOf, "textOf");
 function emptyDoc() {
@@ -47232,8 +47232,8 @@ __name(ensureWriter, "ensureWriter");
 
 // ../../packages/git-notebook/src/sessions.ts
 var sessionKey = /* @__PURE__ */ __name((session) => `${session.client}\0${session.session}`, "sessionKey");
-var clean2 = /* @__PURE__ */ __name((text8, max2) => text8.replace(/[^A-Za-z0-9._:-]/g, "").slice(0, max2), "clean");
-var cleanClient = /* @__PURE__ */ __name((text8) => text8.replace(/["\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Agent", "cleanClient");
+var clean2 = /* @__PURE__ */ __name((text9, max2) => text9.replace(/[^A-Za-z0-9._:-]/g, "").slice(0, max2), "clean");
+var cleanClient = /* @__PURE__ */ __name((text9) => text9.replace(/["\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Agent", "cleanClient");
 function sessionTrailers(sessions) {
   return sessions.map((each) => {
     const id2 = clean2(each.session, 80) || "unknown";
@@ -47591,8 +47591,8 @@ var changedSince = /* @__PURE__ */ __name((message2) => ({
 }), "changedSince");
 function shownValue(value2) {
   if (value2 === null || value2 === void 0) return "its default";
-  const text8 = typeof value2 === "string" ? `\u201C${value2}\u201D` : JSON.stringify(value2);
-  return text8.length > 60 ? `${text8.slice(0, 57)}\u2026` : text8;
+  const text9 = typeof value2 === "string" ? `\u201C${value2}\u201D` : JSON.stringify(value2);
+  return text9.length > 60 ? `${text9.slice(0, 57)}\u2026` : text9;
 }
 __name(shownValue, "shownValue");
 var activityId = /* @__PURE__ */ __name((commit) => Number.parseInt(commit.slice(0, 13), 16), "activityId");
@@ -48720,11 +48720,11 @@ function dropOrphans(replica, log, unpushed) {
 }
 __name(dropOrphans, "dropOrphans");
 function base64(bytes) {
-  let text8 = "";
+  let text9 = "";
   for (let at = 0; at < bytes.length; at += 32768) {
-    text8 += String.fromCharCode(...bytes.subarray(at, at + 32768));
+    text9 += String.fromCharCode(...bytes.subarray(at, at + 32768));
   }
-  return btoa(text8);
+  return btoa(text9);
 }
 __name(base64, "base64");
 
@@ -50507,10 +50507,10 @@ async function notebookFileOf(call, place) {
   }
   const { content: content3 } = await file.json();
   try {
-    const text8 = new TextDecoder().decode(
+    const text9 = new TextDecoder().decode(
       Uint8Array.from(atob((content3 ?? "").replace(/\s/g, "")), (c) => c.charCodeAt(0))
     );
-    const info = JSON.parse(text8);
+    const info = JSON.parse(text9);
     if (typeof info.name !== "string" || typeof info.id !== "string") throw new Error("fields");
     return { name: info.name, id: info.id };
   } catch {
@@ -50543,7 +50543,7 @@ __name(makeNotebookFile, "makeNotebookFile");
 // src/github-auth.ts
 var REFRESH_BEFORE_MS = 5 * 6e4;
 var base64url2 = /* @__PURE__ */ __name((bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), "base64url");
-var textUrl = /* @__PURE__ */ __name((text8) => base64url2(new TextEncoder().encode(text8)), "textUrl");
+var textUrl = /* @__PURE__ */ __name((text9) => base64url2(new TextEncoder().encode(text9)), "textUrl");
 function derLength(length3) {
   if (length3 < 128) return [length3];
   const bytes = [];
@@ -50662,9 +50662,9 @@ var AppTokens = class {
       );
     }
     if (response.status !== 200) {
-      const text8 = await response.text().catch(() => "");
+      const text9 = await response.text().catch(() => "");
       throw new Error(
-        `GitHub would not say where the App is installed on ${repository} (${response.status}): ${text8.slice(0, 300)}`
+        `GitHub would not say where the App is installed on ${repository} (${response.status}): ${text9.slice(0, 300)}`
       );
     }
     const id2 = String((await response.json()).id);
@@ -50687,9 +50687,9 @@ var AppTokens = class {
     );
     if (response.status !== 201) {
       this.installations.delete(repository);
-      const text8 = await response.text().catch(() => "");
+      const text9 = await response.text().catch(() => "");
       throw new Error(
-        `GitHub refused the App's installation token for ${repository} (${response.status}): ${text8.slice(0, 300)}`
+        `GitHub refused the App's installation token for ${repository} (${response.status}): ${text9.slice(0, 300)}`
       );
     }
     const data = await response.json();
@@ -51415,11 +51415,11 @@ __name(themeVariables, "themeVariables");
 var APP_CSS = "/* apps/web/src/shell/base.css */\n/*\n * Tokens (plan #style). The theme (T28: packages/ui/src/theme) sets every\n * colour, the fonts and the editor width on <html> (`--pm-bg`, `--pm-fg`,\n * `--pm-accent`\u2026, see COLOUR_TOKENS) along with `data-mode` (light or dark).\n * Everything here is derived from those with color-mix, so each theme gets\n * the same hover, pressed, focus, soft and shadow states. Stylesheets never\n * write a colour literally (stylelint, A244).\n */\n:root {\n  color-scheme: light dark;\n  /* The note's status bar (A505): toasts float above it. */\n  --status-bar-height: 1.8rem;\n  --pm-hover: color-mix(in oklab, var(--pm-fg) 6%, transparent);\n  --pm-code-bg: color-mix(in oklab, var(--pm-bg), var(--pm-fg) 6%);\n  --pm-focus: color-mix(in oklab, var(--pm-accent) 70%, var(--pm-fg));\n  --pm-active: color-mix(in oklab, var(--pm-fg) 9%, transparent);\n  --pm-drop: color-mix(in oklab, var(--pm-accent) 14%, transparent);\n  --pm-radius: 0;\n  --pm-scrim: color-mix(in oklab, var(--pm-shadow-color) 28%, transparent);\n  --pm-shadow: 0 12px 40px color-mix(in oklab, var(--pm-shadow-color) 22%, transparent);\n  --pm-accent-soft: color-mix(in oklab, var(--pm-accent) 14%, transparent);\n  --pm-accent-line: color-mix(in oklab, var(--pm-accent) 45%, transparent);\n  /* Agent edits (T24): a colour of their own, apart from the accent and the user's selection. */\n  --pm-agent-soft: color-mix(in oklab, var(--pm-agent) 22%, transparent);\n  /* T36: the fidelity pass (A182). Derived colours, after the prototype's. */\n  --pm-border-strong: color-mix(in oklab, var(--pm-border), var(--pm-fg) 15%);\n  --pm-border-soft: color-mix(in oklab, var(--pm-border), var(--pm-bg) 45%);\n  --pm-danger-soft: color-mix(in oklab, var(--pm-danger) 12%, transparent);\n  --pm-accent-softer: color-mix(in oklab, var(--pm-accent) 8%, transparent);\n  --pm-ring: 0 0 0 3px color-mix(in oklab, var(--pm-accent) 18%, transparent);\n  --pm-shadow-1: 0 1px 2px color-mix(in oklab, var(--pm-shadow-color) 8%, transparent);\n  /* Shape. */\n  --pm-radius-sm: 0;\n  --pm-radius-lg: 0;\n  --pm-radius-xl: 0;\n  --pm-radius-sheet: 0;\n  /* Controls: buttons and fields, and the touch size on phones (44 px, A183). */\n  --pm-control: 2rem;\n  --pm-control-sm: 1.75rem;\n  --pm-hit: 2.75rem;\n  --pm-bar: 3.5rem;\n  --pm-ease: cubic-bezier(0.2, 0.7, 0.2, 1);\n  --pm-fast: 120ms;\n  --pm-medium: 200ms;\n}\n\n/* Shadows read heavier on dark surfaces. */\n:root[data-mode='dark'] {\n  --pm-shadow-1: 0 1px 2px color-mix(in oklab, var(--pm-shadow-color) 30%, transparent);\n}\n\nbody {\n  margin: 0;\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n  font-family: var(--pm-font);\n  /* Text that names no role of its own is running text (type.css, A1561). */\n  font-size: var(--pm-text-body);\n  -webkit-font-smoothing: antialiased;\n  -webkit-tap-highlight-color: transparent;\n}\n\na {\n  color: var(--pm-link, var(--pm-accent));\n}\n\n.app-shell {\n  max-width: 40rem;\n  margin: 0 auto;\n  padding: max(3rem, env(safe-area-inset-top)) 1rem 3rem;\n}\n\n.app-shell h1 {\n  margin: 0 0 0.5rem;\n  font-size: var(--pm-text-page-title);\n  letter-spacing: -0.01em;\n}\n\n.app-shell p {\n  color: var(--pm-muted);\n  margin: 0;\n}\n\n/* A section's sub-headings, one step below its title in every section (T39 pass 2). */\n.settings h3,\n.settings-section h3 {\n  margin: 2rem 0 0.5rem;\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n}\n\n/*\n * Devices' too, past its empty status line: its first sub-heading sat 32px under the title,\n * Status's 20px (A988).\n */\n.settings h2 + h3,\n.settings h2 + p:empty + h3,\n.settings-section h2 + h3 {\n  margin-top: 1.25rem;\n}\n\n.settings p {\n  margin: 0.25rem 0 0.75rem;\n}\n\n.list {\n  margin: 0 0 1rem;\n  padding: 0;\n  overflow: hidden;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  list-style: none;\n}\n\n.list:empty {\n  display: none;\n}\n\n.list li {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  min-height: 3.25rem;\n  padding: 0.5rem 0.75rem;\n  border-bottom: 1px solid var(--pm-border-soft);\n  font-size: var(--pm-text-item);\n}\n\n.list li:last-child {\n  border-bottom: 0;\n}\n\n.list small {\n  color: var(--pm-muted);\n}\n\n.row {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.5rem;\n  align-items: center;\n}\n\n.secret {\n  margin: 1rem 0;\n  padding: 0.85rem 1rem;\n  border: 1px solid var(--pm-accent-line);\n  border-radius: 0;\n  background: var(--pm-accent-softer);\n}\n\n.secret code {\n  display: block;\n  margin: 0.5rem 0 0.75rem;\n  padding: 0.5rem 0.65rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-code);\n  overflow-wrap: anywhere;\n}\n\n.error {\n  color: var(--pm-danger);\n}\n\n/* apps/web/src/shell/sr-only.css */\n/*\n * Read only by a screen reader, never shown: the one rule, for the app (styles.css), the graph\n * (graph.css, which Android's graph page loads too) and the editor's symbols label.\n */\n.sr-only,\n.pm-symbols-label {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  overflow: hidden;\n  clip-path: inset(50%);\n  white-space: nowrap;\n}\n\n/* apps/web/src/shell/type.css */\n/*\n * Type (A1561): one scale, and the roles every screen's text takes from it. A stylesheet never\n * writes a font size, weight or line height itself (stylelint, scripts/stylelint-type.mjs): it\n * names the role its text plays (`--pm-text-help`, or the `t-help` class), or for a one-off\n * (a glyph, a miniature) a step of the scale. So a note under a setting is the same size as\n * every other note under a setting, and a child is never larger than its parent's heading.\n *\n * The note's own text (its title, headings, code, the margin's symbols) has a scale of its own\n * at the end, relative to the Note Font Size (A944); it is the note's typography, not chrome.\n */\n:root {\n  /* The scale: the prototype's 11.5, 13, 14 and 16 px (A182), and a step or two either side. */\n  --pm-text-2xs: 0.65rem; /* 10.4 px */\n  --pm-text-xs: 0.72rem; /* 11.5 px */\n  --pm-text-sm: 0.8125rem; /* 13 px */\n  --pm-text-md: 0.875rem; /* 14 px */\n  --pm-text-lg: 1rem; /* 16 px */\n  --pm-text-xl: 1.125rem; /* 18 px */\n  --pm-text-2xl: 1.25rem; /* 20 px */\n  --pm-text-3xl: 1.5rem; /* 24 px */\n  --pm-text-4xl: 1.75rem; /* 28 px */\n  --pm-text-5xl: 2rem; /* 32 px */\n  --pm-weight-regular: 400;\n  --pm-weight-medium: 500;\n  --pm-weight-semibold: 600;\n  --pm-weight-bold: 700;\n  --pm-leading-none: 1;\n  --pm-leading-tight: 1.25;\n  --pm-leading-snug: 1.4;\n  --pm-leading-relaxed: 1.5;\n\n  /*\n   * The roles, largest first. Each has a size, a weight and a line height (`normal` where the\n   * text sits in a row whose height is set elsewhere), and a colour where the role has one.\n   */\n  /* A page's title: Settings, Trash, Tags, the welcome. */\n  --pm-text-page-title: var(--pm-text-5xl);\n  --pm-weight-page-title: var(--pm-weight-bold);\n  --pm-leading-page-title: var(--pm-leading-tight);\n  /* The page's title again, small, in a bar pinned over the page once it scrolls. */\n  --pm-text-bar-title: var(--pm-text-xl);\n  --pm-weight-bar-title: var(--pm-weight-bold);\n  --pm-leading-bar-title: var(--pm-leading-tight);\n  /* A section of a page: a Settings page's own title (Appearance, Sidebar\u2026). */\n  --pm-text-section-head: var(--pm-text-xl);\n  --pm-weight-section-head: var(--pm-weight-bold);\n  --pm-leading-section-head: var(--pm-leading-tight);\n  /* A group within a section (Shortcuts, Sections), a card's title. */\n  --pm-text-group-head: var(--pm-text-lg);\n  --pm-weight-group-head: var(--pm-weight-semibold);\n  --pm-leading-group-head: var(--pm-leading-tight);\n  /* A dialog's or a sheet's title. */\n  --pm-text-dialog-title: var(--pm-text-lg);\n  --pm-weight-dialog-title: var(--pm-weight-semibold);\n  --pm-leading-dialog-title: var(--pm-leading-tight);\n  /* Running text: a page's or a dialog's paragraphs. */\n  --pm-text-body: var(--pm-text-md);\n  --pm-weight-body: var(--pm-weight-regular);\n  --pm-leading-body: var(--pm-leading-relaxed);\n  /* A setting's or a field's name. */\n  --pm-text-row-label: var(--pm-text-sm);\n  --pm-weight-row-label: var(--pm-weight-semibold);\n  --pm-leading-row-label: normal;\n  /* A thing you pick or press: a menu item, a button, a list or table row, a tab, a toast. */\n  --pm-text-item: var(--pm-text-sm);\n  --pm-weight-item: var(--pm-weight-regular);\n  --pm-leading-item: normal;\n  /* A row of the sidebar: its notes, folders, tags and shortcuts. */\n  --pm-text-sidebar-item: var(--pm-text-sm);\n  /* What you type into: fields and selects. */\n  --pm-text-field: var(--pm-text-sm);\n  /* What a row, a group or a panel means: a setting's help, a note under a form, a hint. */\n  --pm-text-help: var(--pm-text-xs);\n  --pm-weight-help: var(--pm-weight-regular);\n  --pm-leading-help: var(--pm-leading-snug);\n  --pm-color-help: var(--pm-muted);\n  /* About a thing, beside or under it: a time, a count, a path, a status, a caption. */\n  --pm-text-meta: var(--pm-text-xs);\n  --pm-weight-meta: var(--pm-weight-regular);\n  --pm-leading-meta: normal;\n  --pm-color-meta: var(--pm-muted);\n  /* A list's heading over its items: a sidebar section, a menu's group, a panel's heading. */\n  --pm-text-list-head: var(--pm-text-xs);\n  --pm-weight-list-head: var(--pm-weight-semibold);\n  --pm-leading-list-head: normal;\n  --pm-color-list-head: var(--pm-muted);\n  /* A chip, a key cap, a scope marker. */\n  --pm-text-badge: var(--pm-text-xs);\n  --pm-weight-badge: var(--pm-weight-semibold);\n  --pm-leading-badge: normal;\n  /* A count on a tab or an icon, and the text of a miniature. */\n  --pm-text-micro: var(--pm-text-2xs);\n  --pm-weight-micro: var(--pm-weight-semibold);\n  /* A tooltip. */\n  --pm-text-tooltip: var(--pm-text-xs);\n  --pm-weight-tooltip: var(--pm-weight-medium);\n  --pm-leading-tooltip: var(--pm-leading-snug);\n  /* Code and other monospaced text in the chrome: a diff, a source, a command. */\n  --pm-text-code: var(--pm-text-sm);\n  --pm-leading-code: var(--pm-leading-relaxed);\n  /* Code inside a line of chrome text. */\n  --pm-text-code-inline: 0.85em;\n  /* A code to read out or type somewhere else (GitHub's device code). */\n  --pm-text-display: var(--pm-text-4xl);\n  --pm-weight-display: var(--pm-weight-semibold);\n  /* A notebook badge's letter, as a share of its square (badge.css). */\n  --pm-badge-glyph-ratio: 0.62;\n\n  /*\n   * The note's own scale, from the Note Font Size (A944): the title a step above a first\n   * heading (A554), headings in em of the text, code a little smaller than it.\n   */\n  --pm-note-text-size: var(--pm-note-size, 16px);\n  --pm-note-leading: 1.7;\n  --pm-note-title-size: calc(var(--pm-note-size, 16px) * 1.9);\n  --pm-note-title-weight: var(--pm-weight-bold);\n  --pm-note-title-leading: 1.2;\n  --pm-note-h1-size: 1.6em;\n  --pm-note-h2-size: 1.28em;\n  --pm-note-h3-size: 1.07em;\n  --pm-note-heading-leading: 1.3;\n  --pm-note-code-size: 0.86em;\n  --pm-note-code-leading: 1.55;\n  /* A callout's type and title, in the interface font. */\n  --pm-note-callout-type-size: 0.92rem;\n  --pm-note-callout-title-size: 0.95rem;\n  /*\n   * The gutter's symbols (A1680): one size on every line, a little under the note's text, so\n   * the gutter's three slots hold a heading's too; their line height is the line's own, so they\n   * sit level with its text. Their \"+N\" in em of them.\n   */\n  --pm-note-symbol-size: calc(var(--pm-note-size, 16px) * 0.9);\n  --pm-note-symbol-leading: 1lh;\n  --pm-note-symbol-more-size: 0.7em;\n  --pm-note-symbol-badge-size: 0.6em;\n  /* A gutter slot in em of the note's text: a glyph's 1.1em and its gap, an emoji's width. */\n  --pm-note-symbol-slot: 1.125em;\n  /* The widget's padding and the gap it keeps from the text. */\n  --pm-note-symbol-gutter-gap: calc(0.2em + 0.3rem);\n  /* An agent's name on its edit. */\n  --pm-note-agent-label-size: 0.7em;\n  /* Appearance's preview of a note, a little under the note's own sizes. */\n  --pm-note-preview-title-size: calc(var(--pm-note-size, 16px) * 1.15);\n  --pm-note-preview-text-size: calc(var(--pm-note-size, 16px) * 0.875);\n  --pm-note-preview-code-size: calc(var(--pm-note-size, 16px) * 0.85);\n}\n\n/* Phones: titles a step smaller, and the note's title a little under the desktop's (A554). */\n@media (max-width: 700px) {\n  :root {\n    --pm-text-page-title: var(--pm-text-3xl);\n    --pm-note-title-size: calc(var(--pm-note-size, 16px) * 1.85);\n  }\n}\n\n/* Touch: the sidebar's rows a step larger, and fields at 16 px so iOS never zooms into them. */\n@media (max-width: 700px), (pointer: coarse) {\n  :root {\n    --pm-text-sidebar-item: var(--pm-text-md);\n    --pm-text-field: var(--pm-text-lg);\n  }\n}\n\n/*\n * The roles as classes, for an element whose stylesheet has nothing else to say about it\n * (`<p className=\"t-help\">`). Each sets the role's size, weight, line height and colour.\n */\n.t-page-title {\n  font-size: var(--pm-text-page-title);\n  font-weight: var(--pm-weight-page-title);\n  line-height: var(--pm-leading-page-title);\n}\n\n.t-bar-title {\n  font-size: var(--pm-text-bar-title);\n  font-weight: var(--pm-weight-bar-title);\n  line-height: var(--pm-leading-bar-title);\n}\n\n.t-section-head {\n  font-size: var(--pm-text-section-head);\n  font-weight: var(--pm-weight-section-head);\n  line-height: var(--pm-leading-section-head);\n}\n\n.t-group-head {\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n  line-height: var(--pm-leading-group-head);\n}\n\n.t-dialog-title {\n  font-size: var(--pm-text-dialog-title);\n  font-weight: var(--pm-weight-dialog-title);\n  line-height: var(--pm-leading-dialog-title);\n}\n\n.t-body {\n  font-size: var(--pm-text-body);\n  font-weight: var(--pm-weight-body);\n  line-height: var(--pm-leading-body);\n}\n\n.t-row-label {\n  font-size: var(--pm-text-row-label);\n  font-weight: var(--pm-weight-row-label);\n  line-height: var(--pm-leading-row-label);\n}\n\n.t-item {\n  font-size: var(--pm-text-item);\n  font-weight: var(--pm-weight-item);\n  line-height: var(--pm-leading-item);\n}\n\n.t-help {\n  color: var(--pm-color-help);\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-help);\n  line-height: var(--pm-leading-help);\n}\n\n.t-meta {\n  color: var(--pm-color-meta);\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-meta);\n  line-height: var(--pm-leading-meta);\n}\n\n.t-list-head {\n  color: var(--pm-color-list-head);\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n  line-height: var(--pm-leading-list-head);\n}\n\n.t-badge {\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-badge);\n  line-height: var(--pm-leading-badge);\n}\n\n.t-code {\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-code);\n  line-height: var(--pm-leading-code);\n}\n\n/* apps/web/src/shell/shell.css */\n/* Notes shell (T6): sidebar with the note list, and the open note. Loosely after prototype/. */\n.notes-app {\n  display: grid;\n  /* The sidebar's width, dragged by its edge (A1122): set on the element, 17rem until then. */\n  grid-template-columns: var(--pm-sidebar-width, 17rem) minmax(0, 1fr);\n  height: 100vh;\n  height: 100dvh;\n}\n\n/*\n * The page is a column the window's height (the T39 review, T41): whatever sits above the\n * notes (the \"Sign in again\" banner) takes its own height and the notes take the rest, so the\n * page never scrolls as a whole. Other screens (Settings pages, sign-in approval) keep their\n * own height and the page scrolls past it as before.\n */\n#root {\n  display: flex;\n  flex-direction: column;\n  height: 100vh;\n  height: 100dvh;\n}\n\n#root > .notes-app {\n  flex: 1 1 0;\n  min-height: 0;\n  height: auto;\n}\n\n#root > .app-shell,\n#root > .settings-shell {\n  box-sizing: border-box;\n  width: 100%;\n}\n\n/*\n * A window with none of the app in it yet (the wait for the notebooks, the first run; FirstRun.tsx):\n * what it shows scrolls in `.window-bare`, under `.window-drag`, a strip across the window's top\n * that drags it with the compact title bar (Ryan's review of #192, finding 1). Without that title\n * bar the strip takes no room.\n */\n#root > .window-drag {\n  display: none;\n}\n\n:root[data-titlebar='compact'] #root > .window-drag {\n  display: block;\n  flex: none;\n  height: var(--pm-titlebar-row);\n}\n\n#root > .window-bare {\n  flex: 1 1 0;\n  min-height: 0;\n  overflow-y: auto;\n}\n\n.window-bare > .app-shell {\n  box-sizing: border-box;\n}\n\n.sidebar {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  min-height: 0;\n  background: var(--pm-sidebar);\n  border-right: 1px solid var(--pm-border);\n}\n\n.sb-head {\n  display: flex;\n  align-items: center;\n  gap: 0.25rem;\n  padding: 0.75rem 0.5rem 0.4rem 0.875rem;\n}\n\n.brand {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: 0.5rem;\n  min-width: 0;\n  margin: 0;\n  color: var(--pm-fg);\n  font-size: var(--pm-text-md);\n  font-weight: var(--pm-weight-semibold);\n  letter-spacing: -0.01em;\n}\n\n/* The logo (A402): its light tile, or its dark one in dark mode (data-mode, else the system's). */\n.brand-mark {\n  display: flex;\n  flex: none;\n}\n\n.brand-mark > img {\n  display: block;\n}\n\n.brand-mark > .brand-mark-dark,\n:root[data-mode='dark'] .brand-mark > .brand-mark-light {\n  display: none;\n}\n\n:root[data-mode='dark'] .brand-mark > .brand-mark-dark {\n  display: block;\n}\n\n@media (prefers-color-scheme: dark) {\n  :root:not([data-mode]) .brand-mark > .brand-mark-light {\n    display: none;\n  }\n\n  :root:not([data-mode]) .brand-mark > .brand-mark-dark {\n    display: block;\n  }\n}\n\n/* Only in the phone's drawer (below); the specificity outranks .icon-btn's display. */\n.sb-head .drawer-close {\n  display: none;\n}\n\n.sb-actions {\n  display: grid;\n  gap: 1px;\n  padding: 0.25rem 0.5rem 0.5rem;\n}\n\n/*\n * New Note, then Search, Today, This Week, Graph, Notebooks and Commands, and \u22EF at the end: one\n * row of icons (T51, A932; T52; T53). The icons give up a little width rather than wrap: with\n * no `min-width` the row, a grid item, kept its icons' full widths and ran past the sidebar's\n * edge, cutting \u22EF off (T53 pass).\n */\n.sb-shortcuts {\n  display: flex;\n  min-width: 0;\n  gap: 2px;\n}\n\n.sb-shortcuts .sb-shortcut:not(.new-note) {\n  flex: 0 1 var(--pm-control);\n  min-width: 1.5rem;\n}\n\n/* New Note leads the row in the accent's fill, as the primary button did (T52). */\n.sb-shortcut.new-note {\n  margin-inline-end: 0.3rem;\n  background: var(--pm-accent);\n  color: var(--pm-on-accent);\n}\n\n.sb-shortcut.new-note:hover:not(:disabled) {\n  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 12%);\n  color: var(--pm-on-accent);\n}\n\n.sb-shortcut.new-note:active:not(:disabled) {\n  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 20%);\n  color: var(--pm-on-accent);\n}\n\n.sb-shortcut[aria-current='page'],\n.sb-foot .icon-btn[aria-current='page'] {\n  background: var(--pm-active);\n  color: var(--pm-fg);\n}\n\n/* Back and Forward at the start of the sidebar's head, the window's first row (T51, A943). */\n.history-nav {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 2px;\n}\n\n/*\n * Back and Forward as one compact pair (T52): two half-width buttons on one quiet chip, a hairline\n * between them, each still 28 px tall with its own hover, focus ring and disabled state.\n */\n.history-pair {\n  display: inline-flex;\n  flex: none;\n  height: var(--pm-control-sm);\n  border-radius: 0;\n  background: color-mix(in oklab, var(--pm-fg) 5%, transparent);\n}\n\n.history-pair .history-half {\n  position: relative;\n  width: 1.375rem;\n  height: 100%;\n  border-radius: 0;\n}\n\n.history-pair .history-half:first-child {\n  border-radius: 0;\n}\n\n.history-pair .history-half:last-child {\n  border-radius: 0;\n}\n\n.history-pair .history-half + .history-half::before {\n  position: absolute;\n  top: 25%;\n  bottom: 25%;\n  left: 0;\n  width: 1px;\n  background: var(--pm-border);\n  content: '';\n}\n\n/* The ring above the other half. */\n.history-pair .history-half:focus-visible {\n  z-index: 1;\n}\n\n@media (max-width: 700px), (pointer: coarse) {\n  .history-pair {\n    height: var(--pm-hit);\n  }\n\n  .history-pair .history-half {\n    width: 2.25rem;\n    height: 100%;\n  }\n}\n\n/*\n * Buttons (T36): one height, radius and set of states, light and dark. Border-box, so a link\n * drawn as a button is the height of a real one, not 2px taller (A988).\n */\n.btn {\n  display: inline-flex;\n  flex: none;\n  box-sizing: border-box;\n  align-items: center;\n  justify-content: center;\n  gap: 0.4rem;\n  height: var(--pm-control);\n  padding: 0 0.75rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  box-shadow: var(--pm-shadow-1);\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-item);\n  font-weight: var(--pm-weight-medium);\n  white-space: nowrap;\n  text-decoration: none;\n  cursor: pointer;\n  transition:\n    background var(--pm-fast),\n    border-color var(--pm-fast),\n    color var(--pm-fast);\n}\n\n.btn:hover {\n  border-color: var(--pm-border-strong);\n}\n\n.btn:active {\n  background: color-mix(in oklab, var(--pm-raised), var(--pm-fg) 6%);\n}\n\n.btn:disabled,\n.icon-btn:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n\n.btn.primary {\n  border-color: var(--pm-accent);\n  background: var(--pm-accent);\n  color: var(--pm-on-accent);\n}\n\n.btn.primary:hover:not(:disabled) {\n  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 12%);\n}\n\n.btn.danger {\n  color: var(--pm-danger);\n}\n\n.btn.danger:hover:not(:disabled) {\n  border-color: color-mix(in oklab, var(--pm-danger) 45%, transparent);\n  background: var(--pm-danger-soft);\n}\n\n/* Solid red: an action that deletes (Delete Model\u2026, a confirm's Delete; A1595). */\n.btn.danger-fill {\n  border-color: var(--pm-danger);\n  background: var(--pm-danger);\n  color: var(--pm-on-accent);\n}\n\n.btn.danger-fill:hover:not(:disabled) {\n  border-color: color-mix(in oklab, var(--pm-danger), var(--pm-fg) 12%);\n  background: color-mix(in oklab, var(--pm-danger), var(--pm-fg) 12%);\n}\n\n.btn kbd {\n  font-family: var(--pm-font);\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-medium);\n  line-height: var(--pm-leading-none);\n  opacity: 0.8;\n}\n\n/* On the accent, a key is outlined in the button's own text colour (4.5:1, not faded). */\n.btn.primary .keys kbd {\n  border-color: color-mix(in oklab, var(--pm-on-accent) 45%, transparent);\n  background: transparent;\n  color: var(--pm-on-accent);\n  opacity: 1;\n}\n\n.btn .i,\n.icon-btn .i,\n.sb-item .i,\n.menu-item .i {\n  flex: none;\n}\n\n:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 1px;\n}\n\n/* Sidebar rows (T36, after the prototype): an icon, a label, and keys on hover or focus. */\n.sb-item {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  width: 100%;\n  min-height: var(--pm-control-sm);\n  padding: 0 0.5rem;\n  border: 0;\n  border-radius: 0;\n  background: none;\n  color: var(--pm-muted);\n  font: inherit;\n  font-size: var(--pm-text-sidebar-item);\n  text-align: left;\n  text-decoration: none;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.sb-item:hover {\n  background: var(--pm-hover);\n  color: var(--pm-fg);\n}\n\n.sb-item:focus-visible {\n  outline-offset: -2px;\n}\n\n.sb-item[aria-current='page'] {\n  background: var(--pm-active);\n  color: var(--pm-fg);\n  font-weight: var(--pm-weight-medium);\n}\n\n.sb-item .label {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n\n.sb-list {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-height: 0;\n  overflow-y: auto;\n  padding: 0;\n}\n\n.list-empty {\n  margin: 0.5rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n}\n\n.note-list {\n  list-style: none;\n  margin: 0;\n  padding: 0;\n}\n\n/* apps/web/src/shell/controls.css */\n/*\n * The note's header (T36): the note's folders, then its actions, after the prototype's editor bar.\n * Its end padding is the tab strip's (links.css), so the last action sits over the strip's icons,\n * on one column (A988). In the sidebar's colour, so the title bar reads apart from the text in\n * every theme, light and dark (PEN-135 item 7).\n */\n.note-top {\n  position: sticky;\n  top: 0;\n  z-index: 2;\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  height: 3rem;\n  padding: 0 0.3rem 0 1rem;\n  border-bottom: 1px solid var(--pm-border-soft);\n  background: var(--pm-sidebar);\n}\n\n/*\n * Beside the rail, Back, Forward and the pin start the note's title bar (PEN-135 item 6), flush\n * and as tall as the row, as in the sidebar's head (A1135): from the rail's edge, or after the\n * traffic lights' room in the Mac app, a hairline either side.\n */\n.note-top:has(> .note-top-lead) {\n  padding-left: 0;\n}\n\n.note-top-lead {\n  display: flex;\n  flex: none;\n  align-self: stretch;\n  border-right: 1px solid var(--pm-border-soft);\n}\n\n.note-top-lead .history-nav {\n  align-self: stretch;\n}\n\n.note-top-lead .history-pair {\n  height: 100%;\n  background: none;\n}\n\n.note-top-lead .history-pair .history-half {\n  width: 2rem;\n}\n\n.note-top-lead .history-half + .history-half::before {\n  top: 0;\n  bottom: 0;\n  background: var(--pm-border-soft);\n}\n\n.note-top-lead > .icon-btn {\n  width: 2.5rem;\n  height: 100%;\n  border-left: 1px solid var(--pm-border-soft);\n}\n\n.note-top-lead + .crumbs {\n  margin-left: 0.5rem;\n}\n\n.crumbs {\n  flex: 1;\n  min-width: 0;\n}\n\n.crumbs ol {\n  display: flex;\n  align-items: center;\n  margin: 0;\n  padding: 0;\n  overflow: hidden;\n  list-style: none;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n  white-space: nowrap;\n}\n\n.crumbs li {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.3rem;\n  margin-right: 0.3rem;\n}\n\n.crumbs li .i {\n  opacity: 0.6;\n}\n\n.crumbs li.crumb-notebook .i:first-child {\n  opacity: 1;\n  color: var(--pm-accent);\n}\n\n.crumbs li[aria-current='page'] {\n  flex: 0 1 auto;\n  min-width: 0;\n  display: block;\n  overflow: hidden;\n  color: var(--pm-fg);\n  text-overflow: ellipsis;\n}\n\n.note-actions {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 2px;\n}\n\n.note-top .sep {\n  width: 1px;\n  height: 1.1rem;\n  margin: 0 0.3rem;\n  background: var(--pm-border-strong);\n}\n\n/* Pressed is the accent's tint, so an open panel or the source view reads at a glance. */\n.note-actions .icon-btn[aria-pressed='true'] {\n  background: var(--pm-accent-soft);\n  color: var(--pm-accent);\n}\n\n.btn.quiet {\n  height: var(--pm-control-sm);\n  padding: 0 0.6rem;\n  border-color: transparent;\n  background: transparent;\n  box-shadow: none;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n}\n\n.btn.quiet:hover:not(:disabled) {\n  background: var(--pm-hover);\n  color: var(--pm-fg);\n}\n\n/* A quiet destructive action (Delete for good) is red too, without a fill. */\n.btn.quiet.danger,\n.btn.quiet.danger:hover:not(:disabled) {\n  color: var(--pm-danger);\n}\n\n/*\n * Beside a full button (Cancel by Save, Delete for Good by Restore) a quiet one is as tall, so\n * its hover box is not 4px shorter than its neighbour; as are a symbol's icon buttons, in a row\n * of full-height controls (A988). A minimum, so touch keeps its 44px.\n */\n:is(.capture, .feedback-dlg, .trash, .settings-content)\n  .btn.quiet:is(.btn:not(.quiet) ~ *, :has(~ .btn:not(.quiet))),\n.symbol-actions .btn.quiet {\n  min-height: var(--pm-control);\n}\n\n/* The note header's Copy menu (T15). */\n.menu-anchor {\n  position: relative;\n}\n\n.menu {\n  position: absolute;\n  top: calc(100% + 0.25rem);\n  right: 0;\n  z-index: 40;\n  display: flex;\n  flex-direction: column;\n  min-width: 14rem;\n  padding: 0.25rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  box-shadow: var(--pm-popover-shadow);\n  animation: pm-rise var(--pm-medium) var(--pm-ease);\n}\n\n.menu-item {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  min-height: var(--pm-control);\n  padding: 0 0.6rem;\n  border: 0;\n  border-radius: 0;\n  background: transparent;\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-item);\n  text-align: left;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.menu-item .i {\n  color: var(--pm-muted);\n}\n\n.menu-item:hover,\n.menu-item:focus {\n  outline: none;\n  background: var(--pm-hover);\n}\n\n.menu-item:focus-visible {\n  box-shadow: inset 0 0 0 2px var(--pm-focus);\n}\n\n.menu-item.danger,\n.menu-item.danger .i {\n  color: var(--pm-danger);\n}\n\n/* The tree's context menu (A570): fixed at the pointer, not under a button. */\n.menu.context-menu {\n  position: fixed;\n  right: auto;\n  z-index: 60;\n}\n\n/* The notes a context menu acts on (review S1): named above its items. */\n.menu-caption {\n  max-width: 18rem;\n  margin: 0;\n  padding: 0.3rem 0.6rem 0.4rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  overflow-wrap: anywhere;\n}\n\n/* Selected notes in the tree (A570), and folders picked with them (T68, #230). */\n.tree-row.note-row[aria-selected='true'],\n.tree-row.folder-row[data-picked] {\n  background: var(--pm-accent-soft);\n}\n\n/* The note's actions menu (A575): label, then the command's keys, then On for a toggle. */\n.menu-item .menu-label {\n  flex: 1;\n}\n\n.menu-keys {\n  display: inline-flex;\n  margin-left: 1rem;\n  color: var(--pm-muted);\n}\n\n.menu[data-sheet] .menu-keys {\n  display: none;\n}\n\n.menu-item[aria-checked='true']::after {\n  margin-left: auto;\n  padding-left: 1rem;\n  color: var(--pm-accent);\n  content: 'On';\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-badge);\n}\n\n/*\n * A menu with toggles keeps a column for On at the end of every item, empty when off, so the\n * keys line up whether an item is on or not; On used to push its row's keys left (A988).\n */\n.menu:has(> .menu-item[role='menuitemcheckbox']) > .menu-item::after {\n  flex: none;\n  box-sizing: border-box;\n  width: 2.25rem;\n  margin-left: 0;\n  padding-left: 1rem;\n  text-align: right;\n}\n\n.menu:has(> .menu-item[role='menuitemcheckbox']) > .menu-item:not([aria-checked='true'])::after {\n  content: '';\n}\n\n/* A choice (the sort order, T52): a check before the one in use, not On after it. */\n.menu-item[role='menuitemradio'][aria-checked='true']::after {\n  content: none;\n}\n\n.menu-check {\n  display: inline-grid;\n  flex: none;\n  place-items: center;\n  width: 1rem;\n}\n\n.menu-check .i {\n  color: var(--pm-accent);\n}\n\n.menu-sep {\n  height: 1px;\n  margin: 0.3rem 0.5rem;\n  background: var(--pm-border);\n}\n\n.menu-scrim {\n  display: none;\n}\n\n/*\n * The window's toasts (PEN-63): one stack at the bottom centre, newest at the bottom, 8 px\n * apart, at most three. It never takes the pointer; only a toast with controls does (A558).\n */\n.toast-stack {\n  position: fixed;\n  z-index: 80;\n  bottom: calc(1.25rem + env(safe-area-inset-bottom));\n  left: 50%;\n  display: flex;\n  flex-direction: column;\n  align-items: center;\n  gap: 0.5rem;\n  width: max-content;\n  max-width: min(28rem, calc(100vw - 2rem));\n  translate: -50% 0;\n  pointer-events: none;\n}\n\n.toast-slot {\n  display: contents;\n}\n\n/* A raised card in the theme's own colours, square (A976). */\n.toast {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  box-sizing: border-box;\n  max-width: 100%;\n  min-height: 2.5rem;\n  margin: 0;\n  padding: 0.5rem 1rem 0.5rem 0.875rem;\n  overflow-wrap: anywhere;\n  border: 1px solid var(--pm-border-strong);\n  border-radius: 0;\n  background: var(--pm-raised);\n  box-shadow: var(--pm-popover-shadow);\n  color: var(--pm-fg);\n  font-size: var(--pm-text-item);\n  line-height: var(--pm-leading-snug);\n  animation: pm-toast-in var(--pm-medium) var(--pm-ease);\n}\n\n/* Only a toast with controls takes the pointer: a text toast lets a click or drop through. */\n.toast:has(button, a) {\n  pointer-events: auto;\n}\n\n.toast .i {\n  flex: none;\n  color: var(--pm-muted);\n}\n\n/* A check for a success, in the accent; a warning for a refusal or failure, in danger. */\n.toast[data-tone='done'] .toast-glyph,\n.toast .toast-glyph[data-icon='check'] {\n  color: var(--pm-accent);\n}\n\n.toast[data-tone='error'] .toast-glyph,\n.toast .toast-glyph[data-icon='warning'] {\n  color: var(--pm-danger);\n}\n\n/* A toast with an action (A524): Undo after Move to Trash. */\n.toast-with-action {\n  padding-right: 0.25rem;\n}\n\n.toast-action,\n.toast-close {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  min-height: 2rem;\n  border: 0;\n  border-radius: 0;\n  background: transparent;\n  color: inherit;\n  font: inherit;\n  cursor: pointer;\n}\n\n.toast-action {\n  padding: 0 0.6rem;\n  color: var(--pm-accent);\n  font-weight: var(--pm-weight-semibold);\n}\n\n.toast-close {\n  width: 2rem;\n  color: var(--pm-muted);\n}\n\n.toast-close .i {\n  color: inherit;\n}\n\n.toast-action:hover,\n.toast-close:hover {\n  background: var(--pm-hover);\n}\n\n.toast-close:hover {\n  color: var(--pm-fg);\n}\n\n.toast-action:focus-visible,\n.toast-close:focus-visible {\n  outline: none;\n  box-shadow: var(--pm-ring);\n}\n\n@keyframes pm-toast-in {\n  from {\n    opacity: 0;\n    transform: translateY(8px);\n  }\n}\n\n/* Going: it fades. */\n.toast[data-leaving] {\n  opacity: 0;\n  transition: opacity var(--pm-fast) var(--pm-ease);\n}\n\n.note-main:focus {\n  outline: none;\n}\n\n/* Tooltips (T36, A189): one layer, after a control's data-tip (shell/Tooltip.tsx). */\n.tooltip {\n  position: fixed;\n  z-index: 120;\n  max-width: min(18rem, calc(100vw - 1rem));\n  padding: 0.3rem 0.55rem;\n  border-radius: 0;\n  background: var(--pm-fg);\n  box-shadow: var(--pm-popover-shadow);\n  color: var(--pm-bg);\n  font-family: var(--pm-font);\n  font-size: var(--pm-text-tooltip);\n  font-weight: var(--pm-weight-tooltip);\n  line-height: var(--pm-leading-tooltip);\n  pointer-events: none;\n  animation: pm-fade var(--pm-fast) var(--pm-ease);\n}\n\n/* Touch screens have no hover: a control's label is in its sheet, drawer or app bar instead. */\n@media (hover: none) {\n  .tooltip {\n    display: none;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .tooltip,\n  .toast {\n    animation: none;\n  }\n\n  .toast[data-leaving] {\n    opacity: 0;\n    transition: none;\n  }\n}\n\n@keyframes pm-rise {\n  from {\n    opacity: 0;\n    transform: translateY(4px);\n  }\n}\n\n@keyframes pm-pulse {\n  50% {\n    opacity: 0.35;\n  }\n}\n\n/*\n * An inline confirmation's question (ConfirmBlock, PEN-137): a line of its own, in the row\n * label's weight, above the sentence; in a row of buttons it takes the whole first line.\n */\n[role='alertdialog'] > .confirm-block-title {\n  flex-basis: 100%;\n  margin: 0 0 0.25rem;\n  color: var(--pm-fg);\n  font-weight: var(--pm-weight-row-label);\n}\n\n/* apps/web/src/theme/look-settings.css */\n/*\n * Settings \u2192 Look and Feel (PEN-146): Appearance, Sidebar, Note and Symbols. Appearance, Sidebar\n * and Note are two tabs, Settings (the controls in groups of rows) and Preview (a live preview of\n * what they change, A1633). The theme editor is its controls beside its preview; on a narrow\n * window (the page's own width under 40rem) the preview goes under them. Every colour is a token.\n */\n.lf-page {\n  container-type: inline-size;\n}\n\n.lf-split {\n  --lf-preview: 20rem;\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) var(--lf-preview);\n  gap: 1.5rem;\n  align-items: start;\n  margin-top: 1rem;\n}\n\n/*\n * Settings and Preview (A1633), as Android's Appearance draws them (A1619): two tabs across the\n * page under its header, each with its icon, a line above and below and one between. The one\n * shown has the page's background and the accent under it; the other is darker. They hold still\n * under the pinned header while the page scrolls under them.\n */\n.lf-tabs {\n  --lf-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 5%);\n\n  position: sticky;\n  z-index: 3;\n  top: calc(var(--pm-hit) + 1px);\n  display: grid;\n  grid-auto-columns: minmax(0, 1fr);\n  grid-auto-flow: column;\n  margin-top: 1rem;\n  border-block: 1px solid var(--pm-border-soft);\n  background: var(--pm-bg);\n}\n\n:root[data-mode='dark'] .lf-tabs {\n  --lf-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 25%);\n}\n\n.lf-tab {\n  position: relative;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 0.5rem;\n  min-height: var(--pm-hit);\n  padding: 0 1rem;\n  border: 0;\n  border-radius: 0;\n  background: var(--lf-tab-off);\n  color: var(--pm-muted);\n  font: inherit;\n  font-size: var(--pm-text-item);\n  font-weight: var(--pm-weight-semibold);\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.lf-tab + .lf-tab {\n  border-left: 1px solid var(--pm-border-soft);\n}\n\n.lf-tab:hover {\n  color: var(--pm-fg);\n}\n\n.lf-tab[aria-selected='true'] {\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n}\n\n.lf-tab[aria-selected='true']::after {\n  position: absolute;\n  inset: auto 0 -1px;\n  height: 2px;\n  background: var(--pm-accent);\n  content: '';\n}\n\n.lf-tab:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: -2px;\n}\n\n.lf-tabpanel {\n  min-width: 0;\n  margin-top: 1rem;\n}\n\n.lf-tabpanel[hidden] {\n  display: none;\n}\n\n/* The Preview tab: a line naming what it shows, then the preview as large as the page allows. */\n.lf-preview-panel {\n  --preview-zoom-height: calc(100vh - 16rem);\n\n  display: grid;\n  gap: 0.75rem;\n}\n\n.lf-preview-panel > .lf-help {\n  margin: 0;\n  font-size: var(--pm-text-help);\n}\n\n.lf-preview-panel .app-preview {\n  margin: 0 auto;\n}\n\n.lf-controls {\n  min-width: 0;\n}\n\n/* A group's subhead, its rule running to the column's edge. */\n.lf-sub {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.35rem 0.5rem;\n  margin: 1.5rem 0 0.5rem;\n  color: var(--pm-fg);\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n}\n\n.lf-sub::after {\n  flex: 1 1 2rem;\n  height: 1px;\n  background: var(--pm-border-soft);\n  content: '';\n}\n\n.lf-controls > .lf-sub:first-child {\n  margin-top: 0;\n}\n\n/*\n * The group's name, a heading inside the subhead (A1559). The subhead keeps the place and size\n * `.settings-section h3` gave it while it was the heading itself; the name inside only inherits.\n */\n.settings-section .lf-sub {\n  margin: 2rem 0 0.5rem;\n  font-size: var(--pm-text-lg);\n}\n\n.lf-sub > .lf-sub-name {\n  margin: 0;\n  font: inherit;\n}\n\n.lf-sub-hint {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-help);\n}\n\n/*\n * A setting kept on this device alone (A1559): a laptop, its words in the tooltip. Beside the\n * row's label (`lf-row-name`) or after a group's name.\n */\n.lf-row-name {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem;\n}\n\n.lf-scope {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  color: var(--pm-muted);\n  cursor: help;\n}\n\n.lf-scope:hover {\n  color: var(--pm-fg);\n}\n\n/* A bordered list of rows. */\n.lf-group {\n  min-width: 0;\n  margin: 0;\n  padding: 0;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  list-style: none;\n}\n\n.lf-group > * + * {\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n/* Two columns of rows (the title bar's buttons); one on a narrow page. */\n.lf-group-two {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);\n}\n\n.lf-group-two > * {\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.lf-group-two > :nth-child(-n + 2) {\n  border-top: 0;\n}\n\n.lf-group-two > :nth-child(even) {\n  border-left: 1px solid var(--pm-border-soft);\n}\n\n/* Each cell one line at any width: icon, name, then its switch at the end. */\n.lf-group-two > .lf-row {\n  flex-wrap: nowrap;\n}\n\n.lf-group-two > .lf-row > .lf-row-text {\n  flex: 1 1 0;\n}\n\n.lf-group-two > .lf-row > .lf-row-control {\n  flex: none;\n}\n\n/* A long name wraps beside its icon, never under it. */\n.lf-group-two .lf-row-label {\n  flex-wrap: nowrap;\n  align-items: flex-start;\n}\n\n.lf-group-two .lf-row-label > .i {\n  flex: none;\n  margin-top: 0.15rem;\n}\n\n.lf-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem 0.75rem;\n  min-height: var(--pm-control);\n  padding: 0.5rem 0.75rem;\n}\n\n.lf-row-text {\n  display: grid;\n  flex: 1 1 10rem;\n  gap: 0.15rem;\n  min-width: 0;\n}\n\n.lf-row-label {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem;\n  color: var(--pm-fg);\n  font-size: var(--pm-text-row-label);\n  font-weight: var(--pm-weight-row-label);\n}\n\n.lf-row-label .i {\n  color: var(--pm-muted);\n}\n\n.lf-row-help {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n.lf-row-control {\n  display: flex;\n  flex: 0 1 auto;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: flex-end;\n  gap: 0.5rem;\n  min-width: 0;\n  margin-left: auto;\n}\n\n.lf-row-control > .pm-select {\n  width: 12rem;\n}\n\n/* A row's own status or alert, under its help (SettingRow's `extra`). */\n.lf-row-note {\n  margin: 0.2rem 0 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n.lf-row-note[role='alert'] {\n  color: var(--pm-danger);\n}\n\n/* A control's empty value (no hotkey). */\n.lf-none {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n}\n\n/* A choice that fills its row (Quick Capture's Saves To): the whole row is the radio's label. */\n.lf-choice {\n  cursor: pointer;\n}\n\n.lf-choice:hover {\n  background: var(--pm-hover);\n}\n\n.lf-choice input {\n  flex: none;\n  margin: 0;\n  accent-color: var(--pm-accent);\n}\n\n.lf-choice:has(input:focus-visible) {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: -2px;\n}\n\n.lf-help {\n  margin: 0.5rem 0 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n.lf-actions {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem 0.75rem;\n  margin-top: 0.75rem;\n}\n\n.lf-actions > .lf-help {\n  margin: 0;\n}\n\n/* A switch: a native checkbox drawn as on and off. */\n.lf-switch {\n  position: relative;\n  flex: none;\n  width: 2.1rem;\n  height: 1.2rem;\n  margin: 0;\n  border: 1px solid var(--pm-border-strong);\n  background: var(--pm-sidebar);\n  cursor: pointer;\n  appearance: none;\n  -webkit-appearance: none;\n  transition:\n    background var(--pm-fast),\n    border-color var(--pm-fast);\n}\n\n.lf-switch::before {\n  position: absolute;\n  top: 2px;\n  left: 2px;\n  width: calc(1.2rem - 6px);\n  height: calc(1.2rem - 6px);\n  background: var(--pm-muted);\n  content: '';\n  transition: transform var(--pm-fast);\n}\n\n.lf-switch:checked {\n  border-color: var(--pm-accent);\n  background: var(--pm-accent);\n}\n\n.lf-switch:checked::before {\n  background: var(--pm-on-accent);\n  transform: translateX(0.9rem);\n}\n\n.lf-switch:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 2px;\n}\n\n.lf-switch:disabled {\n  cursor: default;\n  opacity: 0.5;\n}\n\n/* An option under a row's name (Show Notebook Names under Quick Access). */\n.lf-suboption {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.35rem;\n  color: var(--pm-fg);\n  cursor: pointer;\n}\n\n.lf-suboption input {\n  margin: 0;\n  accent-color: var(--pm-accent);\n}\n\n/* \u2212 10 + */\n.lf-stepper {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.15rem;\n}\n\n.lf-stepper-value {\n  min-width: 1.75rem;\n  font-size: var(--pm-text-item);\n  font-variant-numeric: tabular-nums;\n  text-align: center;\n}\n\n/* Fields turned on and off as chips; the checkbox covers its chip, so a click lands on it. */\n.lf-chips {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.4rem;\n}\n\n.lf-chip {\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  gap: 0.3rem;\n  min-height: var(--pm-control-sm);\n  padding: 0 0.65rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n  transition:\n    background var(--pm-fast),\n    border-color var(--pm-fast),\n    color var(--pm-fast);\n}\n\n.lf-chip input {\n  position: absolute;\n  inset: 0;\n  width: 100%;\n  height: 100%;\n  margin: 0;\n  cursor: pointer;\n  opacity: 0;\n}\n\n.lf-chip:hover {\n  border-color: var(--pm-border-strong);\n  color: var(--pm-fg);\n}\n\n.lf-chip:has(input:checked) {\n  border-color: var(--pm-accent-line);\n  background: var(--pm-accent-soft);\n  color: var(--pm-fg);\n}\n\n.lf-chip:has(input:checked) .i {\n  color: var(--pm-accent);\n}\n\n.lf-chip:has(input:focus-visible) {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 2px;\n}\n\n.lf-chip:has(input:disabled) {\n  opacity: 0.6;\n}\n\n.lf-chip:has(input:disabled) input {\n  cursor: not-allowed;\n}\n\n/* Rows that reorder: a handle, and a line where a dragged row will land. */\n.lf-grip {\n  flex: none;\n  color: var(--pm-muted);\n  cursor: grab;\n}\n\n.lf-grip:active {\n  cursor: grabbing;\n}\n\n[data-reorder-id][data-dragging] {\n  opacity: 0.5;\n}\n\n[data-reorder-id][data-drop='before'] {\n  box-shadow: inset 0 2px 0 var(--pm-accent);\n}\n\n[data-reorder-id][data-drop='after'] {\n  box-shadow: inset 0 -2px 0 var(--pm-accent);\n}\n\n.lf-reorder-item > .lf-row {\n  padding-left: 0.35rem;\n}\n\n/* The preview beside the controls, in sight as the page scrolls, under the pinned header. */\n.lf-preview-col {\n  position: sticky;\n  top: calc(var(--pm-hit) + 0.75rem);\n  display: grid;\n  gap: 0.5rem;\n  min-width: 0;\n}\n\n.lf-label {\n  margin: 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n}\n\n.lf-preview-col > .lf-help {\n  margin: 0;\n  font-size: var(--pm-text-help);\n}\n\n.lf-preview-col .app-preview,\n.lf-preview-col .theme-contrast {\n  margin: 0;\n}\n\n.lf-controls .theme-grid {\n  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));\n  margin-top: 0.75rem;\n}\n\n/* The Sidebar's preview's frame (the Note's is AppPreview's), in the theme's colours. */\n.lf-preview {\n  overflow: hidden;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n  font-family: var(--pm-font);\n}\n\n/*\n * Settings \u2192 Sidebar's preview (A1564): the sidebar itself, at its real size and own width on the\n * Preview tab (A1633), cut off at a height with its foot fading out, as a window's sidebar runs on.\n */\n.lf-sidebar-preview {\n  display: block;\n  width: max-content;\n  max-width: 100%;\n  max-height: min(40rem, calc(100vh - 16rem));\n  margin-inline: auto;\n  padding: 0;\n  background: var(--pm-sidebar);\n  mask-image: linear-gradient(to bottom, currentcolor 85%, transparent);\n}\n\n.lf-sidebar-preview > .sidebar {\n  width: var(--lf-sidebar-width);\n  border-right: 0;\n}\n\n/* Settings \u2192 Symbols (Show the Keys): each row its handle, keys, glyph, colour and Remove. */\n.symbol-list.lf-group {\n  display: block;\n  margin: 1rem 0;\n}\n\n.symbol-list.lf-group > .symbol-row {\n  flex-wrap: nowrap;\n  padding: 0.35rem 0.6rem 0.35rem 0.35rem;\n}\n\n.symbol-row .glyph-trigger {\n  justify-content: center;\n  width: 2.5rem;\n  padding: 0;\n}\n\n.symbol-row .colour-trigger {\n  justify-content: flex-start;\n  width: 9.5rem;\n}\n\n/* A list item's row (A1632): its icon where a glyph goes, then its name and what it does. */\n.symbol-row .symbol-kind-icon {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  width: 2.5rem;\n  height: var(--pm-control);\n}\n\n.symbol-row .symbol-kind-name {\n  flex: none;\n  width: 9.5rem;\n}\n\n.symbol-row .symbol-kind-does {\n  flex: 0 1 auto;\n  min-width: 0;\n  margin: 0;\n}\n\n/* An emoji's colour can't be changed (A1588): the note beside its disabled colour. */\n.symbol-row .symbol-colour-note {\n  flex: 0 1 auto;\n  min-width: 0;\n  margin: 0;\n}\n\n.symbol-row .symbol-actions {\n  margin-left: auto;\n}\n\n.symbol-foot {\n  flex-wrap: wrap;\n  gap: 0.5rem 0.75rem;\n}\n\n/* Add \u25BE opens from the button's left edge: the column clips what hangs left of it (A1632). */\n.symbol-foot .menu {\n  right: auto;\n  left: 0;\n}\n\n.symbol-foot > .lf-help {\n  margin: 0;\n  font-variant-numeric: tabular-nums;\n}\n\n.symbol-foot-end {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.25rem;\n  margin-left: auto;\n}\n\n/* The Text group's rows. */\n.font-control {\n  display: grid;\n  gap: 0.25rem;\n  width: 12rem;\n}\n\n.font-control .pm-select {\n  width: 100%;\n}\n\n.lf-row .font-size-row {\n  flex-wrap: nowrap;\n}\n\n.lf-row .font-size-range {\n  width: 6.5rem;\n  min-width: 0;\n  flex: none;\n}\n\n@container (max-width: 40rem) {\n  .lf-split {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .lf-preview-col {\n    position: static;\n  }\n\n  .lf-group-two {\n    grid-template-columns: minmax(0, 1fr);\n  }\n\n  .lf-group-two > :nth-child(2) {\n    border-top: 1px solid var(--pm-border-soft);\n  }\n\n  .lf-group-two > :nth-child(even) {\n    border-left: 0;\n  }\n\n  .symbol-list.lf-group > .symbol-row {\n    flex-wrap: wrap;\n  }\n}\n\n@media (max-width: 700px), (pointer: coarse) {\n  .lf-row {\n    min-height: var(--pm-hit);\n  }\n\n  .lf-chip {\n    min-height: var(--pm-hit);\n  }\n}\n\n/*\n * The fonts at their real size (A1582), under a preview: each sample is the app's own text (a\n * type role's class, or the note's `.note-body .ProseMirror` and `.doc-title`), its label under\n * it. Nothing here sets a size: the samples take theirs from the roles and the note's scale.\n */\n.type-specimen {\n  display: grid;\n  gap: 0.75rem;\n  min-width: 0;\n  padding: 0.75rem 0.9rem;\n  border: 1px solid var(--pm-border-soft);\n  background: var(--pm-bg);\n  color: var(--pm-fg);\n}\n\n.type-specimen-group {\n  display: grid;\n  gap: 0.5rem;\n  min-width: 0;\n}\n\n.type-specimen-row {\n  display: grid;\n  gap: 0.1rem;\n  min-width: 0;\n}\n\n.type-specimen-row > :first-child {\n  min-width: 0;\n  margin: 0;\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n\n.type-specimen-row [data-specimen-label] {\n  color: var(--pm-muted);\n}\n\n/* The sidebar's rows' size (the touch layout's step larger, A1561). */\n.type-specimen-sidebar {\n  font-size: var(--pm-text-sidebar-item);\n}\n\n/* The note's samples in the note's own rules, without a note's height or margins. */\n.type-specimen-note .ProseMirror {\n  display: grid;\n  gap: 0.5rem;\n  min-height: 0;\n}\n\n.type-specimen-note .ProseMirror > .type-specimen-row {\n  margin: 0;\n}\n\n.type-specimen-note .ProseMirror > .type-specimen-row > :first-child,\n.type-specimen-note .ProseMirror p {\n  margin: 0;\n}\n\n.type-specimen-note .doc-title {\n  field-sizing: initial;\n}\n\n/*\n * A preview that opens larger (A1589): one button over the inert preview, the magnifying glass\n * over a soft dim on hover and on keyboard focus; the dialog draws the preview as large as the\n * window leaves room for (`--preview-zoom-height`), at its real size at most.\n */\n.preview-zoom {\n  position: relative;\n  min-width: 0;\n}\n\n.preview-zoom-button {\n  position: absolute;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  padding: 0;\n  border: 0;\n  border-radius: 0;\n  background: transparent;\n  color: var(--pm-fg);\n  cursor: zoom-in;\n  transition: background-color var(--pm-fast) var(--pm-ease);\n}\n\n.preview-zoom-icon {\n  display: grid;\n  place-items: center;\n  width: 2.75rem;\n  height: 2.75rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  box-shadow: var(--pm-shadow);\n  opacity: 0;\n  transform: scale(0.92);\n  transition:\n    opacity var(--pm-fast) var(--pm-ease),\n    transform var(--pm-fast) var(--pm-ease);\n}\n\n.preview-zoom-button:hover,\n.preview-zoom-button:focus-visible {\n  background: color-mix(in oklab, var(--pm-scrim) 55%, transparent);\n}\n\n.preview-zoom-button:hover .preview-zoom-icon,\n.preview-zoom-button:focus-visible .preview-zoom-icon {\n  opacity: 1;\n  transform: none;\n}\n\n.preview-zoom-overlay {\n  align-items: center;\n  padding: 1rem;\n}\n\n.dialog.preview-zoom-dialog {\n  width: min(100%, 68rem);\n  max-height: calc(100vh - 2rem);\n}\n\n.preview-zoom-body {\n  --preview-zoom-height: calc(100vh - 8rem);\n\n  min-height: 0;\n  padding: 1rem;\n  overflow: auto;\n  background: var(--pm-bg);\n}\n\n.badge-preview-places.large {\n  display: flex;\n  justify-content: center;\n  zoom: 2;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .preview-zoom-button,\n  .preview-zoom-icon {\n    transition: none;\n  }\n}\n\n/* apps/web/src/pages/settings.css */\n/* Settings (T36 layout): back to the notes, the sections beside the open one. */\n.settings-shell {\n  max-width: 64rem;\n  margin: 0 auto;\n  padding: max(1rem, env(safe-area-inset-top)) 1.5rem 4rem;\n}\n\n.settings-bar {\n  display: flex;\n  align-items: center;\n  min-height: var(--pm-bar);\n}\n\n.settings-layout {\n  display: grid;\n  grid-template-columns: 14rem minmax(0, 1fr);\n  gap: 2.5rem;\n  align-items: start;\n}\n\n.settings-nav {\n  /* An entry's padding, its icon and the gap after it: Analytics Data's entry is set in by them. */\n  --settings-nav-pad: 0.6rem;\n  --settings-nav-icon: 16px;\n  --settings-nav-gap: 0.6rem;\n\n  position: sticky;\n  top: 1rem;\n  display: grid;\n  gap: 2px;\n}\n\n.settings-nav a {\n  display: flex;\n  align-items: center;\n  gap: var(--settings-nav-gap);\n  min-height: var(--pm-control);\n  padding: 0 var(--settings-nav-pad);\n  border-radius: 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n  text-decoration: none;\n}\n\n.settings-nav a:hover {\n  background: var(--pm-hover);\n  color: var(--pm-fg);\n}\n\n.settings-nav a[aria-current='page'] {\n  background: var(--pm-active);\n  color: var(--pm-fg);\n  font-weight: var(--pm-weight-semibold);\n}\n\n.settings-nav a[aria-current='page'] .i {\n  color: var(--pm-accent);\n}\n\n.settings-content {\n  min-width: 0;\n}\n\n/* Search Settings over the nav (PEN-146). */\n.settings-side {\n  display: grid;\n  align-content: start;\n  gap: 0.75rem;\n  min-width: 0;\n}\n\n.settings-search {\n  position: relative;\n  display: flex;\n  align-items: center;\n}\n\n.settings-search > .i {\n  position: absolute;\n  left: 0.6rem;\n  color: var(--pm-muted);\n  pointer-events: none;\n}\n\n.settings-search > .input {\n  padding-left: 1.85rem;\n}\n\n/* The nav's five groups, each under its heading; This Mac's says it is not synced. */\n.settings-nav-group {\n  display: grid;\n  gap: 2px;\n}\n\n.settings-nav-group + .settings-nav-group {\n  margin-top: 0.75rem;\n}\n\n.settings-nav-heading {\n  margin: 0 0 0.15rem;\n  padding: 0 0.6rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n}\n\n.settings-nav-scope {\n  font-weight: var(--pm-weight-regular);\n}\n\n/* The results while there is a query: each a label (its match marked) over its place. */\n.setting-results {\n  display: grid;\n  margin: 1rem 0 0;\n  padding: 0;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  list-style: none;\n}\n\n.setting-results li + li {\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.setting-results a {\n  display: grid;\n  gap: 0.15rem;\n  padding: 0.6rem 0.8rem;\n  color: var(--pm-fg);\n  text-decoration: none;\n}\n\n.setting-results a:hover {\n  background: var(--pm-hover);\n}\n\n.setting-results a:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: -2px;\n}\n\n.setting-result-label {\n  font-size: var(--pm-text-row-label);\n  font-weight: var(--pm-weight-row-label);\n}\n\n.setting-result-label mark {\n  background: var(--pm-accent-soft);\n  color: inherit;\n}\n\n.setting-result-place {\n  font-size: var(--pm-text-meta);\n}\n\n/* The setting a result opened, marked for a moment on its page. */\n.settings-content [data-setting][data-found] {\n  outline: 2px solid var(--pm-accent-line);\n  outline-offset: -2px;\n  background: var(--pm-accent-softer);\n  transition: background-color var(--pm-fast);\n}\n\n/* This Mac's pages (GitHub, Semantic Search, Updates): their groups and cards apart. */\n.settings-content .settings-section > :is(.lf-group, .updates-card, .github-token) {\n  margin-top: 1rem;\n}\n\n.settings-content .settings-section > .lf-group + .lf-group {\n  margin-top: 1rem;\n}\n\n.settings-content .settings-section > .repo-sign-in {\n  margin-top: 1rem;\n}\n\n/* A progress bar (Semantic Search's indexing): a track, its fill, and the percentage. */\n.settings-progress {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.5rem;\n  width: 15rem;\n  max-width: 100%;\n}\n\n.settings-progress-track {\n  position: relative;\n  flex: 1;\n  height: 6px;\n  overflow: hidden;\n  background: var(--pm-border);\n}\n\n.settings-progress-fill {\n  position: absolute;\n  inset: 0 auto 0 0;\n  background: var(--pm-accent);\n  transition: width var(--pm-fast);\n}\n\n.settings-progress-value {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  font-variant-numeric: tabular-nums;\n}\n\n/* Updates' version card: the version, its chip and Check Now, then the channel and last check. */\n.updates-card {\n  padding: 0.85rem 1rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n}\n\n.updates-card-head {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem 0.75rem;\n}\n\n.updates-card-name {\n  font-size: var(--pm-text-group-head);\n  font-weight: var(--pm-weight-group-head);\n}\n\n.updates-card-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.5rem;\n  margin-left: auto;\n}\n\n.updates-card-line,\n.updates-card .updates-status {\n  margin: 0.35rem 0 0;\n  font-size: var(--pm-text-meta);\n}\n\n/* A segmented control's group inside a row: no frame of its own. */\n.seg-field {\n  min-width: 0;\n  margin: 0;\n  padding: 0;\n  border: 0;\n}\n\n.updates-whats-new .release-notes {\n  margin-top: 0;\n}\n\n/* Back and Forward before \"\u2190 Notes\" (T51, A943). */\n.settings-bar {\n  gap: 0.75rem;\n}\n\n/*\n * Settings scrolls only its content (T51, A942): the bar, the heading and the sections' list\n * stay put, and the list scrolls on its own only in a short window. The page fills the window\n * under anything above it (#root is a column the window's height); the content column scrolls,\n * its scrollbar at the window's edge, and the 64rem column stays centred by its gutters. A phone\n * keeps its sticky bar and its row of tabs over a page that scrolls (below).\n */\n@media (min-width: 701px) {\n  .settings-shell {\n    --settings-gutter: max(1.5rem, calc((100vw - 64rem) / 2 + 1.5rem));\n    display: flex;\n    flex: 1 1 0;\n    flex-direction: column;\n    min-height: 0;\n    max-width: none;\n    margin: 0;\n    padding: max(1rem, env(safe-area-inset-top)) 0 0;\n  }\n\n  .settings-bar {\n    flex: none;\n    padding-inline: var(--settings-gutter);\n  }\n\n  .settings-page {\n    display: flex;\n    flex: 1 1 0;\n    flex-direction: column;\n    min-height: 0;\n  }\n\n  .settings-layout {\n    flex: 1 1 0;\n    grid-template-rows: minmax(0, 1fr);\n    align-items: stretch;\n    min-height: 0;\n    padding-left: var(--settings-gutter);\n  }\n\n  .settings-nav {\n    position: static;\n    align-self: start;\n    max-height: 100%;\n    box-sizing: border-box;\n    overflow-y: auto;\n    padding: 2px 2px 1rem;\n  }\n\n  /* Search Settings stays over the nav; in a short window the nav alone scrolls (PEN-146). */\n  .settings-side {\n    display: flex;\n    flex-direction: column;\n    gap: 0.75rem;\n    min-height: 0;\n  }\n\n  .settings-side > .settings-search {\n    flex: none;\n    padding: 2px 2px 0;\n  }\n\n  .settings-side > .settings-nav {\n    flex: 0 1 auto;\n    align-self: stretch;\n    min-height: 0;\n    max-height: none;\n  }\n\n  .settings-content {\n    min-height: 0;\n    overflow-y: auto;\n    /* Room for focus rings at its left edge, which the scroll box would clip. */\n    margin-left: -4px;\n    padding: 0 var(--settings-gutter) 4rem 4px;\n  }\n\n  /* The pinned row runs to the content column's edges, its words where the page's are. */\n  .settings-head-bar {\n    margin-inline: -4px calc(-1 * var(--settings-gutter));\n    padding-inline: 4px var(--settings-gutter);\n  }\n}\n\n/*\n * Every page's header (A1560): \"Settings (i)\" in a row that pins to the top of the content\n * column, the page's title large under it, and one line. Scrolled past the title, the row takes\n * a hairline, a soft shadow and the title, small, after a slash. The row is the same height\n * either way, so nothing below it moves; only the crumb fades in.\n */\n.settings-head,\n.settings-head-bar {\n  --settings-page-title: var(--pm-text-page-title);\n  --settings-bar-title: var(--pm-text-bar-title);\n}\n\n.settings-head-bar {\n  position: sticky;\n  z-index: 4;\n  top: 0;\n  display: flex;\n  align-items: center;\n  gap: 0.4rem;\n  min-height: var(--pm-hit);\n  border-bottom: 1px solid transparent;\n  background: var(--pm-bg);\n  transition:\n    border-color var(--pm-medium) var(--pm-ease),\n    box-shadow var(--pm-medium) var(--pm-ease);\n}\n\n.settings-head-bar[data-pinned] {\n  border-bottom-color: var(--pm-border-soft);\n  box-shadow: 0 2px 8px color-mix(in oklab, var(--pm-shadow-color) 6%, transparent);\n}\n\n.settings-head-root {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-md);\n}\n\n.settings-head-crumb {\n  display: inline-flex;\n  align-items: baseline;\n  gap: 0.6rem;\n  min-width: 0;\n  overflow: hidden;\n  color: var(--pm-fg);\n  font-size: var(--settings-bar-title);\n  font-weight: var(--pm-weight-bar-title);\n  white-space: nowrap;\n  text-overflow: ellipsis;\n  visibility: hidden;\n  opacity: 0;\n  transform: translateY(0.3rem);\n  transition:\n    opacity var(--pm-medium) var(--pm-ease),\n    transform var(--pm-medium) var(--pm-ease),\n    visibility 0s linear var(--pm-medium);\n}\n\n.settings-head-bar[data-pinned] .settings-head-crumb {\n  visibility: visible;\n  opacity: 1;\n  transform: none;\n  transition:\n    opacity var(--pm-medium) var(--pm-ease),\n    transform var(--pm-medium) var(--pm-ease),\n    visibility 0s;\n}\n\n.settings-head-slash {\n  color: var(--pm-border-strong);\n  font-weight: var(--pm-weight-regular);\n}\n\n.settings-head {\n  margin: 0 0 1.25rem;\n}\n\n.settings-head-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem 0.75rem;\n}\n\n.settings-head-title {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  min-width: 0;\n  margin: 0.15rem 0 0;\n  color: var(--pm-fg);\n  font-size: var(--settings-page-title);\n  font-weight: var(--pm-weight-page-title);\n  line-height: var(--pm-leading-page-title);\n  letter-spacing: -0.02em;\n}\n\n.settings-head-actions {\n  display: flex;\n  margin-left: auto;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem;\n}\n\n.settings-head-intro {\n  margin: 0.35rem 0 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-body);\n  line-height: var(--pm-leading-body);\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .settings-head-bar,\n  .settings-head-crumb,\n  .settings-head-bar[data-pinned] .settings-head-crumb {\n    transition: none;\n  }\n\n  .settings-head-crumb {\n    transform: none;\n  }\n}\n\n/* The (i): where settings are kept, in the tooltip's own colours, with a link that works. */\n.settings-info {\n  position: relative;\n  display: inline-flex;\n}\n\n.settings-info-button {\n  color: var(--pm-muted);\n}\n\n.settings-info-tip {\n  position: absolute;\n  z-index: 6;\n  top: calc(100% + 0.35rem);\n  left: -0.5rem;\n  width: max-content;\n  max-width: min(19rem, calc(100vw - 2rem));\n  padding: 0.55rem 0.7rem;\n  background: var(--pm-fg);\n  box-shadow: var(--pm-popover-shadow);\n  color: var(--pm-bg);\n  font-family: var(--pm-font);\n  font-size: var(--pm-text-sm);\n  font-weight: var(--pm-weight-tooltip);\n  line-height: var(--pm-leading-tooltip);\n  animation: pm-fade var(--pm-fast) var(--pm-ease);\n}\n\n.settings-info-tip[hidden] {\n  display: none;\n}\n\n.settings-info-tip a {\n  color: inherit;\n  font-weight: var(--pm-weight-semibold);\n  text-decoration: underline;\n  text-underline-offset: 2px;\n}\n\n.settings-info-laptop {\n  display: inline-flex;\n  vertical-align: -0.15em;\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .settings-info-tip {\n    animation: none;\n  }\n}\n\n.settings-section h2,\n.settings > h2 {\n  margin: 0 0 0.35rem;\n  font-size: var(--pm-text-section-head);\n  font-weight: var(--pm-weight-section-head);\n  line-height: var(--pm-leading-section-head);\n}\n\n.settings-section > p {\n  margin: 0 0 0.8rem;\n}\n\n/* A section's explanations read the same in every section (T36). */\n.settings-content :is(.settings, .settings-section) > p {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-body);\n  line-height: var(--pm-leading-body);\n}\n\n/*\n * One rhythm for a section's controls (A988): each field, list of toggles or group of choices\n * starts 1.5rem under what is above it, and a hint sits 0.5rem under its control, in the\n * hint's size on every page. They were 13, 16 or 24px apart by kind, and a hint was 13 or 14px\n * and 0 to 16px under its control.\n */\n.settings-content\n  :is(.settings, .settings-section)\n  > :is(.settings-field, .display-toggles, .display-toggle) {\n  margin: 1.5rem 0 0;\n}\n\n.settings-content :is(.settings, .settings-section) > p.settings-help {\n  margin: 0.5rem 0 0;\n  font-size: var(--pm-text-help);\n  line-height: var(--pm-leading-help);\n}\n\n/* Sections stacked on one page (Status, Devices) stand as far apart; one touched the next. */\n.settings-content > section + section {\n  margin-top: 2rem;\n}\n\n.input,\n.app-shell input:not([type]) {\n  box-sizing: border-box;\n  width: 100%;\n  height: var(--pm-control);\n  padding: 0 0.65rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background: var(--pm-raised);\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-field);\n  font-weight: var(--pm-weight-regular);\n  transition:\n    border-color var(--pm-fast),\n    box-shadow var(--pm-fast);\n}\n\n.input:focus,\n.app-shell input:not([type]):focus {\n  border-color: var(--pm-accent-line);\n  outline: none;\n  box-shadow: var(--pm-ring);\n}\n\n.input:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 0;\n}\n\n/*\n * The one select (T51 item 13, A941; packages/ui/src/controls/Select.tsx): a native select\n * with a text field's box and a chevron of its own, drawn as two strokes in the muted colour\n * so it follows the theme. `.pm-select-sm` for toolbars and filters; `.pm-select-quiet` shows\n * its frame only on hover and focus, inside something already framed.\n */\n.pm-select {\n  --pm-select-chevron: var(--pm-muted);\n  box-sizing: border-box;\n  width: 100%;\n  max-width: 100%;\n  height: var(--pm-control);\n  margin: 0;\n  padding: 0 1.75rem 0 0.65rem;\n  border: 1px solid var(--pm-border);\n  border-radius: 0;\n  background-color: var(--pm-raised);\n  background-image:\n    linear-gradient(\n      45deg,\n      transparent calc(50% - 0.75px),\n      var(--pm-select-chevron) calc(50% - 0.75px) calc(50% + 0.75px),\n      transparent calc(50% + 0.75px)\n    ),\n    linear-gradient(\n      135deg,\n      transparent calc(50% - 0.75px),\n      var(--pm-select-chevron) calc(50% - 0.75px) calc(50% + 0.75px),\n      transparent calc(50% + 0.75px)\n    );\n  background-position:\n    right 15px center,\n    right 10px center;\n  background-size: 5px 5px;\n  background-repeat: no-repeat;\n  color: var(--pm-fg);\n  font: inherit;\n  font-size: var(--pm-text-field);\n  font-weight: var(--pm-weight-regular);\n  line-height: normal;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  cursor: pointer;\n  appearance: none;\n  -webkit-appearance: none;\n  transition:\n    background-color var(--pm-fast),\n    border-color var(--pm-fast),\n    box-shadow var(--pm-fast);\n}\n\n.pm-select:hover:not(:disabled) {\n  --pm-select-chevron: var(--pm-fg);\n  border-color: var(--pm-border-strong);\n}\n\n.pm-select:focus {\n  border-color: var(--pm-accent-line);\n  outline: none;\n  box-shadow: var(--pm-ring);\n}\n\n.pm-select:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 0;\n}\n\n.pm-select:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n\n.pm-select option,\n.pm-select optgroup {\n  background: var(--pm-raised);\n  color: var(--pm-fg);\n}\n\n.pm-select-sm {\n  width: auto;\n  height: var(--pm-control-sm);\n  padding: 0 1.5rem 0 0.5rem;\n  background-position:\n    right 12px center,\n    right 7px center;\n}\n\n.pm-select-quiet {\n  border-color: transparent;\n  background-color: transparent;\n  box-shadow: none;\n}\n\n.pm-select-quiet:hover:not(:disabled),\n.pm-select-quiet:focus {\n  border-color: var(--pm-border);\n  background-color: var(--pm-raised);\n}\n\n.chip {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.25rem;\n  padding: 0.1rem 0.5rem;\n  border: 1px solid transparent;\n  border-radius: 0;\n  background: var(--pm-accent-softer);\n  color: var(--pm-fg);\n  font-size: var(--pm-text-badge);\n  font-weight: var(--pm-weight-medium);\n}\n\n.kb-conflict,\n.kb-error,\n.kb-done {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem;\n  margin-top: 0.35rem;\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-regular);\n}\n\n.kb-conflict,\n.kb-error {\n  color: var(--pm-danger);\n}\n\n.kb-done {\n  color: var(--pm-muted);\n}\n\n.kb-conflict .btn {\n  height: 1.6rem;\n}\n\n/*\n * A narrow window (PEN-146): the search over a row of tabs; the groups' headings go, and their\n * entries run on in the one row.\n */\n@media (max-width: 700px) {\n  .settings-nav-group {\n    display: contents;\n  }\n\n  .settings-nav-heading {\n    display: none;\n  }\n}\n\n/* apps/web/src/sources/sources.css */\n/* Git notebooks in the Mac app (T50 G3\u2013G5, A862): the sidebar's sections, their sync state, and\n   Settings \u2192 Notebooks' cards. Tokens only (shell/base.css :root). */\n\n/*\n * A notebook's name is in the accent (T52), a quarter of the way to the text colour: plain accent\n * text is under 4.5:1 on some themes' sidebars (Nord and Solarized light). theme/contrast.ts\n * checks the same mix.\n */\n.sidebar {\n  --pm-notebook-name: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 25%);\n}\n\n.sb-section + .sb-section {\n  margin-top: 0.25rem;\n  padding-top: 0.25rem;\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.sb-section-head {\n  display: flex;\n  align-items: center;\n  gap: 0.35rem;\n  min-width: 0;\n  padding: 0.15rem calc(var(--sb-gutter, 0rem) + 0.5rem) 0.15rem 0;\n}\n\n/* A section's title (A988): a heading holding its toggle, taking the row. */\n.sb-section-title {\n  display: flex;\n  flex: 1;\n  min-width: 0;\n  margin: 0;\n  font: inherit;\n}\n\n.sb-section-toggle {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: var(--sb-name-gap, 0.425rem);\n  min-width: 0;\n  padding: 0.2rem 0.3rem 0.2rem var(--sb-chevron-inset, 0.375rem);\n  border: 0;\n  border-radius: 0;\n  background: none;\n  color: var(--pm-muted);\n  font: inherit;\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n  cursor: pointer;\n}\n\n.sb-section-toggle:hover {\n  color: var(--pm-fg);\n}\n\n/* The chevron never gives way, however narrow the row: the name does (finding 19). */\n.sb-section-toggle > .i {\n  flex: none;\n}\n\n/* A notebook's own toggle keeps its colour; a hover shades the row instead (T52). */\n.sb-section-toggle.sb-notebook-name,\n.sb-section-toggle.sb-notebook-name:hover {\n  color: var(--pm-notebook-name);\n}\n\n/*\n * The whole row shades, its buttons and sync dot included, not the name alone (T62 item 3). A\n * button under the pointer shades twice as deep, so it still stands out on the shaded row.\n */\n.sb-source > .sb-section-head:hover {\n  background: var(--pm-hover);\n}\n\n/*\n * A notebook's buttons and sync dot sit flush with its row's end, each as tall as the row and\n * square, with no margin (feedback of 6 Nov 2026). The row keeps its height: the dot's 1.5rem\n * target and the 0.15rem it had above and below.\n */\n.sb-source > .sb-section-head {\n  --sb-head-height: 1.8rem;\n  container: sb-notebook-row / inline-size;\n  align-items: stretch;\n  min-height: var(--sb-head-height);\n  padding-block: 0;\n  padding-inline-end: 0;\n}\n\n/*\n * In a sidebar near its narrowest, the badge (PEN-140) and its gaps tighten, so the notebook's\n * name keeps room to be read beside the row's buttons (R2-21, finding 19).\n */\n@container sb-notebook-row (max-width: 15.5rem) {\n  .sb-source > .sb-section-head .sb-notebook-name {\n    gap: 0.2rem;\n    padding-inline-end: 0.1rem;\n  }\n\n  .sb-source > .sb-section-head .nb-badge.sb-source-badge {\n    inline-size: 1rem;\n    block-size: 1rem;\n    font-size: var(--pm-text-2xs);\n  }\n}\n\n.sb-source > .sb-section-head .tree-actions {\n  align-items: stretch;\n}\n\n.sb-source > .sb-section-head :is(.tree-actions .icon-btn, .sync-dot) {\n  width: var(--sb-head-height);\n  height: auto;\n}\n\n@media (max-width: 700px), (pointer: coarse) {\n  .sb-source > .sb-section-head {\n    --sb-head-height: var(--pm-hit);\n  }\n}\n\n.sb-source > .sb-section-head :is(.icon-btn, .sync-dot):hover {\n  background: color-mix(in oklab, var(--pm-fg) 13%, transparent);\n}\n\n.sb-section-toggle:focus-visible {\n  outline: 2px solid var(--pm-accent);\n  outline-offset: 1px;\n}\n\n.sb-section-name {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n/*\n * A source's sync state on its header (T51, A933): a dot alone, in the state's colour, with the\n * words as its tooltip and name. The link around it is a 24 px target (WCAG 2.2 target size).\n * Each kind of state has its own shape too (T52), so it never rests on colour alone, nor reads as\n * part of the name in the accent beside it: a solid dot when all is well or syncing, a ring when\n * offline, and a dot ringed with a gap when sync needs you.\n */\n.sync-dot {\n  display: inline-grid;\n  flex: none;\n  place-items: center;\n  width: 1.5rem;\n  height: 1.5rem;\n  border-radius: 0;\n  text-decoration: none;\n}\n\n.sync-dot:hover {\n  background: var(--pm-hover);\n}\n\n.sync-dot:focus-visible {\n  outline: 2px solid var(--pm-accent);\n  outline-offset: -2px;\n}\n\n.sync-dot .dot {\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--pm-accent);\n}\n\n.sync-dot:is([data-state='starting'], [data-state='syncing']) .dot {\n  animation: pm-pulse 1s ease-in-out infinite;\n}\n\n.sync-dot[data-state='offline'] .dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px var(--pm-muted);\n}\n\n.sync-dot[data-state='stopped'] .dot {\n  width: 6px;\n  height: 6px;\n  background: var(--pm-danger);\n  outline: 1.5px solid var(--pm-danger);\n  outline-offset: 1.5px;\n}\n\n/*\n * Sync stopped (Ryan's review of #193, R2-5): the notebook's row is a band in the danger colour\n * with the page's colour as its text and icons, as the status bar's Sync Stopped (A1396), so it\n * is as legible as danger text on the page, which every theme's contrast checks hold to AA. The\n * dot is the status bar's (!). The band keeps its colour under the pointer; a button on it\n * shades with the text colour, which moves it away from the page colour in light and dark alike.\n */\n.sb-source > .sb-section-head[data-sync='stopped'],\n.sb-source > .sb-section-head[data-sync='stopped']:hover {\n  --pm-notebook-name: var(--pm-bg);\n  background: var(--pm-danger);\n  color: var(--pm-bg);\n}\n\n.sb-source > .sb-section-head[data-sync='stopped'] :is(.icon-btn, .sync-dot),\n.sb-source > .sb-section-head[data-sync='stopped'] .icon-btn[aria-expanded='true'] {\n  color: var(--pm-bg);\n}\n\n.sb-source > .sb-section-head[data-sync='stopped'] .icon-btn[aria-expanded='true'] {\n  background: color-mix(in oklab, var(--pm-fg) 13%, transparent);\n}\n\n.sb-source > .sb-section-head[data-sync='stopped'] :is(.sb-section-toggle, .icon-btn, .sync-dot) {\n  outline-color: var(--pm-bg);\n}\n\n.sync-dot[data-state='stopped'] .i {\n  color: currentColor;\n}\n\n.sb-section {\n  flex: none;\n  min-width: 0;\n}\n\n/* Settings \u2192 Notebooks. */\n.settings-card {\n  margin: 0 0 1rem;\n  padding: 0.85rem 1rem;\n  border: 1px solid var(--pm-border-soft);\n  border-radius: 0;\n  background: var(--pm-raised);\n}\n\n.settings-card > :is(h2, h3):first-child,\n.settings-card > header:first-child {\n  margin-top: 0;\n}\n\n/* A card's title with its icon (Agents \u2192 The penmoss Command), and its words at the rows' size. */\n.settings-card > h3 {\n  display: flex;\n  align-items: center;\n  gap: 0.45rem;\n}\n\n.settings-card > p {\n  font-size: var(--pm-text-body);\n}\n\n.settings-facts {\n  display: grid;\n  grid-template-columns: max-content minmax(0, 1fr);\n  gap: 0.35rem 1.25rem;\n  margin: 0 0 0.85rem;\n  font-size: var(--pm-text-body);\n}\n\n.settings-facts dt {\n  color: var(--pm-muted);\n}\n\n.settings-facts dd {\n  margin: 0;\n  color: var(--pm-fg);\n  overflow-wrap: anywhere;\n}\n\n.git-notebook [data-testid='git-error'] {\n  color: var(--pm-danger);\n}\n\n.settings-card .settings-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: flex-end;\n  gap: 0.6rem 1rem;\n  margin: 0.6rem 0 0;\n}\n\n.settings-card .settings-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.5rem;\n  margin: 0.6rem 0 0;\n}\n\n/* Rename Notebook on a notebook's row (Ryan's review of PR #192): its name, edited in place. */\n.sb-section-rename {\n  display: flex;\n  flex: 1;\n  align-items: center;\n  gap: var(--sb-name-gap, 0.425rem);\n  min-width: 0;\n  padding: 0.2rem 0.3rem 0.2rem var(--sb-chevron-inset, 0.375rem);\n  color: var(--pm-notebook-name);\n}\n\n/* What Rename says under the row: that it renames it everywhere, or a name already in use. */\n.sb-section-clash {\n  margin: 0.25rem 0.5rem 0.4rem;\n  font-size: var(--pm-text-meta);\n}\n\n/* A name another notebook on this Mac has (add and Rename): a free one to use instead. */\n.name-clash {\n  margin: 0.5rem 0 0;\n  padding: 0.55rem 0.7rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-warn-bg);\n  border-radius: 0;\n}\n\n.name-clash p {\n  margin: 0;\n}\n\n.name-clash-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.4rem;\n  margin-top: 0.5rem;\n}\n\n/* Settings \u2192 Notebooks \u2192 the notebook's Name: the field and Rename side by side. */\n.git-notebook-rename {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: flex-end;\n  gap: 0.5rem;\n}\n\n/* Remove with changes not pushed: what would be lost, and the way to keep it. */\n.git-remove-confirm {\n  margin: 0.75rem 0 0;\n  padding: 0.65rem 0.8rem;\n  border: 1px solid var(--pm-danger);\n  border-radius: 0;\n}\n\n.git-remove-confirm p {\n  margin: 0;\n}\n\n/* Delete for good to confirm again: the notes it takes, named before Touch ID. */\n.git-reconfirm {\n  margin: 0.5rem 0 0;\n  padding: 0.65rem 0.8rem;\n  border: 1px solid var(--pm-danger);\n  border-radius: 0;\n  color: var(--pm-fg);\n}\n\n.git-reconfirm p,\n.git-reconfirm ul {\n  margin: 0 0 0.4rem;\n}\n\n/*\n * Settings \u2192 Notebooks lists the notebooks, and each opens a page of its own (Ryan's\n * feedback, 5 Nov 2026; A1098): a row with the name, the repository under it and the sync state.\n */\n.git-notebook-list {\n  margin: 0.25rem 0 1rem;\n  padding: 0;\n  border: 1px solid var(--pm-border-soft);\n  background: var(--pm-raised);\n  list-style: none;\n}\n\n.git-notebook-list > li + li {\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.git-notebook-row {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  padding: 0.6rem 0.85rem;\n  color: var(--pm-fg);\n  text-decoration: none;\n}\n\n.git-notebook-row:hover {\n  background: var(--pm-hover);\n}\n\n.git-notebook-row:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: -2px;\n}\n\n.git-notebook-row > .i {\n  flex: none;\n  color: var(--pm-muted);\n}\n\n.git-notebook-row-text {\n  display: flex;\n  flex: 1;\n  flex-direction: column;\n  min-width: 0;\n}\n\n.git-notebook-row-name {\n  font-size: var(--pm-text-row-label);\n  font-weight: var(--pm-weight-row-label);\n}\n\n.git-notebook-row-repo {\n  overflow: hidden;\n  font-size: var(--pm-text-meta);\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.git-notebook-row-state {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.35rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n}\n\n.git-notebook-row-state .dot {\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--pm-accent);\n}\n\n.git-notebook-row-state[data-phase='offline'] .dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px var(--pm-muted);\n}\n\n.git-notebook-row-state[data-phase='stopped'] {\n  color: var(--pm-danger);\n}\n\n.git-notebook-row-state[data-phase='stopped'] .dot {\n  background: var(--pm-danger);\n}\n\n.git-message:empty {\n  display: none;\n}\n\n.git-message {\n  margin: 0.5rem 0 0;\n  font-size: var(--pm-text-help);\n}\n\n/* Commits and Access: each field a line of its own, one width, its buttons under it. */\n.git-notebook-form {\n  display: grid;\n  max-width: 30rem;\n}\n\n.git-notebook-form > .settings-field {\n  margin: 0 0 0.75rem;\n}\n\n.git-notebook-form .settings-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 0.5rem;\n  margin: 0;\n}\n\n.git-notebook-form > [data-testid='git-author-now'] {\n  margin: 0.6rem 0 0;\n  font-size: var(--pm-text-help);\n}\n\n.git-notebook-row-name {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.5rem;\n}\n\n/* Settings \u2192 Agents (PEN-146): a notebook unfolded, its agents under its row. */\n.notebook-agents .local-agents {\n  margin-top: 0.5rem;\n  padding-top: 0.5rem;\n}\n\n/* Agents on This Mac and the penmoss command (T54, A992, A993). */\n.local-agents {\n  margin: 1rem 0 0;\n  padding: 0.75rem 0 0;\n  border-top: 1px solid var(--pm-border);\n}\n\n.local-agents > h4 {\n  margin: 0 0 0.4rem;\n}\n\n.local-agents > p {\n  margin: 0 0 0.5rem;\n}\n\n.local-agent-list {\n  display: grid;\n  gap: 0.85rem;\n  margin: 0.6rem 0 0;\n  padding: 0;\n  list-style: none;\n}\n\n.local-agent-head {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem 0.75rem;\n}\n\n.local-agent-head .btn {\n  margin-left: auto;\n}\n\n/* T60 (A1073): the switch that shows the Claude Code command with its channel. */\n.local-agent-channel {\n  display: flex;\n  align-items: center;\n  gap: 0.45rem;\n  margin: 0.45rem 0 0;\n  font-size: var(--pm-text-item);\n}\n\n.local-agent-copy {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr) auto;\n  gap: 0.25rem 0.5rem;\n  align-items: start;\n  margin: 0.45rem 0 0;\n}\n\n.local-agent-copy > span {\n  grid-column: 1 / -1;\n  font-size: var(--pm-text-item);\n}\n\n.local-agent-copy > span:empty {\n  display: none;\n}\n\n.local-agent-copy pre {\n  margin: 0;\n  padding: 0.45rem 0.6rem;\n  overflow-x: auto;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-code);\n  line-height: var(--pm-leading-code);\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  user-select: text;\n}\n\n.local-agent-direct {\n  margin: 0.6rem 0 0;\n}\n\n.local-agent-direct summary {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-item);\n  cursor: default;\n}\n\n/*\n * The first run (T59, A1030; Ryan's review of #192, findings 2\u20134, First Run C): no git notebook\n * yet, so the window holds one screen at a time, a column in the middle of it: the \"Step n of 3\"\n * bar, a title, the one thing the screen asks, and a footer with Back and its button.\n */\n.first-run {\n  display: flex;\n  box-sizing: border-box;\n  flex-direction: column;\n  align-items: center;\n  justify-content: center;\n  min-height: 100%;\n  padding: 1.5rem 1rem;\n}\n\n.first-run-plain {\n  max-width: 34rem;\n}\n\n/* The flow's screen stack: the screen itself is the column's child. */\n.fr-steps {\n  display: contents;\n}\n\n/*\n * Add Notebook from Settings (A1562): the first run's screens over Settings, on the dialogs' scrim,\n * the card in the middle as on the first run. It scrolls itself when the window is short.\n */\n.fr-sheet {\n  position: fixed;\n  inset: 0;\n  z-index: 60;\n  overflow: auto;\n  background: var(--pm-scrim);\n}\n\n.fr-sheet > .first-run {\n  min-height: 100%;\n}\n\n.fr-screen {\n  display: flex;\n  box-sizing: border-box;\n  flex-direction: column;\n  width: min(100%, 30rem);\n  min-height: min(36rem, calc(100vh - 6rem));\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  box-shadow: var(--pm-shadow);\n  font-size: var(--pm-text-body);\n  /* A page's title in a card this size is a step smaller, as on a phone (A1561). */\n  --pm-text-page-title: var(--pm-text-3xl);\n}\n\n.fr-body {\n  display: flex;\n  flex: 1 1 auto;\n  flex-direction: column;\n  gap: 0.8rem;\n  min-width: 0;\n  padding: 1.25rem 1.6rem 1.4rem;\n}\n\n.fr-centered {\n  justify-content: center;\n  gap: 0.9rem;\n  padding-bottom: 2.5rem;\n}\n\n.fr-screen h2 {\n  margin: 0;\n  font-size: var(--pm-text-page-title);\n  font-weight: var(--pm-weight-page-title);\n  letter-spacing: -0.01em;\n  line-height: var(--pm-leading-page-title);\n}\n\n.fr-screen h2:focus {\n  outline: none;\n}\n\n.fr-brand {\n  display: flex;\n}\n\n.fr-foot {\n  display: flex;\n  flex: none;\n  flex-wrap: wrap;\n  align-items: center;\n  justify-content: space-between;\n  gap: 0.5rem;\n  padding: 0.75rem 1.6rem;\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.fr-actions {\n  display: flex;\n  flex-wrap: wrap;\n  justify-content: flex-end;\n  gap: 0.4rem;\n  margin-inline-start: auto;\n}\n\n.fr-progress {\n  display: grid;\n  gap: 0.45rem;\n}\n\n.fr-step {\n  margin: 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-list-head);\n  font-weight: var(--pm-weight-list-head);\n  letter-spacing: 0.04em;\n  text-transform: uppercase;\n}\n\n.fr-bars {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 4px;\n}\n\n.fr-bars > span {\n  height: 3px;\n  background: var(--pm-border);\n}\n\n.fr-bars > .on {\n  background: var(--pm-accent);\n}\n\n.fr-lead {\n  margin: 0;\n  color: var(--pm-muted);\n  line-height: var(--pm-leading-body);\n}\n\n.fr-welcome {\n  font-size: var(--pm-text-body);\n}\n\n.fr-small {\n  font-size: var(--pm-text-help);\n}\n\n/* A button that reads as a link (Try Again, Use field-notes-2, Start One Here). */\n.fr-link {\n  display: inline;\n  align-self: flex-start;\n  padding: 0;\n  border: 0;\n  background: none;\n  font: inherit;\n  text-decoration: underline;\n  text-underline-offset: 2px;\n  cursor: pointer;\n}\n\n.fr-learn,\n.fr-link {\n  color: var(--pm-link);\n  font-size: var(--pm-text-item);\n}\n\n/* Inside a line of words, a link is the line's size. */\n:is(.fr-lead, .fr-warn, .fr-invalid-words, .fr-tree-none) .fr-link {\n  align-self: auto;\n  font-size: inherit;\n}\n\n/* The choices of 1.2 and 1.3: wide rows, each a radio button. */\n.fr-options {\n  display: grid;\n  gap: 0.5rem;\n}\n\n.fr-option {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  min-height: 3.4rem;\n  padding: 0.6rem 0.9rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  cursor: pointer;\n}\n\n.fr-option:hover {\n  border-color: var(--pm-border-strong);\n}\n\n.fr-option:has(input:checked) {\n  border-color: var(--pm-accent);\n  background: var(--pm-accent-softer);\n  box-shadow: inset 0 0 0 1px var(--pm-accent);\n}\n\n.fr-option:has(input:focus-visible),\n.fr-choice:has(input:focus-visible) {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 2px;\n}\n\n.fr-option input,\n.fr-choice input {\n  flex: none;\n  width: 16px;\n  height: 16px;\n  margin: 0;\n  accent-color: var(--pm-accent);\n}\n\n.fr-option-text {\n  display: grid;\n  flex: 1;\n  gap: 0.1rem;\n  min-width: 0;\n}\n\n.fr-option-text strong {\n  font-weight: var(--pm-weight-semibold);\n}\n\n.fr-option-text > span {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n}\n\n/*\n * The account switcher above Pick Repository and Create New Repo (option 2, A1617): the account\n * as a wide button, its menu as wide as it.\n */\n.menu-anchor:has(> .fr-switcher) {\n  display: grid;\n}\n\n.fr-switcher {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  min-height: 3.4rem;\n  padding: 0.55rem 0.9rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-raised);\n  color: var(--pm-fg);\n  font: inherit;\n  text-align: left;\n  cursor: pointer;\n}\n\n.fr-switcher:hover,\n.fr-switcher[aria-expanded='true'] {\n  border-color: var(--pm-border-strong);\n}\n\n.fr-switcher:focus-visible {\n  outline: 2px solid var(--pm-focus);\n  outline-offset: 2px;\n}\n\n.fr-switcher > .i {\n  color: var(--pm-muted);\n}\n\n.fr-switcher-initial {\n  display: grid;\n  flex: none;\n  place-items: center;\n  width: 2rem;\n  height: 2rem;\n  background: var(--pm-accent);\n  color: var(--pm-on-accent);\n  font-weight: var(--pm-weight-semibold);\n}\n\n.fr-switcher-text {\n  display: grid;\n  flex: 1;\n  gap: 0.1rem;\n  min-width: 0;\n}\n\n.fr-switcher-text strong {\n  overflow: hidden;\n  font-weight: var(--pm-weight-semibold);\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.fr-switcher-text > span {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n}\n\n.menu-anchor > .fr-switcher ~ .menu {\n  left: 0;\n}\n\n.menu-item .fr-switcher-line {\n  margin-left: 0.6rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n}\n\n/* Work going on, and what went wrong. */\n.fr-status {\n  display: flex;\n  align-items: center;\n  gap: 0.5rem;\n  margin: 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n}\n\n.fr-spin {\n  box-sizing: border-box;\n  flex: none;\n  width: 14px;\n  height: 14px;\n  border: 2px solid var(--pm-border);\n  border-top-color: var(--pm-accent);\n  border-radius: 50%;\n  animation: fr-spin 0.8s linear infinite;\n}\n\n.btn.primary .fr-spin {\n  border-color: color-mix(in oklab, var(--pm-on-accent) 40%, transparent);\n  border-top-color: var(--pm-on-accent);\n}\n\n.fr-spin-lg {\n  width: 18px;\n  height: 18px;\n}\n\n@keyframes fr-spin {\n  to {\n    transform: rotate(1turn);\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .fr-spin {\n    animation-duration: 2.4s;\n  }\n}\n\n.fr-error {\n  display: flex;\n  gap: 0.5rem;\n  margin: 0;\n  padding: 0.6rem 0.75rem;\n  border: 1px solid color-mix(in oklab, var(--pm-danger) 35%, transparent);\n  background: var(--pm-danger-soft);\n  line-height: var(--pm-leading-snug);\n}\n\n.fr-error > .i {\n  flex: none;\n  margin-top: 0.1rem;\n  color: var(--pm-danger);\n}\n\n.fr-ok {\n  margin: 0;\n  padding: 0.75rem;\n  border: 1px solid color-mix(in oklab, var(--pm-accent) 35%, transparent);\n  background: var(--pm-accent-softer);\n}\n\n.fr-empty {\n  margin: 0;\n  padding: 1.75rem 1rem;\n  border: 1px dashed var(--pm-border-strong);\n  color: var(--pm-muted);\n  text-align: center;\n}\n\n/* The device code (2.4): large enough to read across a desk, and copied whole. */\n.fr-code {\n  display: block;\n  padding: 1rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-bg);\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-display);\n  font-weight: var(--pm-weight-display);\n  line-height: var(--pm-leading-none);\n  letter-spacing: 0.12em;\n  text-align: center;\n  user-select: all;\n}\n\n.fr-row {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.4rem;\n}\n\n/* Copy Code and Open GitHub's Page, side by side, each half the row. */\n.fr-row.fr-even > .btn {\n  flex: 1 1 0;\n}\n\n.fr-grow {\n  flex: 1 1 8rem;\n  min-width: 0;\n}\n\n/* Fields: the settings field, without its margins. */\n.fr-form,\n.fr-fields {\n  display: grid;\n  gap: 0.8rem;\n  min-width: 0;\n  margin: 0;\n  padding: 0;\n  border: 0;\n}\n\n.fr-screen .fr-field {\n  margin: 0;\n}\n\n.fr-field .input {\n  width: 100%;\n  box-sizing: border-box;\n}\n\n/*\n * The card is the raised colour, as a field is, so a field on it read as none (Ryan's review of\n * #193): every field on the card takes the page's colour and a stronger edge, in either theme.\n */\n.fr-screen :is(.input, .pm-select) {\n  background-color: var(--pm-bg);\n}\n\n.fr-screen :is(.input, .pm-select):not(:focus, .fr-invalid) {\n  border-color: var(--pm-border-strong);\n}\n\n.fr-repo-name {\n  display: flex;\n  align-items: center;\n  gap: 0.4rem;\n  font-weight: var(--pm-weight-regular);\n}\n\n.fr-facts {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.5rem;\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-regular);\n}\n\n.fr-owner {\n  font-weight: var(--pm-weight-regular);\n}\n\n.input.fr-invalid {\n  border-color: var(--pm-danger);\n}\n\n.fr-invalid-words {\n  color: var(--pm-danger);\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-regular);\n}\n\n.fr-warn {\n  padding: 0.4rem 0.5rem;\n  background: var(--pm-warn-bg);\n  font-size: var(--pm-text-help);\n  font-weight: var(--pm-weight-regular);\n}\n\n.fr-more > summary {\n  color: var(--pm-link);\n  font-size: var(--pm-text-item);\n  cursor: pointer;\n}\n\n.fr-more .settings-field {\n  margin: 0.6rem 0 0;\n}\n\n/* Where a notebook is or goes: its folder and branch, each with its icon. */\n.fr-loc {\n  display: inline-flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.6rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-regular);\n}\n\n.fr-loc > span {\n  display: inline-flex;\n  align-items: center;\n  gap: 0.25rem;\n}\n\n.fr-card {\n  display: flex;\n  align-items: center;\n  gap: 0.75rem;\n  padding: 0.75rem;\n  border: 1px solid var(--pm-border);\n  background: var(--pm-bg);\n  overflow-wrap: anywhere;\n}\n\n.fr-card-icon {\n  display: flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  width: 30px;\n  height: 30px;\n  background: var(--pm-accent-soft);\n  color: var(--pm-accent);\n}\n\n.fr-card-text {\n  display: grid;\n  gap: 0.15rem;\n  min-width: 0;\n}\n\n.fr-card-title {\n  font-weight: var(--pm-weight-semibold);\n}\n\n.fr-or {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  margin: 0.2rem 0 0;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n}\n\n.fr-or > span {\n  flex: 1;\n  height: 1px;\n  background: var(--pm-border);\n}\n\n.fr-another {\n  display: grid;\n  gap: 0.5rem;\n}\n\n/* Use Existing Repo (4.2): each repository, the notebooks in it beneath (Notebook List A). */\n.fr-filter {\n  position: relative;\n  display: block;\n}\n\n.fr-filter > .i {\n  position: absolute;\n  top: 50%;\n  left: 0.6rem;\n  color: var(--pm-muted);\n  transform: translateY(-50%);\n}\n\n.fr-filter > .input {\n  width: 100%;\n  box-sizing: border-box;\n  padding-left: 1.9rem;\n}\n\n.fr-tree,\n.fr-tree-in {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n\n/* The count above the tree keeps its line whatever it says, so the tree never moves under it. */\n.fr-count {\n  min-height: 1lh;\n}\n\n.fr-tree {\n  box-sizing: border-box;\n  max-height: 22rem;\n  overflow-y: auto;\n  border: 1px solid var(--pm-border);\n}\n\n.fr-tree-repo,\n.fr-tree-notebook,\n.fr-tree-none {\n  display: flex;\n  align-items: center;\n  gap: 0.45rem;\n  min-width: 0;\n  border-bottom: 1px solid var(--pm-border-soft);\n}\n\n.fr-tree > li:last-child > :last-child,\n.fr-tree > li:last-child .fr-tree-in > li:last-child {\n  border-bottom: 0;\n}\n\n.fr-tree-repo {\n  min-height: 2rem;\n  padding: 0 0.6rem 0 0.25rem;\n  background: var(--pm-bg);\n  font-size: var(--pm-text-item);\n}\n\n.fr-tree-toggle {\n  display: flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  width: 1.5rem;\n  height: 1.5rem;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: var(--pm-muted);\n  cursor: pointer;\n}\n\n.fr-tree-name {\n  min-width: 0;\n  padding: 0.2rem 0;\n  overflow: hidden;\n  border: 0;\n  background: none;\n  color: var(--pm-fg);\n  font: inherit;\n  text-align: start;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.fr-tree-name:hover:not(:disabled) strong {\n  text-decoration: underline;\n}\n\n.fr-tree-name:disabled,\n.fr-tree-toggle:disabled {\n  color: var(--pm-muted);\n  cursor: not-allowed;\n}\n\n.fr-tree-name strong {\n  font-weight: var(--pm-weight-semibold);\n}\n\n/* What the filter matched (4.3). */\n.fr-tree mark {\n  background: var(--pm-highlight-bg);\n  color: inherit;\n}\n\n.fr-chip {\n  flex: none;\n  background: color-mix(in oklab, var(--pm-fg) 6%, transparent);\n  color: var(--pm-muted);\n}\n\n.fr-when {\n  flex: none;\n  margin-inline-start: auto;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  white-space: nowrap;\n}\n\n.fr-tree-notebook {\n  min-height: 2.4rem;\n  padding: 0.2rem 0.6rem 0.2rem 2rem;\n  cursor: default;\n}\n\n.fr-tree-notebook > .i {\n  flex: none;\n  color: var(--pm-accent);\n}\n\n.fr-tree-notebook > strong {\n  min-width: 0;\n  overflow: hidden;\n  font-weight: var(--pm-weight-semibold);\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.fr-tree-notebook > .btn {\n  height: var(--pm-control-sm);\n  margin-inline-start: auto;\n}\n\n.fr-tree-notebook.on {\n  background: var(--pm-accent-softer);\n}\n\n.fr-tree-none {\n  min-height: 1.9rem;\n  padding: 0 0.6rem 0 2rem;\n  color: var(--pm-muted);\n  font-size: var(--pm-text-help);\n}\n\n.fr-tree-none > span:not(.fr-spin) {\n  flex: 1;\n}\n\n/* Several notebooks (4.7) and Pick Folder (4.8): one row each, a radio button. */\n.fr-choices {\n  display: grid;\n  border: 1px solid var(--pm-border);\n}\n\n.fr-choice {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n  min-height: 2.5rem;\n  padding: 0.35rem 0.75rem;\n  font-size: var(--pm-text-item);\n  border-bottom: 1px solid var(--pm-border-soft);\n  cursor: pointer;\n}\n\n.fr-choice:last-child {\n  border-bottom: 0;\n}\n\n.fr-choice:has(input:checked) {\n  background: var(--pm-accent-softer);\n}\n\n.fr-choice > .i {\n  flex: none;\n  color: var(--pm-muted);\n}\n\n.fr-choice-text {\n  display: grid;\n}\n\n.fr-choice-text strong {\n  font-weight: var(--pm-weight-semibold);\n}\n\n.fr-choice-text .muted {\n  font-size: var(--pm-text-help);\n}\n\n/* Setting Up (7.1, 7.3): each part of the work, done, going or failed. */\n.fr-checklist {\n  display: grid;\n  gap: 0.75rem;\n  margin: 0.2rem 0 0;\n  padding: 0;\n  list-style: none;\n}\n\n.fr-checklist > li {\n  display: flex;\n  align-items: center;\n  gap: 0.6rem;\n}\n\n.fr-checklist > li[data-mark='todo'] {\n  color: var(--pm-muted);\n}\n\n.fr-mark {\n  display: flex;\n  box-sizing: border-box;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  width: 18px;\n  height: 18px;\n  border-radius: 50%;\n}\n\n.fr-mark-done {\n  background: var(--pm-accent);\n  color: var(--pm-on-accent);\n}\n\n.fr-mark-failed {\n  background: var(--pm-danger);\n  color: var(--pm-on-accent);\n}\n\n.fr-mark-todo {\n  border: 2px solid var(--pm-border);\n}\n\n@media (max-width: 480px) {\n  .first-run {\n    justify-content: flex-start;\n    padding: 0;\n  }\n\n  .fr-screen {\n    min-height: 100%;\n    border: 0;\n    box-shadow: none;\n  }\n\n  .fr-body,\n  .fr-foot {\n    padding-inline: 1rem;\n  }\n}\n\n.boot {\n  max-width: 40rem;\n  margin: 0 auto;\n  padding: max(3rem, env(safe-area-inset-top)) 1rem 3rem;\n  color: var(--pm-muted);\n}\n\n/* Search: which notebook a hit is in. */\n.search-notebook {\n  padding: 0 0.4rem;\n  border-radius: 0;\n  background: var(--pm-raised);\n  color: var(--pm-fg);\n  font-weight: var(--pm-weight-semibold);\n}\n\n@media (max-width: 640px) {\n  .settings-facts {\n    grid-template-columns: minmax(0, 1fr);\n    gap: 0.1rem;\n  }\n\n  .settings-facts dd {\n    margin-bottom: 0.4rem;\n  }\n}\n\n/* Sign in with GitHub (T82, A1170): the code to enter, large enough to read across a desk. */\n.repo-sign-in {\n  display: grid;\n  gap: 0.5rem;\n  min-width: 0;\n  margin-block: 0.5rem;\n  padding: 0.75rem;\n  border: 1px solid var(--pm-border);\n}\n\n.repo-sign-in > p {\n  margin: 0;\n}\n\n.repo-sign-in-code {\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 0.6rem;\n}\n\n.repo-sign-in-code code {\n  font-size: var(--pm-text-display);\n  font-weight: var(--pm-weight-display);\n  letter-spacing: 0.12em;\n  user-select: all;\n}\n\n/* Pick Folder (4.8; A1620, A1703): the tree with a filter, as Android draws it. */\n.fr-strip {\n  display: flex;\n  flex: none;\n  align-items: center;\n  gap: 0.75rem;\n  padding: 0.6rem 1.6rem;\n  border-top: 1px solid var(--pm-border-soft);\n}\n\n.fr-strip-text {\n  display: grid;\n  flex: 1 1 auto;\n  min-width: 0;\n}\n\n.fr-strip-label {\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-meta);\n}\n\n.fr-strip-text code {\n  overflow: hidden;\n  font-family: var(--pm-mono);\n  font-size: var(--pm-text-help);\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.fr-strip .fr-link {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  gap: 0.3rem;\n}\n\n.fr-filter-clear {\n  position: absolute;\n  top: 50%;\n  right: 0.25rem;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 1.75rem;\n  height: 1.75rem;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: var(--pm-muted);\n  cursor: pointer;\n  transform: translateY(-50%);\n}\n\n.fr-filter-clear:hover {\n  color: var(--pm-fg);\n}\n\n/* Room for the \xD7 (and no second, native one). */\n.fr-filter:has(.fr-filter-clear) > .input {\n  padding-right: 2rem;\n}\n\n.fr-filter > .input::-webkit-search-cancel-button {\n  appearance: none;\n}\n\n.fr-square {\n  flex: none;\n  justify-content: center;\n  width: 2.25rem;\n  padding-inline: 0;\n}\n\n.fr-toggle-chip {\n  border-color: var(--pm-border);\n  background: none;\n  color: var(--pm-muted);\n  cursor: pointer;\n}\n\n.fr-toggle-chip[aria-pressed='true'] {\n  border-color: var(--pm-accent-line);\n  background: var(--pm-accent-softer);\n  color: var(--pm-fg);\n}\n\n/* The tree scrolls on its own, so the filter and Notebook Goes In stay in view. */\n.fr-ftree {\n  flex: 1 1 12rem;\n  min-height: 10rem;\n  max-height: 22rem;\n  overflow-y: auto;\n  border: 1px solid var(--pm-border);\n  font-size: var(--pm-text-item);\n}\n\n.fr-frow-line {\n  display: flex;\n  align-items: stretch;\n  min-height: 2.25rem;\n}\n\n.fr-frow-line[data-dim] .fr-frow-text {\n  color: var(--pm-muted);\n}\n\n.fr-guide {\n  position: relative;\n  flex: none;\n  width: 1.1rem;\n}\n\n.fr-guide::before {\n  position: absolute;\n  inset: 0 auto 0 50%;\n  width: 1px;\n  background: var(--pm-border);\n  content: '';\n}\n\n.fr-guide[data-lit]::before {\n  background: var(--pm-accent-line);\n}\n\n.fr-twisty {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  width: 1.6rem;\n  padding: 0;\n  border: 0;\n  background: none;\n  color: var(--pm-muted);\n}\n\nbutton.fr-twisty {\n  cursor: pointer;\n}\n\nbutton.fr-twisty:hover {\n  color: var(--pm-fg);\n}\n\n.fr-frow {\n  display: flex;\n  position: relative;\n  flex: 1 1 auto;\n  align-items: center;\n  gap: 0.55rem;\n  min-width: 0;\n  padding: 0.25rem 0.6rem 0.25rem 0.2rem;\n  cursor: pointer;\n}\n\n.fr-frow-root {\n  padding-left: 0.6rem;\n}\n\n.fr-frow > input {\n  position: absolute;\n  opacity: 0;\n  pointer-events: none;\n}\n\n.fr-frow:has(input:focus-visible) {\n  outline: 2px solid var(--pm-accent);\n  outline-offset: -2px;\n}\n\n.fr-frow:has(input:checked) {\n  background: var(--pm-accent-softer);\n}\n\n.fr-frow:has(input:checked) strong,\n.fr-frow:has(input:checked) .fr-frow-text > :first-child {\n  font-weight: var(--pm-weight-medium);\n}\n\n.fr-frow > .i {\n  flex: none;\n  color: var(--pm-muted);\n}\n\n.fr-frow-line[data-on-line] .fr-frow > .i,\n.fr-frow-root:has(input:checked) > .i,\n.fr-frow-held > .i {\n  color: var(--pm-accent);\n}\n\n.fr-frow-held {\n  cursor: default;\n}\n\n.fr-frow-held .btn {\n  flex: none;\n}\n\n.fr-frow-text {\n  display: grid;\n}\n\n.fr-ellipsis {\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.fr-frow-notebook {\n  overflow: hidden;\n  color: var(--pm-accent);\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-meta);\n  text-overflow: ellipsis;\n  white-space: nowrap;\n}\n\n.fr-frow-text > .muted {\n  font-size: var(--pm-text-meta);\n}\n\n.fr-frow-count {\n  flex: none;\n  padding: 0 0.4rem;\n  background: color-mix(in oklab, var(--pm-fg) 8%, transparent);\n  color: var(--pm-muted);\n  font-size: var(--pm-text-meta);\n  font-weight: var(--pm-weight-meta);\n}\n\n.fr-ftree mark {\n  background: none;\n  color: var(--pm-accent);\n  font-weight: var(--pm-weight-semibold);\n}\n\n.fr-ftree-none {\n  display: grid;\n  gap: 0.4rem;\n  padding: 1.25rem 0.75rem;\n}\n\n.fr-ftree-note {\n  padding: 0.5rem 0.75rem;\n}\n";
 
 // src/version.ts
-var relayVersion = "90ed9b9 (28 Nov 2026)" ? "90ed9b9 (28 Nov 2026)" : "development";
+var relayVersion = "f952acc (28 Nov 2026)" ? "f952acc (28 Nov 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/agents/claude-ai/#update-your-relay";
 
 // src/pages.ts
-var escape2 = /* @__PURE__ */ __name((text8) => text8.replace(
+var escape2 = /* @__PURE__ */ __name((text9) => text9.replace(
   /[&<>"']/g,
   (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
 ), "escape");
@@ -52081,8 +52081,8 @@ var ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/;
 var NOTE_REF_LENGTH = 8;
 var NOTEBOOK_TAG_LENGTH = 4;
 var SHORT = /^([0-9A-Z]{4})-([0-9A-Z]{8}|[0-9A-Z]{26})$/;
-function normalise(text8) {
-  return text8.trim().toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
+function normalise(text9) {
+  return text9.trim().toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1");
 }
 __name(normalise, "normalise");
 function notebookTag(notebookId) {
@@ -52140,8 +52140,8 @@ function readDescription(doc2) {
   return typeof value2 === "string" && value2.trim() !== "" ? value2 : null;
 }
 __name(readDescription, "readDescription");
-function setHandDescription(doc2, text8, options = {}, origin = null) {
-  const clean3 = text8.replace(/\s+/g, " ").trim();
+function setHandDescription(doc2, text9, options = {}, origin = null) {
+  const clean3 = text9.replace(/\s+/g, " ").trim();
   const meta = doc2.get(NOTE_META);
   doc2.transact(() => {
     if (clean3 === "") {
@@ -52217,15 +52217,15 @@ function demote(block) {
   return block.type.create({ ...block.attrs, level: LOWEST_CAPTURE_HEADING }, block.content);
 }
 __name(demote, "demote");
-function captureBlocks(markdown, time2) {
+function captureBlocks(markdown, time3) {
   if (markdown.trim() === "") return [];
   const parsed = parseMarkdown(markdown).doc;
   const blocks = [];
   parsed.forEach((block) => {
     if (!(block.type.name === "paragraph" && block.content.size === 0)) blocks.push(demote(block));
   });
-  if (blocks.length === 0 || time2 === null) return blocks;
-  const stamp2 = schema.text(time2, [schema.marks["bold"].create()]);
+  if (blocks.length === 0 || time3 === null) return blocks;
+  const stamp2 = schema.text(time3, [schema.marks["bold"].create()]);
   const first = blocks[0];
   if (first.type.name === "paragraph") {
     blocks[0] = first.type.create(first.attrs, [stamp2, schema.text(" ")].concat(children2(first)));
@@ -52241,8 +52241,8 @@ function children2(node2) {
   return out;
 }
 __name(children2, "children");
-function withCapture(body, markdown, time2) {
-  const blocks = captureBlocks(markdown, time2);
+function withCapture(body, markdown, time3) {
+  const blocks = captureBlocks(markdown, time3);
   if (blocks.length === 0) return null;
   const lookup2 = findSection(body, `## ${CAPTURES_HEADING}`);
   const section = lookup2.ok ? lookup2.section : lookup2.reason === "ambiguous" ? lookup2.matches.at(-1) : null;
@@ -52263,8 +52263,8 @@ __name(withMarkdown, "withMarkdown");
 // ../../packages/model/src/edit-engine.ts
 var fail = /* @__PURE__ */ __name((status, code3, message2, details) => ({ ok: false, status, code: code3, message: message2, ...details ? { details } : {} }), "fail");
 var MAX_CONFLICT_TEXT = 4e3;
-function clip2(text8) {
-  return text8.length > MAX_CONFLICT_TEXT ? `${text8.slice(0, MAX_CONFLICT_TEXT)}\u2026` : text8;
+function clip2(text9) {
+  return text9.length > MAX_CONFLICT_TEXT ? `${text9.slice(0, MAX_CONFLICT_TEXT)}\u2026` : text9;
 }
 __name(clip2, "clip");
 function headingRefs(body) {
@@ -52407,11 +52407,11 @@ function planOp(live, op, links) {
       if (!op.find) return fail(400, "invalid_request", "find must not be empty");
       const body = noteBody(live);
       if (!body) return unsupportedContent(live);
-      const text8 = bodyText2(body, links);
+      const text9 = bodyText2(body, links);
       const textOnly = (op.scope ?? "text") === "text";
-      const found2 = markdownOccurrences(text8, op.find, { textOnly });
+      const found2 = markdownOccurrences(text9, op.find, { textOnly });
       if (found2.length === 0) {
-        const inLinks = textOnly && markdownOccurrences(text8, op.find).length > 0;
+        const inLinks = textOnly && markdownOccurrences(text9, op.find).length > 0;
         return fail(
           422,
           "text_not_found",
@@ -52426,7 +52426,7 @@ function planOp(live, op, links) {
           { occurrences: found2.length }
         );
       }
-      const next = spliceAll(text8, op.all ? found2 : found2.slice(0, 1), op);
+      const next = spliceAll(text9, op.all ? found2 : found2.slice(0, 1), op);
       const parsed = parseMarkdown(next, { links });
       if (parsed.frontmatter) {
         return fail(
@@ -52491,14 +52491,14 @@ function planOp(live, op, links) {
   }
 }
 __name(planOp, "planOp");
-function spliceAll(text8, at, op) {
+function spliceAll(text9, at, op) {
   let out = "";
   let from3 = 0;
   for (const { index: index3 } of at) {
-    out += text8.slice(from3, index3) + op.replace;
+    out += text9.slice(from3, index3) + op.replace;
     from3 = index3 + op.find.length;
   }
-  return out + text8.slice(from3);
+  return out + text9.slice(from3);
 }
 __name(spliceAll, "spliceAll");
 function validTags(raw) {
@@ -53933,8 +53933,8 @@ var LocalSearchIndex = class _LocalSearchIndex {
     const counts = /* @__PURE__ */ new Map();
     const words = /* @__PURE__ */ new Set();
     let length3 = 0;
-    columns.forEach((text8, column) => {
-      for (const { term: word } of tokenize(text8, { stem: false })) {
+    columns.forEach((text9, column) => {
+      for (const { term: word } of tokenize(text9, { stem: false })) {
         const term = stemTerm(word);
         let perColumn = counts.get(term);
         if (!perColumn) counts.set(term, perColumn = FTS_COLUMNS.map(() => 0));
@@ -53962,8 +53962,8 @@ var LocalSearchIndex = class _LocalSearchIndex {
     if (number === void 0) return;
     const entry = this.entries.get(number);
     const words = /* @__PURE__ */ new Set();
-    for (const text8 of entry.columns) {
-      for (const { term: word } of tokenize(text8, { stem: false })) {
+    for (const text9 of entry.columns) {
+      for (const { term: word } of tokenize(text9, { stem: false })) {
         words.add(word);
         const term = stemTerm(word);
         const postings = this.terms.get(term);
@@ -54120,7 +54120,7 @@ var LocalSearchIndex = class _LocalSearchIndex {
       if (!postings.every((list4) => list4.has(number))) continue;
       let columns = cache.get(number);
       if (!columns) {
-        columns = this.entries.get(number).columns.map((text8) => tokenize(text8).map((token2) => token2.term));
+        columns = this.entries.get(number).columns.map((text9) => tokenize(text9).map((token2) => token2.term));
         cache.set(number, columns);
       }
       let f = 0;
@@ -54616,17 +54616,17 @@ var NOTEBOOK_SETTING_KEYS = [
 ];
 var TEMPLATE_MAX_CHARS = 1e4;
 var encoder6 = new TextEncoder();
-var utf8 = /* @__PURE__ */ __name((text8) => encoder6.encode(text8).byteLength, "utf8");
-function readPart(text8, offset, maxBytes = READ_PART_BYTES) {
-  const window2 = text8.slice(offset, offset + maxBytes);
+var utf8 = /* @__PURE__ */ __name((text9) => encoder6.encode(text9).byteLength, "utf8");
+function readPart(text9, offset, maxBytes = READ_PART_BYTES) {
+  const window2 = text9.slice(offset, offset + maxBytes);
   const { read } = encoder6.encodeInto(window2, new Uint8Array(maxBytes));
-  if (offset + read >= text8.length) return { text: window2.slice(0, read), nextOffset: null };
+  if (offset + read >= text9.length) return { text: window2.slice(0, read), nextOffset: null };
   const lineEnd = window2.lastIndexOf("\n", read - 1);
   const end = lineEnd >= read / 2 ? lineEnd + 1 : read;
   return { text: window2.slice(0, end), nextOffset: offset + end };
 }
 __name(readPart, "readPart");
-var nocase = /* @__PURE__ */ __name((text8) => text8.replace(/[A-Z]/g, (c) => c.toLowerCase()), "nocase");
+var nocase = /* @__PURE__ */ __name((text9) => text9.replace(/[A-Z]/g, (c) => c.toLowerCase()), "nocase");
 var LocalNotebook = class {
   constructor(ops, clock = Date.now, commitNow, served = {}) {
     this.ops = ops;
@@ -54803,7 +54803,7 @@ var LocalNotebook = class {
     const { doc: doc2, info } = this.notes.require(id2);
     const state = readNoteState(doc2);
     const links = this.notes.resolver(doc2);
-    let text8 = bodyText2(state.body, links);
+    let text9 = bodyText2(state.body, links);
     let heading2;
     if (options.heading !== void 0 && state.unsupported) {
       throw new LocalError(
@@ -54827,19 +54827,19 @@ var LocalNotebook = class {
       const { section } = lookup2;
       const blocks = [];
       for (let i = section.heading; i < section.end; i++) blocks.push(state.body.child(i));
-      text8 = bodyText2(state.body.type.create(state.body.attrs, blocks), links);
+      text9 = bodyText2(state.body.type.create(state.body.attrs, blocks), links);
       heading2 = `${"#".repeat(section.level)} ${section.text}`;
     }
     const offset = options.offset ?? 0;
-    if (offset > text8.length) {
+    if (offset > text9.length) {
       throw new LocalError(
         422,
         "offset_past_end",
-        `offset ${offset} is past the end of the text (${text8.length} characters)`,
-        { length: text8.length }
+        `offset ${offset} is past the end of the text (${text9.length} characters)`,
+        { length: text9.length }
       );
     }
-    const part = readPart(text8, offset, options.maxBytes ?? READ_PART_BYTES);
+    const part = readPart(text9, offset, options.maxBytes ?? READ_PART_BYTES);
     return {
       id: id2,
       title: state.title,
@@ -54852,7 +54852,7 @@ var LocalNotebook = class {
       ...heading2 === void 0 ? {} : { heading: heading2 },
       text: part.text,
       offset,
-      length: text8.length,
+      length: text9.length,
       nextOffset: part.nextOffset,
       ...state.unsupported ? { notice: unsupportedNotice(state.unsupported) } : {}
     };
@@ -55258,7 +55258,7 @@ var LocalNotebook = class {
     return this.comments.changeComments(id2, change);
   }
 };
-var markdownMarks = /* @__PURE__ */ __name((text8) => text8.replaceAll(MATCH_START, "**").replaceAll(MATCH_END, "**"), "markdownMarks");
+var markdownMarks = /* @__PURE__ */ __name((text9) => text9.replaceAll(MATCH_START, "**").replaceAll(MATCH_END, "**"), "markdownMarks");
 function propertiesOp(input) {
   const keys3 = Object.keys(input).filter((key) => input[key] !== void 0);
   const unknown2 = keys3.filter((key) => !SETTABLE_PROPERTIES.includes(key));
@@ -57822,13 +57822,6 @@ var THREAD_STATUS = {
   enum: STATUS_FILTERS,
   description: "open (default), resolved, or all. Resolved threads are kept for good."
 };
-var COMMENT_TOOL_NAMES = [
-  "list_comment_threads",
-  "read_comment_thread",
-  "create_comment_thread",
-  "reply_to_comment_thread",
-  "resolve_comment_thread"
-];
 function commentToolDefinitions() {
   return [
     {
@@ -58459,12 +58452,6 @@ var LOCAL_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-1
 var LOCAL_SERVER_VERSION = "1.0.0";
 var NO_VERSION = "Call get_history without versionId to list the note\u2019s versions.";
 var ABSENT_TOOLS = /* @__PURE__ */ new Map();
-var RELAY_ABSENT_TOOLS = new Map(
-  COMMENT_TOOL_NAMES.map((name) => [
-    name,
-    "Comments are read and answered from Claude Code, through penmoss mcp on the user\u2019s Mac."
-  ])
-);
 var WRITES_TOO = /* @__PURE__ */ new Set([
   // It may make the day's note.
   "get_daily_note",
@@ -58978,11 +58965,11 @@ var LocalMcpServer = class {
   /** This process's own session id, for a client that names none (A1583). */
   ownSession = `penmoss-${ulid()}`;
   /** One line of stdio: the reply to send (a line of JSON), or null for none. */
-  async line(text8) {
-    if (!text8.trim()) return null;
+  async line(text9) {
+    if (!text9.trim()) return null;
     let message2;
     try {
-      message2 = JSON.parse(text8);
+      message2 = JSON.parse(text9);
     } catch {
       return JSON.stringify(rpcError(null, PARSE_ERROR, "Parse error"));
     }
@@ -59161,19 +59148,95 @@ Each event also says which notebook its thread is in (notebook="\u2026"); the no
 function result(outcome) {
   if ("error" in outcome)
     return { content: [{ type: "text", text: outcome.error }], isError: true };
-  const text8 = outcome.text ?? [JSON.stringify(outcome.data)];
+  const text9 = outcome.text ?? [JSON.stringify(outcome.data)];
   return {
-    content: text8.map((part) => ({ type: "text", text: part })),
+    content: text9.map((part) => ({ type: "text", text: part })),
     structuredContent: outcome.data
   };
 }
 __name(result, "result");
 
 // ../../packages/model/src/agent-sessions.ts
+var WORKSPACE_AGENT_SESSIONS = "agentSessions";
 var HEARTBEAT_MS = 60 * 6e4;
 var ACTIVE_MS = 2 * HEARTBEAT_MS;
 var OFFERED_MS = 7 * 24 * 60 * 6e4;
 var FORGET_MS = 30 * 24 * 60 * 6e4;
+async function sessionKey2(writer, name) {
+  const bytes = new TextEncoder().encode(`penmoss-channel
+${writer}
+${name}`);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return Array.from(digest.subarray(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+__name(sessionKey2, "sessionKey");
+var text8 = /* @__PURE__ */ __name((value2) => typeof value2 === "string" && value2.length > 0 ? value2 : null, "text");
+var time2 = /* @__PURE__ */ __name((value2) => typeof value2 === "number" && Number.isFinite(value2) && value2 >= 0 ? value2 : null, "time");
+function sessionOf(key, value2) {
+  if (typeof value2 !== "object" || value2 === null) return null;
+  const v = value2;
+  const writer = text8(v["writer"]);
+  const name = text8(v["name"]);
+  const lastSeen = time2(v["lastSeen"]);
+  if (!writer || !name || lastSeen === null) return null;
+  return {
+    key,
+    writer,
+    name,
+    label: text8(v["label"]) ?? name,
+    host: text8(v["host"]) ?? "",
+    startedAt: time2(v["startedAt"]) ?? lastSeen,
+    lastSeen
+  };
+}
+__name(sessionOf, "sessionOf");
+function readAgentSessions(doc2) {
+  const out = [];
+  for (const [key, value2] of doc2.get(WORKSPACE_AGENT_SESSIONS).attrEntries()) {
+    const session = sessionOf(String(key), value2);
+    if (session) out.push(session);
+  }
+  return out.sort((a, b) => b.lastSeen - a.lastSeen || a.label.localeCompare(b.label));
+}
+__name(readAgentSessions, "readAgentSessions");
+function readAgentSession(doc2, key) {
+  return sessionOf(key, doc2.get(WORKSPACE_AGENT_SESSIONS).getAttr(key));
+}
+__name(readAgentSession, "readAgentSession");
+function recordAgentSession(doc2, session, origin = null) {
+  const root2 = doc2.get(WORKSPACE_AGENT_SESSIONS);
+  const current = readAgentSession(doc2, session.key);
+  const entry = {
+    writer: session.writer,
+    label: session.label,
+    name: session.name,
+    host: session.host,
+    startedAt: session.startedAt ?? current?.startedAt ?? session.lastSeen,
+    lastSeen: session.lastSeen
+  };
+  doc2.transact(() => {
+    root2.setAttr(session.key, entry);
+    for (const other of readAgentSessions(doc2)) {
+      if (session.lastSeen - other.lastSeen > FORGET_MS) root2.deleteAttr(other.key);
+    }
+  }, origin);
+}
+__name(recordAgentSession, "recordAgentSession");
+
+// ../../packages/git-notebook/src/local/session.ts
+async function keepSession(notebook, who, now, every3) {
+  const writer = notebook.writerId;
+  if (!writer) return null;
+  const key = await sessionKey2(writer, who.name);
+  const workspace = notebook.ops.workspace;
+  const current = readAgentSession(workspace, key);
+  if (current && current.label === who.label && now - current.lastSeen < every3) {
+    return { lastSeen: current.lastSeen, written: false };
+  }
+  recordAgentSession(workspace, { key, writer, ...who, lastSeen: now });
+  return { lastSeen: now, written: true };
+}
+__name(keepSession, "keepSession");
 
 // src/storage.ts
 var PART_BYTES = 1024 * 1024;
@@ -59341,11 +59404,13 @@ var PULL_AFTER_MS = 15e3;
 var PUSH_AFTER_MS = 5e3;
 var RETRY_AFTER_MS = 6e4;
 var STALE_COPY = /* @__PURE__ */ new Set(["branch_gone", "other_notebook"]);
+var SESSION_NAME = "Penmoss relay";
+var SESSION_BEAT_MS = 24 * 60 * 6e4;
 function relayInstructions(owner2, agentLabel, served) {
   const names = served.length ? served.map((each) => each.tag ? `${each.name} (short ids ${each.tag}-\u2026)` : each.name).join(", ") : "none yet";
   return `These are the Penmoss notebooks of the user (${owner2} on GitHub), reached through their relay: ${names}. Each notebook's notes are kept in its own git repository. Markdown with a title, tags (nested with /), headings, [[wikilinks]] between notes, folders, and a daily and weekly journal.
 - A note's id or short id finds its notebook, so tools that take one need no notebook argument. A folder id finds its notebook too.
-- search_notes, list_recent, list_folder, list_tags, describe_tags and get_settings cover every notebook unless you pass notebook; each result names its notebook.
+- search_notes, list_recent, list_folder, list_tags, describe_tags, list_comment_threads and get_settings cover every notebook unless you pass notebook; each result names its notebook.
 - With more than one notebook, pass notebook (its name) to create_note without a folderId, get_daily_note, create_folder without a parentId, set_settings, rename_tag, and set_folder_sort for the top level.
 - Notes and folders never move between notebooks: to move one, make it in the other notebook and trash it here.
 - Find notes with search_notes (words only here), list_recent, list_folder or list_tags; read one with read_note.
@@ -59355,7 +59420,8 @@ function relayInstructions(owner2, agentLabel, served) {
 - An edit refused with a conflict means the part changed since you read it: call read_note again and redo the edit on the current text. Never retry blindly.
 - For today's journal call get_daily_note with the notebook (it creates the day's note from that notebook's template, in its time zone), then append_to_note, optionally under one of its headings.
 - Your edits are committed to each notebook's repository a few seconds after they settle, as an agent named "${agentLabel}", and the user sees them in Penmoss's History, where they can revert them.
-- trash_note moves a note to Trash; nothing deletes a note for good.`;
+- trash_note moves a note to Trash; nothing deletes a note for good.
+- The user comments on passages of notes, and can send a thread to you with Send To\u2026 in Penmoss, where you are "${agentLabel}". Nothing tells you when one arrives: when the user asks about their comments, call list_comment_threads (sentToMe: true for the threads sent to you), read_comment_thread, then do what it asks with the edit tools and say so with reply_to_comment_thread, or resolve_comment_thread. create_comment_thread starts a thread of your own on a quoted passage. Comments are committed and pushed like edits.`;
 }
 __name(relayInstructions, "relayInstructions");
 var json = /* @__PURE__ */ __name((status, body, headers3 = {}) => new Response(JSON.stringify(body), {
@@ -59393,6 +59459,8 @@ var Copy = class {
   problem = null;
   /** When its push is due, or null for none. */
   due = null;
+  /** When its agent session is next refreshed by the alarm; null until the copy has opened. */
+  beatDue = null;
   blobs;
   get fingerprint() {
     return `${placeKey(this.place)}:${this.relay.agentLabel}`;
@@ -59401,8 +59469,8 @@ var Copy = class {
   get info() {
     return this.open?.engine.info ?? null;
   }
-  log(text8) {
-    this.relay.log(`relay: ${this.place.repository}: ${text8}`);
+  log(text9) {
+    this.relay.log(`relay: ${this.place.repository}: ${text9}`);
   }
   /** The name and id it was kept under, once told to the host. */
   kept = null;
@@ -59416,6 +59484,48 @@ ${info.name}`;
 ${this.place.name}` === said) return;
     this.kept = said;
     this.relay.keepName?.(placeKey(this.place), info.id, info.name);
+  }
+  /**
+   * Lists the relay as this notebook's claude.ai session when its entry is `every` old (PEN-197),
+   * and sets when the alarm next refreshes it. True when it wrote the entry: a change to push.
+   */
+  async listed(open, every3) {
+    if (!open.engine.info) return false;
+    const kept = await keepSession(
+      open.notebook,
+      { label: this.relay.agentLabel, name: SESSION_NAME, host: this.relay.host },
+      this.relay.clock(),
+      every3
+    );
+    if (!kept) return false;
+    this.beatDue = kept.lastSeen + SESSION_BEAT_MS;
+    return kept.written;
+  }
+  /** The alarm's refresh of its session (PEN-197): pull, write the entry, and push it. */
+  beat() {
+    return this.exclusive(async () => {
+      const now = this.relay.clock();
+      try {
+        const open = await this.opened();
+        if (!open.engine.info) {
+          this.beatDue = now + SESSION_BEAT_MS;
+          return;
+        }
+        if (this.beatDue === null && await this.listed(open, Infinity)) {
+          await open.engine.save();
+          await this.syncNow(open.engine);
+        }
+        if (this.beatDue !== null && this.beatDue > now) return;
+        const { engine } = await this.synced();
+        if (await this.listed(open, HEARTBEAT_MS)) {
+          await engine.save();
+          await this.syncNow(engine);
+        }
+      } catch (error) {
+        this.log(`its session couldn't be refreshed, trying again in an hour: ${message(error)}`);
+        this.beatDue = now + HEARTBEAT_MS;
+      }
+    });
   }
   /** One thing at a time, on this copy. With `waitMs`, a queue not free in time is busy. */
   exclusive(run, busy) {
@@ -59497,6 +59607,15 @@ ${this.place.name}` === said) return;
       return fresh;
     }
   }
+  /** `listed` on use (at most every HEARTBEAT_MS), saved, and its push scheduled. */
+  async listedAndSaved(open) {
+    const wrote = await this.listed(open, HEARTBEAT_MS);
+    if (wrote) await open.engine.save();
+    await this.relay.schedule(
+      this,
+      wrote || this.dirty(open.engine) ? this.relay.clock() + PUSH_AFTER_MS : this.due
+    );
+  }
   dirty(engine) {
     const meta = engine.replica.state;
     return Object.keys(meta.dirty).length > 0 || meta.workspaceDirty;
@@ -59508,11 +59627,16 @@ ${this.place.name}` === said) return;
   ready() {
     if (this.first === null && this.relay.clock() - this.failedAt >= PULL_AFTER_MS) {
       this.first = this.exclusive(async () => {
-        const { engine } = await this.opened();
-        if (engine.info) return this.keepName();
+        const open = await this.opened();
+        if (open.engine.info) {
+          this.keepName();
+          await this.listedAndSaved(open);
+          return;
+        }
         try {
           await this.synced();
           this.keepName();
+          await this.listedAndSaved(open);
         } catch (error) {
           this.log(`the first sync failed: ${message(error)}`);
           this.failedAt = this.relay.clock();
@@ -59541,8 +59665,10 @@ ${this.place.name}` === said) return;
           this.log(`sync failed, serving the copy: ${message(error)}`);
         }
       }
-      const { engine, notebook } = await this.opened();
+      const open = await this.opened();
+      const { engine, notebook } = open;
       const out = await run(notebook);
+      await this.listed(open, HEARTBEAT_MS);
       await engine.save();
       if (write2 || this.dirty(engine)) {
         await this.relay.schedule(this, this.relay.clock() + PUSH_AFTER_MS);
@@ -59597,6 +59723,7 @@ var Relay = class {
       agentLabel: config.agentLabel,
       clock: this.clock,
       log: host.log,
+      host: "",
       ...host.keepName ? { keepName: host.keepName } : {},
       schedule: /* @__PURE__ */ __name((copy2, at) => this.schedule(copy2, at), "schedule")
     };
@@ -59635,9 +59762,7 @@ var Relay = class {
     this.server = new LocalMcpServer(set2, config.agentLabel, host.log, {
       title: "Penmoss",
       icons: SERVER_ICONS,
-      instructions: /* @__PURE__ */ __name((served) => relayInstructions(config.owner, config.agentLabel, served), "instructions"),
-      // Comments to an agent are the local MCP's only (D50, A1064).
-      absent: RELAY_ABSENT_TOOLS
+      instructions: /* @__PURE__ */ __name((served) => relayInstructions(config.owner, config.agentLabel, served), "instructions")
     });
   }
   host;
@@ -59733,8 +59858,14 @@ var Relay = class {
   /** Sets a copy's push, and the alarm for the earliest push due. */
   async schedule(copy2, at) {
     copy2.due = at;
-    const next = Math.min(...this.copies.map((each) => each.due ?? Infinity));
+    const next = this.nextAlarm();
     if (next !== Infinity) await this.host.scheduleSync(next);
+  }
+  /** The earliest push or session refresh due, of every copy. */
+  nextAlarm() {
+    return Math.min(
+      ...this.copies.map((each) => Math.min(each.due ?? Infinity, each.beatDue ?? Infinity))
+    );
   }
   /** The Durable Object's alarm: each notebook whose push is due pushes (and pulls), apart. */
   async alarm() {
@@ -59743,9 +59874,10 @@ var Relay = class {
       this.copies.map(async (copy2) => {
         const due = copy2.due === null ? await copy2.pending() : copy2.due <= now;
         if (due) await copy2.push();
+        if (copy2.beatDue === null || copy2.beatDue <= now) await copy2.beat();
       })
     );
-    const next = Math.min(...this.copies.map((each) => each.due ?? Infinity));
+    const next = this.nextAlarm();
     if (next !== Infinity) await this.host.scheduleSync(next);
   }
   /** MCP's Streamable HTTP, answering with JSON (no server-sent stream, no sessions). */
@@ -59810,7 +59942,7 @@ var RelayNotebook = class extends DurableObject {
     this.built = "problem" in config ? config : new Relay(config, {
       blobs: this.blobs,
       scheduleSync: /* @__PURE__ */ __name((at) => this.ctx.storage.setAlarm(at), "scheduleSync"),
-      log: /* @__PURE__ */ __name((text8) => console.log(text8), "log"),
+      log: /* @__PURE__ */ __name((text9) => console.log(text9), "log"),
       // Kept for the next build; this one names it from its copy already.
       keepName: /* @__PURE__ */ __name((key, id2, name) => {
         const named3 = namedIn(readNotebookList(this.blobs), key, id2, name);
