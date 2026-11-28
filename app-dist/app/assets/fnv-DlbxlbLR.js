@@ -1,0 +1,1 @@
+var e=2166136261,t=16777619;function n(n,r=e){let i=r>>>0;if(typeof n==`string`)for(let e=0;e<n.length;e++)i^=n.charCodeAt(e),i=Math.imul(i,t)>>>0;else for(let e of n)i^=e,i=Math.imul(i,t)>>>0;return i>>>0}export{t as n,n as r,e as t};

@@ -1,0 +1,1 @@
+var e={name:`wifi-zero`,size:24,node:[[`path`,{d:`M12 20h.01`,key:`zekei9`}]]};export{e as default};

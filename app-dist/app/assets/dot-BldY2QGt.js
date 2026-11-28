@@ -1,0 +1,1 @@
+var e={name:`dot`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`1`,key:`41hilf`}]]};export{e as default};

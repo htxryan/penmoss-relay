@@ -1,0 +1,1 @@
+var e={name:`ellipse`,size:24,node:[[`ellipse`,{cx:`12`,cy:`12`,rx:`10`,ry:`6`,key:`swdkt4`}]]};export{e as default};

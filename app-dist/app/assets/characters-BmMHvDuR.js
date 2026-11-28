@@ -1,0 +1,1 @@
+import{t as e}from"./preload-helper-yvApXQsr.js";async function t(){return(await e(()=>import(`./characters-BM-PBUcP.js`),[])).default}export{t as loadCharacters};

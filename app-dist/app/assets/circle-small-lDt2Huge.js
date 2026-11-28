@@ -1,0 +1,1 @@
+var e={name:`circle-small`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`6`,key:`1vlfrh`}]]};export{e as default};

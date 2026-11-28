@@ -1,0 +1,1 @@
+var e={name:`slash`,size:24,node:[[`path`,{d:`M22 2 2 22`,key:`y4kqgn`}]]};export{e as default};

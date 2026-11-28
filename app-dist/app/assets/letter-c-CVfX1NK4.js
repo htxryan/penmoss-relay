@@ -1,0 +1,1 @@
+var e={name:`letter-c`,size:24,node:[[`path`,{d:`M19 6.708a8 8 0 100 10.584`,key:`raljny`}]]};export{e as default};

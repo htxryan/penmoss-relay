@@ -1,0 +1,1 @@
+var e={name:`circle-chevrons-right`,size:24,node:[[`path`,{d:`M14 15L17 12L14 9`,key:`1hxjqw`}],[`path`,{d:`M8 15L11 12L8 9`,key:`1wss1f`}],[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}]]};export{e as default};

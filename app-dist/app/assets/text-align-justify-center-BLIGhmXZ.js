@@ -1,0 +1,1 @@
+var e={name:`text-align-justify-center`,size:24,node:[[`path`,{d:`M3 5h18`,key:`1u36vt`}],[`path`,{d:`M3 12h18`,key:`1i2n21`}],[`path`,{d:`M7 19h10`,key:`lpd9lt`}]]};export{e as default};

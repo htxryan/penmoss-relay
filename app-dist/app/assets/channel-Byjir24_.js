@@ -1,0 +1,1 @@
+import{l as e,u as t}from"./purify.es-CTrbMQYT.js";var n=(n,r)=>t.lang.round(e.parse(n)[r]);export{n as t};

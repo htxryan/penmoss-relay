@@ -1,0 +1,1 @@
+var e={name:`circle-letter-o`,size:24,node:[[`circle`,{cx:`12`,cy:`12`,r:`4`,key:`4exip2`}],[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}]]};export{e as default};
