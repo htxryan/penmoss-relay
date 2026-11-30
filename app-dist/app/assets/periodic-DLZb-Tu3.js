@@ -1,1 +1,0 @@
-export{t as markdownNote,n as periodicNote}from"./periodic-CUCP_bRp.js";
