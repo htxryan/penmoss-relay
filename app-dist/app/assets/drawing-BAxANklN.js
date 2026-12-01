@@ -1,0 +1,1 @@
+var e=`Excalidraw Diagram`;function t(t){return`${t?`New`:`Edit`} ${e}`}function n(e){return`This drawing's file isn't on this ${e} yet`}var r=`The drawing editor couldn't be loaded`,i=`This drawing's file couldn't be read`;function a(e){return`The drawing couldn't be saved: ${e instanceof Error?e.message:String(e)}`}export{a,n as i,r as n,t as o,i as r,e as t};
