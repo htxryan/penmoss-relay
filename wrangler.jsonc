@@ -1,4 +1,4 @@
-// Penmoss Relay 563c4b9d (1 Dec 2026). Built from htxryan/penmoss (apps/relay/wrangler.jsonc); edit it there.
+// Penmoss Relay a0e5c23b (2 Dec 2026). Built from htxryan/penmoss (apps/relay/wrangler.jsonc); edit it there.
 {
   "name": "penmoss-relay",
   "main": "index.js",
