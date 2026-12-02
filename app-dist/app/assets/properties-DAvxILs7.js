@@ -1,0 +1,1 @@
+export{t as isPropertyAttr,n as propertyProblem,r as propertyTypesOf,i as readProperties,a as readProperty,o as removeProperty,s as renameProperty,c as replaceProperties,l as setProperty}from"./properties-Bq5PGk-R.js";
