@@ -1,10 +1,20 @@
-// Penmoss Relay eaf51543 (9 Dec 2026). Built from htxryan/penmoss (apps/relay/wrangler.jsonc); edit it there.
+// Penmoss Relay 5da29c8e (9 Dec 2026). Built from htxryan/penmoss (apps/relay/wrangler.jsonc); edit it there.
 {
   "name": "penmoss-relay",
   "main": "index.js",
   "compatibility_date": "2026-10-19",
   "compatibility_flags": [
     "nodejs_compat"
+  ],
+  "rules": [
+    {
+      "type": "CompiledWasm",
+      "globs": [
+        "**/*.wasm",
+        "@jitl/quickjs-wasmfile-release-sync/wasm"
+      ],
+      "fallthrough": true
+    }
   ],
   "observability": {
     "enabled": true
