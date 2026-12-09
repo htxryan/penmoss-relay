@@ -19,4 +19,4 @@ A copy made before the relay served the app at `/app` needs [`wrangler.jsonc`](h
 
 The relay also serves the whole Penmoss app, for you alone: open `/app` on its address and sign in. See [Penmoss in a Browser](https://penmoss.app/docs/browser/).
 
-This is version d18a950f (9 Dec 2026). It is built from [`apps/relay`](https://github.com/htxryan/penmoss/tree/main/apps/relay) in htxryan/penmoss, and every change here is made there: edits to this repository are overwritten.
+This is version 2155941e (9 Dec 2026). It is built from [`apps/relay`](https://github.com/htxryan/penmoss/tree/main/apps/relay) in htxryan/penmoss, and every change here is made there: edits to this repository are overwritten.
