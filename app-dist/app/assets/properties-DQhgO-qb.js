@@ -1,1 +1,0 @@
-export{t as isPropertyAttr,n as propertyProblem,r as propertyTypesOf,i as propertyValuesOf,a as readProperties,o as readProperty,s as remapPropertyOptions,c as removeProperty,l as renameProperty,u as replaceProperties,d as setProperty}from"./properties-CyySqvN5.js";

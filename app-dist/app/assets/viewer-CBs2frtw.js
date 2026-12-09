@@ -1,1 +1,0 @@
-var e=`/app/assets/viewer-Du5-GCV3.css`;export{e as default};
