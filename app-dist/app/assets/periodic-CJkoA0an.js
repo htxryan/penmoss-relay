@@ -1,1 +1,0 @@
-export{t as periodicNote}from"./periodic-CSU3Z1ss.js";
