@@ -1,4 +1,4 @@
-import{R as e,c as t,j as n,z as r}from"./sync-utils-DnuCLcdS.js";import{i}from"./note-6UivE0Nh.js";import{g as a,r as o}from"./comments-DQU9opxk.js";import{t as s}from"./drawing-BKXSSE-Q.js";var c=`{
+import{R as e,c as t,j as n,z as r}from"./sync-utils-DnuCLcdS.js";import{i}from"./note-6UivE0Nh.js";import{g as a,r as o}from"./comments-jCleTorV.js";import{t as s}from"./drawing-BKXSSE-Q.js";var c=`{
   "type": "excalidraw",
   "version": 2,
   "source": "https://penmoss.app",
