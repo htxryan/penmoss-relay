@@ -1,1 +1,0 @@
-var e=`/app/`.replace(/\/+$/,``);function t(e,t){return e?t===e?`/`:t.startsWith(`${e}/`)?t.slice(e.length):t:t}var n=(e,t)=>e&&t.startsWith(`/`)?e+t:t,r=(n=window.location.pathname)=>t(e,n),i=()=>r()+window.location.search,a=t=>n(e,t);export{i as n,r,a as t};

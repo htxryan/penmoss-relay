@@ -1,0 +1,1 @@
+export{n as extensionPageKind,r as startInExtension}from"./start-3M_qJbjJ.js";

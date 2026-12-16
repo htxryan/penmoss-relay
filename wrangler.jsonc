@@ -1,4 +1,4 @@
-// Penmoss Relay eef85202 (15 Dec 2026). Built from htxryan/penmoss (apps/relay/wrangler.jsonc); edit it there.
+// Penmoss Relay 455a2caa (15 Dec 2026). Built from htxryan/penmoss (apps/relay/wrangler.jsonc); edit it there.
 {
   "name": "penmoss-relay",
   "main": "index.js",
@@ -51,7 +51,8 @@
   ],
   "vars": {
     "AGENT_LABEL": "claude.ai",
-    "ALLOWED_REDIRECT_HOSTS": "claude.ai,claude.com"
+    "ALLOWED_REDIRECT_HOSTS": "claude.ai,claude.com",
+    "ALLOWED_EXTENSION_IDS": "nlambbpobghbnplpogbgcijdjpjdiieb,extension@penmoss.app"
   },
   "no_bundle": true,
   "find_additional_modules": false,
