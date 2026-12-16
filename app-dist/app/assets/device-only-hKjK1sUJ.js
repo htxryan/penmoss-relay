@@ -1,1 +1,0 @@
-import{a as e,i as t,o as n}from"./record-CTBLSTHG.js";var r=()=>e()?`this Mac`:n()||t()?`this browser`:`this device`;function i(e=!1){return e?`These settings are kept only on ${r()} and aren’t synced to your other devices.`:`This setting is kept only on ${r()} and isn’t synced to your other devices.`}export{r as n,i as t};
