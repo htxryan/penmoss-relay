@@ -1,1 +1,0 @@
-import{ht as e,r as t}from"./extensions-Bh52WYDX.js";var n=null;function r(){return n??=e(t()),n}export{r as t};

@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-BuBP-lRx.js";var t=e();function n(e=`default`,t=`default`,n){return[`pm-select`,e===`small`?`pm-select-sm`:null,t===`quiet`?`pm-select-quiet`:null,n||null].filter(Boolean).join(` `)}function r({size:e,variant:r,className:i,children:a,"data-event":o,...s}){return(0,t.jsx)(`select`,{...s,"data-event":o,className:n(e,r,i),children:a})}export{r as t};

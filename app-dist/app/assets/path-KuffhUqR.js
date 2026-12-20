@@ -1,1 +1,0 @@
-function e(e,t=!1){if(e===null)return`/graph`;let n=new URLSearchParams({note:e});return t&&n.set(`local`,`1`),`/graph?${n.toString()}`}export{e as t};

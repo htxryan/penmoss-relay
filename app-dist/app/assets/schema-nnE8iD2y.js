@@ -1,0 +1,1 @@
+export{t as describeSchema,n as markSpecs,r as nodeSpecs,i as schema}from"./schema-DW0bXmQs.js";

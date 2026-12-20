@@ -1,0 +1,1 @@
+import{a as e,o as t,s as n}from"./jsx-runtime-BuBP-lRx.js";var r=()=>t()?`this Mac`:n()||e()?`this browser`:`this device`;function i(e=!1){return e?`These settings are kept only on ${r()} and aren’t synced to your other devices.`:`This setting is kept only on ${r()} and isn’t synced to your other devices.`}export{r as n,i as t};
