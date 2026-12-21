@@ -1,1 +1,0 @@
-function e(e,t=!1){if(e===null)return`/graph`;let n=new URLSearchParams({note:e});return t&&n.set(`local`,`1`),`/graph?${n.toString()}`}var t=`penmoss:preview-hover`,n=`penmoss:preview-leave`;export{n,e as r,t};

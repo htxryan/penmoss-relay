@@ -1,0 +1,1 @@
+export{n as extensionPageKind,r as startInExtension}from"./start-D87JDZe0.js";

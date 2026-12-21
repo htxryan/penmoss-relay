@@ -1,0 +1,4574 @@
+/* packages/ui/src/app/shell/base.css */
+/*
+ * Tokens (plan #style). The theme (T28: packages/ui/src/theme) sets every
+ * colour, the fonts and the editor width on <html> (`--pm-bg`, `--pm-fg`,
+ * `--pm-accent`…, see COLOUR_TOKENS) along with `data-mode` (light or dark).
+ * Everything here is derived from those with color-mix, so each theme gets
+ * the same hover, pressed, focus, soft and shadow states. Stylesheets never
+ * write a colour literally (stylelint, A244).
+ */
+:root {
+  color-scheme: light dark;
+  /* The note's status bar (A505): toasts float above it. */
+  --status-bar-height: 1.8rem;
+  --pm-hover: color-mix(in oklab, var(--pm-fg) 6%, transparent);
+  --pm-code-bg: color-mix(in oklab, var(--pm-bg), var(--pm-fg) 6%);
+  --pm-focus: color-mix(in oklab, var(--pm-accent) 70%, var(--pm-fg));
+  --pm-active: color-mix(in oklab, var(--pm-fg) 9%, transparent);
+  --pm-drop: color-mix(in oklab, var(--pm-accent) 14%, transparent);
+  --pm-radius: 0;
+  --pm-scrim: color-mix(in oklab, var(--pm-shadow-color) 28%, transparent);
+  --pm-shadow: 0 12px 40px color-mix(in oklab, var(--pm-shadow-color) 22%, transparent);
+  --pm-accent-soft: color-mix(in oklab, var(--pm-accent) 14%, transparent);
+  --pm-accent-line: color-mix(in oklab, var(--pm-accent) 45%, transparent);
+  /* Agent edits (T24): a colour of their own, apart from the accent and the user's selection. */
+  --pm-agent-soft: color-mix(in oklab, var(--pm-agent) 22%, transparent);
+  /* T36: the fidelity pass (A182). Derived colours, after the prototype's. */
+  --pm-border-strong: color-mix(in oklab, var(--pm-border), var(--pm-fg) 15%);
+  --pm-border-soft: color-mix(in oklab, var(--pm-border), var(--pm-bg) 45%);
+  --pm-danger-soft: color-mix(in oklab, var(--pm-danger) 12%, transparent);
+  --pm-accent-softer: color-mix(in oklab, var(--pm-accent) 8%, transparent);
+  --pm-ring: 0 0 0 3px color-mix(in oklab, var(--pm-accent) 18%, transparent);
+  --pm-shadow-1: 0 1px 2px color-mix(in oklab, var(--pm-shadow-color) 8%, transparent);
+  /* Shape. */
+  --pm-radius-sm: 0;
+  --pm-radius-lg: 0;
+  --pm-radius-xl: 0;
+  --pm-radius-sheet: 0;
+  /* Controls: buttons and fields, and the touch size on phones (44 px, A183). */
+  --pm-control: 2rem;
+  --pm-control-sm: 1.75rem;
+  --pm-hit: 2.75rem;
+  --pm-bar: 3.5rem;
+  --pm-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --pm-fast: 120ms;
+  --pm-medium: 200ms;
+}
+
+/* Shadows read heavier on dark surfaces. */
+:root[data-mode='dark'] {
+  --pm-shadow-1: 0 1px 2px color-mix(in oklab, var(--pm-shadow-color) 30%, transparent);
+}
+
+@keyframes pm-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--pm-bg);
+  color: var(--pm-fg);
+  font-family: var(--pm-font);
+  /* Text that names no role of its own is running text (type.css, A1561). */
+  font-size: var(--pm-text-body);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: var(--pm-link, var(--pm-accent));
+}
+
+.app-shell {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: max(3rem, env(safe-area-inset-top)) 1rem 3rem;
+}
+
+.app-shell h1 {
+  margin: 0 0 0.5rem;
+  font-size: var(--pm-text-page-title);
+  letter-spacing: -0.01em;
+}
+
+.app-shell p {
+  color: var(--pm-muted);
+  margin: 0;
+}
+
+/* A section's sub-headings, one step below its title in every section (T39 pass 2). */
+.settings h3,
+.settings-section h3 {
+  margin: 2rem 0 0.5rem;
+  font-size: var(--pm-text-group-head);
+  font-weight: var(--pm-weight-group-head);
+}
+
+/*
+ * Devices' too, past its empty status line: its first sub-heading sat 32px under the title,
+ * Status's 20px (A988).
+ */
+.settings h2 + h3,
+.settings h2 + p:empty + h3,
+.settings-section h2 + h3 {
+  margin-top: 1.25rem;
+}
+
+.settings p {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.secret {
+  margin: 1rem 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--pm-accent-line);
+  border-radius: 0;
+  background: var(--pm-accent-softer);
+}
+
+.secret code {
+  display: block;
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-code);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: var(--pm-danger);
+}
+
+/* Inline validation / problem line shared across dialogs, pickers and settings (T14, A1994). */
+.pm-problem {
+  color: var(--pm-danger);
+  font-size: var(--pm-text-help);
+}
+
+/* packages/ui/src/app/shell/editor-tokens.css */
+/*
+ * Editor and link derived tokens (T9 code, T11 tables, T14 floating UI, T16 links).
+ * Derived from the theme's base palette so both the web/Mac app and Android WebView share them.
+ */
+:root {
+  --pm-code-fg: var(--pm-fg);
+  --pm-code-addition-bg: color-mix(in oklab, var(--pm-code-addition) 16%, transparent);
+  --pm-code-deletion-bg: color-mix(in oklab, var(--pm-code-deletion) 16%, transparent);
+  --pm-table-header-bg: color-mix(in oklab, var(--pm-bg), var(--pm-fg) 5%);
+  --pm-popover-shadow:
+    0 6px 24px color-mix(in oklab, var(--pm-shadow-color) 14%, transparent),
+    0 1px 3px color-mix(in oklab, var(--pm-shadow-color) 10%, transparent);
+  --pm-option-active: color-mix(in oklab, var(--pm-accent) 16%, transparent);
+  --pm-link: color-mix(in oklab, var(--pm-accent) 82%, var(--pm-fg));
+  --pm-link-line: color-mix(in oklab, var(--pm-accent) 45%, transparent);
+  --pm-link-soft: color-mix(in oklab, var(--pm-accent) 10%, transparent);
+  --pm-mark: color-mix(in oklab, var(--pm-highlight-bg) 70%, transparent);
+}
+
+:root[data-mode='dark'] {
+  --pm-popover-shadow:
+    0 6px 24px color-mix(in oklab, var(--pm-shadow-color) 45%, transparent),
+    0 1px 3px color-mix(in oklab, var(--pm-shadow-color) 35%, transparent);
+  --pm-option-active: color-mix(in oklab, var(--pm-accent) 24%, transparent);
+}
+
+/* packages/ui/src/app/shell/sr-only.css */
+/*
+ * Read only by a screen reader, never shown: the one rule, for the app (styles.css), the graph
+ * (graph.css, which Android's graph page loads too) and the editor's symbols label.
+ */
+.sr-only,
+.pm-symbols-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* packages/ui/src/app/shell/type.css */
+/*
+ * Type (A1561): one scale, and the roles every screen's text takes from it. A stylesheet never
+ * writes a font size, weight or line height itself (stylelint, scripts/stylelint-type.mjs): it
+ * names the role its text plays (`--pm-text-help`, or the `t-help` class), or for a one-off
+ * (a glyph, a miniature) a step of the scale. So a note under a setting is the same size as
+ * every other note under a setting, and a child is never larger than its parent's heading.
+ *
+ * The note's own text (its title, headings, code, the margin's symbols) has a scale of its own
+ * at the end, relative to the Note Font Size (A944); it is the note's typography, not chrome.
+ */
+:root {
+  /* The scale: the prototype's 11.5, 13, 14 and 16 px (A182), and a step or two either side. */
+  --pm-text-2xs: 0.65rem; /* 10.4 px */
+  --pm-text-xs: 0.72rem; /* 11.5 px */
+  --pm-text-sm: 0.8125rem; /* 13 px */
+  --pm-text-md: 0.875rem; /* 14 px */
+  --pm-text-lg: 1rem; /* 16 px */
+  --pm-text-xl: 1.125rem; /* 18 px */
+  --pm-text-2xl: 1.25rem; /* 20 px */
+  --pm-text-3xl: 1.5rem; /* 24 px */
+  --pm-text-4xl: 1.75rem; /* 28 px */
+  --pm-text-5xl: 2rem; /* 32 px */
+  --pm-weight-regular: 400;
+  --pm-weight-medium: 500;
+  --pm-weight-semibold: 600;
+  --pm-weight-bold: 700;
+  --pm-leading-none: 1;
+  --pm-leading-tight: 1.25;
+  --pm-leading-snug: 1.4;
+  --pm-leading-relaxed: 1.5;
+
+  /*
+   * The roles, largest first. Each has a size, a weight and a line height (`normal` where the
+   * text sits in a row whose height is set elsewhere), and a colour where the role has one.
+   */
+  /* A page's title: Settings, Trash, Tags, the welcome. */
+  --pm-text-page-title: var(--pm-text-5xl);
+  --pm-weight-page-title: var(--pm-weight-bold);
+  --pm-leading-page-title: var(--pm-leading-tight);
+  /* The page's title again, small, in a bar pinned over the page once it scrolls. */
+  --pm-text-bar-title: var(--pm-text-xl);
+  --pm-weight-bar-title: var(--pm-weight-bold);
+  --pm-leading-bar-title: var(--pm-leading-tight);
+  /* A section of a page: a Settings page's own title (Appearance, Sidebar…). */
+  --pm-text-section-head: var(--pm-text-xl);
+  --pm-weight-section-head: var(--pm-weight-bold);
+  --pm-leading-section-head: var(--pm-leading-tight);
+  /* A group within a section (Shortcuts, Sections), a card's title. */
+  --pm-text-group-head: var(--pm-text-lg);
+  --pm-weight-group-head: var(--pm-weight-semibold);
+  --pm-leading-group-head: var(--pm-leading-tight);
+  /* A dialog's or a sheet's title. */
+  --pm-text-dialog-title: var(--pm-text-lg);
+  --pm-weight-dialog-title: var(--pm-weight-semibold);
+  --pm-leading-dialog-title: var(--pm-leading-tight);
+  /* Running text: a page's or a dialog's paragraphs. */
+  --pm-text-body: var(--pm-text-md);
+  --pm-weight-body: var(--pm-weight-regular);
+  --pm-leading-body: var(--pm-leading-relaxed);
+  /* A setting's or a field's name. */
+  --pm-text-row-label: var(--pm-text-sm);
+  --pm-weight-row-label: var(--pm-weight-semibold);
+  --pm-leading-row-label: normal;
+  /* A thing you pick or press: a menu item, a button, a list or table row, a tab, a toast. */
+  --pm-text-item: var(--pm-text-sm);
+  --pm-weight-item: var(--pm-weight-regular);
+  --pm-leading-item: normal;
+  /* A row of the sidebar: its notes, folders, tags and shortcuts. */
+  --pm-text-sidebar-item: var(--pm-text-sm);
+  /* What you type into: fields and selects. */
+  --pm-text-field: var(--pm-text-sm);
+  /* What a row, a group or a panel means: a setting's help, a note under a form, a hint. */
+  --pm-text-help: var(--pm-text-xs);
+  --pm-weight-help: var(--pm-weight-regular);
+  --pm-leading-help: var(--pm-leading-snug);
+  --pm-color-help: var(--pm-muted);
+  /* About a thing, beside or under it: a time, a count, a path, a status, a caption. */
+  --pm-text-meta: var(--pm-text-xs);
+  --pm-weight-meta: var(--pm-weight-regular);
+  --pm-leading-meta: normal;
+  --pm-color-meta: var(--pm-muted);
+  /* A list's heading over its items: a sidebar section, a menu's group, a panel's heading. */
+  --pm-text-list-head: var(--pm-text-xs);
+  --pm-weight-list-head: var(--pm-weight-semibold);
+  --pm-leading-list-head: normal;
+  --pm-color-list-head: var(--pm-muted);
+  /* A chip, a key cap, a scope marker. */
+  --pm-text-badge: var(--pm-text-xs);
+  --pm-weight-badge: var(--pm-weight-semibold);
+  --pm-leading-badge: normal;
+  /* A count on a tab or an icon, and the text of a miniature. */
+  --pm-text-micro: var(--pm-text-2xs);
+  --pm-weight-micro: var(--pm-weight-semibold);
+  /* A tooltip. */
+  --pm-text-tooltip: var(--pm-text-xs);
+  --pm-weight-tooltip: var(--pm-weight-medium);
+  --pm-leading-tooltip: var(--pm-leading-snug);
+  /* Code and other monospaced text in the chrome: a diff, a source, a command. */
+  --pm-text-code: var(--pm-text-sm);
+  --pm-leading-code: var(--pm-leading-relaxed);
+  /* Code inside a line of chrome text. */
+  --pm-text-code-inline: 0.85em;
+  /* A code to read out or type somewhere else (GitHub's device code). */
+  --pm-text-display: var(--pm-text-4xl);
+  --pm-weight-display: var(--pm-weight-semibold);
+  /* A notebook badge's letter, as a share of its square (badge.css). */
+  --pm-badge-glyph-ratio: 0.62;
+
+  /*
+   * The note's own scale, from the Note Font Size (A944): the title a step above a first
+   * heading (A554), headings in em of the text, code a little smaller than it.
+   */
+  --pm-note-text-size: var(--pm-note-size, 16px);
+  --pm-note-leading: 1.7;
+  --pm-note-title-size: calc(var(--pm-note-size, 16px) * 1.9);
+  --pm-note-title-weight: var(--pm-weight-bold);
+  --pm-note-title-leading: 1.2;
+  --pm-note-h1-size: 1.6em;
+  --pm-note-h2-size: 1.28em;
+  --pm-note-h3-size: 1.07em;
+  --pm-note-heading-leading: 1.3;
+  --pm-note-code-size: 0.86em;
+  --pm-note-code-leading: 1.55;
+  /* A callout's type and title, in the interface font. */
+  --pm-note-callout-type-size: 0.92rem;
+  --pm-note-callout-title-size: 0.95rem;
+  /*
+   * The gutter's symbols (A1680): one size on every line, a little under the note's text, so
+   * the gutter's three slots hold a heading's too; their line height is the line's own, so they
+   * sit level with its text. Their "+N" in em of them.
+   */
+  --pm-note-symbol-size: calc(var(--pm-note-size, 16px) * 0.9);
+  --pm-note-symbol-leading: 1lh;
+  --pm-note-symbol-more-size: 0.7em;
+  --pm-note-symbol-badge-size: 0.6em;
+  /* Checkbox box size: matches ★ and ? visually, shared by bare checklists and symbol runs. */
+  --pm-note-checkbox-size: calc(var(--pm-note-size, 16px) * 0.9);
+  /* A gutter slot in em of the note's text: a glyph's 1.1em and its gap, an emoji's width. */
+  --pm-note-symbol-slot: 1.125em;
+  /* The gap the widget keeps from the text column (matches the gap between symbols). */
+  --pm-note-symbol-gutter-gap: 0.15em;
+  /* An agent's name on its edit. */
+  --pm-note-agent-label-size: 0.7em;
+  /* Footnotes (PEN-362): a reference's raised number, and a definition under the text. */
+  --pm-note-footnote-ref-size: 0.75em;
+  --pm-note-footnote-size: 0.9em;
+  /* The faint %% around a hidden comment (PEN-366). */
+  --pm-note-comment-marker-size: 0.8em;
+  /* Appearance's preview of a note, a little under the note's own sizes. */
+  --pm-note-preview-title-size: calc(var(--pm-note-size, 16px) * 1.15);
+  --pm-note-preview-text-size: calc(var(--pm-note-size, 16px) * 0.875);
+  --pm-note-preview-code-size: calc(var(--pm-note-size, 16px) * 0.85);
+}
+
+/* Phones: titles a step smaller, and the note's title a little under the desktop's (A554). */
+@media (max-width: 700px) {
+  :root {
+    --pm-text-page-title: var(--pm-text-3xl);
+    --pm-note-title-size: calc(var(--pm-note-size, 16px) * 1.85);
+  }
+}
+
+/* Touch: the sidebar's rows a step larger, and fields at 16 px so iOS never zooms into them. */
+@media (max-width: 700px), (pointer: coarse) {
+  :root {
+    --pm-text-sidebar-item: var(--pm-text-md);
+    --pm-text-field: var(--pm-text-lg);
+  }
+}
+
+/*
+ * The roles as classes, for an element whose stylesheet has nothing else to say about it
+ * (`<p className="t-help">`). Each sets the role's size, weight, line height and colour.
+ */
+.t-page-title {
+  font-size: var(--pm-text-page-title);
+  font-weight: var(--pm-weight-page-title);
+  line-height: var(--pm-leading-page-title);
+}
+
+.t-bar-title {
+  font-size: var(--pm-text-bar-title);
+  font-weight: var(--pm-weight-bar-title);
+  line-height: var(--pm-leading-bar-title);
+}
+
+.t-section-head {
+  font-size: var(--pm-text-section-head);
+  font-weight: var(--pm-weight-section-head);
+  line-height: var(--pm-leading-section-head);
+}
+
+.t-group-head {
+  font-size: var(--pm-text-group-head);
+  font-weight: var(--pm-weight-group-head);
+  line-height: var(--pm-leading-group-head);
+}
+
+.t-dialog-title {
+  font-size: var(--pm-text-dialog-title);
+  font-weight: var(--pm-weight-dialog-title);
+  line-height: var(--pm-leading-dialog-title);
+}
+
+.t-body {
+  font-size: var(--pm-text-body);
+  font-weight: var(--pm-weight-body);
+  line-height: var(--pm-leading-body);
+}
+
+.t-row-label {
+  font-size: var(--pm-text-row-label);
+  font-weight: var(--pm-weight-row-label);
+  line-height: var(--pm-leading-row-label);
+}
+
+.t-item {
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-item);
+  line-height: var(--pm-leading-item);
+}
+
+.t-help {
+  color: var(--pm-color-help);
+  font-size: var(--pm-text-help);
+  font-weight: var(--pm-weight-help);
+  line-height: var(--pm-leading-help);
+}
+
+.t-meta {
+  color: var(--pm-color-meta);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-meta);
+  line-height: var(--pm-leading-meta);
+}
+
+.t-list-head {
+  color: var(--pm-color-list-head);
+  font-size: var(--pm-text-list-head);
+  font-weight: var(--pm-weight-list-head);
+  line-height: var(--pm-leading-list-head);
+}
+
+.t-badge {
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-badge);
+  line-height: var(--pm-leading-badge);
+}
+
+.t-code {
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-code);
+  line-height: var(--pm-leading-code);
+}
+
+/* apps/web/src/shell/shell.css */
+/* Notes shell (T6): sidebar with the note list, and the open note. Loosely after the first prototype (prototype/, in git history). */
+.list {
+  margin: 0 0 1rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  list-style: none;
+}
+
+.list:empty {
+  display: none;
+}
+
+.list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--pm-border-soft);
+  font-size: var(--pm-text-item);
+}
+
+.list li:last-child {
+  border-bottom: 0;
+}
+
+.list small {
+  color: var(--pm-muted);
+}
+
+.graph-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 24rem;
+}
+
+.notes-app {
+  display: grid;
+  /* The sidebar's width, dragged by its edge (A1122): set on the element, 17rem until then. */
+  grid-template-columns: var(--pm-sidebar-width, 17rem) minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+}
+
+/*
+ * The page is a column the window's height (the T39 review, T41): whatever sits above the
+ * notes (the "Sign in again" banner) takes its own height and the notes take the rest, so the
+ * page never scrolls as a whole. Other screens (Settings pages, sign-in approval) keep their
+ * own height and the page scrolls past it as before.
+ */
+#root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
+#root > .notes-app {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+
+#root > .app-shell,
+#root > .settings-shell {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/*
+ * A window with none of the app in it yet (the wait for the notebooks, the first run; FirstRun.tsx):
+ * what it shows scrolls in `.window-bare`, under `.window-drag`, a strip across the window's top
+ * that drags it with the compact title bar (Ryan's review of #192, finding 1). Without that title
+ * bar the strip takes no room.
+ */
+#root > .window-drag {
+  display: none;
+}
+
+:root[data-titlebar='compact'] #root > .window-drag {
+  display: block;
+  flex: none;
+  height: var(--pm-titlebar-row);
+}
+
+#root > .window-bare {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.window-bare > .app-shell {
+  box-sizing: border-box;
+}
+
+.sidebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--pm-sidebar);
+  border-right: 1px solid var(--pm-border);
+}
+
+.sb-head {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.75rem 0.5rem 0.4rem 0.875rem;
+}
+
+.brand {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--pm-fg);
+  font-size: var(--pm-text-md);
+  font-weight: var(--pm-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+/* The logo (A402): its light tile, or its dark one in dark mode (data-mode, else the system's). */
+.brand-mark {
+  display: flex;
+  flex: none;
+}
+
+.brand-mark > img {
+  display: block;
+}
+
+.brand-mark > .brand-mark-dark,
+:root[data-mode='dark'] .brand-mark > .brand-mark-light {
+  display: none;
+}
+
+:root[data-mode='dark'] .brand-mark > .brand-mark-dark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode]) .brand-mark > .brand-mark-light {
+    display: none;
+  }
+
+  :root:not([data-mode]) .brand-mark > .brand-mark-dark {
+    display: block;
+  }
+}
+
+/* Only in the phone's drawer (below); the specificity outranks .icon-btn's display. */
+.sb-head .drawer-close {
+  display: none;
+}
+
+.sb-actions {
+  display: grid;
+  gap: 1px;
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+
+/*
+ * New Note, then Search, Today, This Week, Graph, Notebooks and Commands, and ⋯ at the end: one
+ * row of icons (T51, A932; T52; T53). The icons give up a little width rather than wrap: with
+ * no `min-width` the row, a grid item, kept its icons' full widths and ran past the sidebar's
+ * edge, cutting ⋯ off (T53 pass).
+ */
+.sb-shortcuts {
+  display: flex;
+  min-width: 0;
+  gap: 2px;
+}
+
+.sb-shortcuts .sb-shortcut:not(.new-note) {
+  flex: 0 1 var(--pm-control);
+  min-width: 1.5rem;
+}
+
+/* New Note leads the row in the accent's fill, as the primary button did (T52). */
+.sb-shortcut.new-note {
+  margin-inline-end: 0.3rem;
+  background: var(--pm-accent);
+  color: var(--pm-on-accent);
+}
+
+.sb-shortcut.new-note:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 12%);
+  color: var(--pm-on-accent);
+}
+
+.sb-shortcut.new-note:active:not(:disabled) {
+  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 20%);
+  color: var(--pm-on-accent);
+}
+
+.sb-shortcut[aria-current='page'],
+.sb-foot .icon-btn[aria-current='page'] {
+  background: var(--pm-active);
+  color: var(--pm-fg);
+}
+
+/* Back and Forward at the start of the sidebar's head, the window's first row (T51, A943). */
+.history-nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+/*
+ * Back and Forward as one compact pair (T52): two half-width buttons on one quiet chip, a hairline
+ * between them, each still 28 px tall with its own hover, focus ring and disabled state.
+ */
+.history-pair {
+  display: inline-flex;
+  flex: none;
+  height: var(--pm-control-sm);
+  border-radius: 0;
+  background: color-mix(in oklab, var(--pm-fg) 5%, transparent);
+}
+
+.history-pair .history-half {
+  position: relative;
+  width: 1.375rem;
+  height: 100%;
+  border-radius: 0;
+}
+
+.history-pair .history-half:first-child {
+  border-radius: 0;
+}
+
+.history-pair .history-half:last-child {
+  border-radius: 0;
+}
+
+.history-pair .history-half + .history-half::before {
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: 0;
+  width: 1px;
+  background: var(--pm-border);
+  content: '';
+}
+
+/* The ring above the other half. */
+.history-pair .history-half:focus-visible {
+  z-index: 1;
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .history-pair {
+    height: var(--pm-hit);
+  }
+
+  .history-pair .history-half {
+    width: 2.25rem;
+    height: 100%;
+  }
+}
+
+/*
+ * Buttons (T36): one height, radius and set of states, light and dark. Border-box, so a link
+ * drawn as a button is the height of a real one, not 2px taller (A988).
+ */
+.btn {
+  display: inline-flex;
+  flex: none;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: var(--pm-control);
+  padding: 0 0.75rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  box-shadow: var(--pm-shadow-1);
+  color: var(--pm-fg);
+  font: inherit;
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-medium);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--pm-fast),
+    border-color var(--pm-fast),
+    color var(--pm-fast);
+}
+
+.btn:hover {
+  border-color: var(--pm-border-strong);
+}
+
+.btn:active {
+  background: color-mix(in oklab, var(--pm-raised), var(--pm-fg) 6%);
+}
+
+.btn:disabled,
+.icon-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn.primary {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent);
+  color: var(--pm-on-accent);
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 12%);
+}
+
+.btn.danger {
+  color: var(--pm-danger);
+}
+
+.btn.danger:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--pm-danger) 45%, transparent);
+  background: var(--pm-danger-soft);
+}
+
+/* Solid red: an action that deletes (Delete Model…, a confirm's Delete; A1595). */
+.btn.danger-fill {
+  border-color: var(--pm-danger);
+  background: var(--pm-danger);
+  color: var(--pm-on-accent);
+}
+
+.btn.danger-fill:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--pm-danger), var(--pm-fg) 12%);
+  background: color-mix(in oklab, var(--pm-danger), var(--pm-fg) 12%);
+}
+
+.btn kbd {
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-medium);
+  line-height: var(--pm-leading-none);
+  opacity: 0.8;
+}
+
+/* On the accent, a key is outlined in the button's own text colour (4.5:1, not faded). */
+.btn.primary .keys kbd {
+  border-color: color-mix(in oklab, var(--pm-on-accent) 45%, transparent);
+  background: transparent;
+  color: var(--pm-on-accent);
+  opacity: 1;
+}
+
+.btn .i,
+.icon-btn .i,
+.sb-item .i,
+.menu-item .i {
+  flex: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 1px;
+}
+
+/* Sidebar rows (T36, after the prototype): an icon, a label, and keys on hover or focus. */
+.sb-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: var(--pm-control-sm);
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-sidebar-item);
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sb-item:hover {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+.sb-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.sb-item[aria-current='page'] {
+  background: var(--pm-active);
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-medium);
+}
+
+.sb-item .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sb-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0;
+}
+
+.list-empty {
+  margin: 0.5rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+}
+
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* apps/web/src/shell/controls.css */
+/*
+ * The note's header (T36): the note's folders, then its actions, after the prototype's editor bar.
+ * Its end padding is the tab strip's (links.css), so the last action sits over the strip's icons,
+ * on one column (A988). In the sidebar's colour, so the title bar reads apart from the text in
+ * every theme, light and dark (PEN-135 item 7).
+ */
+.note-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3rem;
+  padding: 0 0.3rem 0 1rem;
+  border-bottom: 1px solid var(--pm-border-soft);
+  background: var(--pm-sidebar);
+}
+
+/*
+ * Beside the rail, Back, Forward and the pin start the note's title bar (PEN-135 item 6), flush
+ * and as tall as the row, as in the sidebar's head (A1135): from the rail's edge, or after the
+ * traffic lights' room in the Mac app, a hairline either side.
+ */
+.note-top:has(> .note-top-lead) {
+  padding-left: 0;
+}
+
+.note-top-lead {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  border-right: 1px solid var(--pm-border-soft);
+}
+
+.note-top-lead .history-nav {
+  align-self: stretch;
+}
+
+.note-top-lead .history-pair {
+  height: 100%;
+  background: none;
+}
+
+.note-top-lead .history-pair .history-half {
+  width: 2rem;
+}
+
+.note-top-lead .history-half + .history-half::before {
+  top: 0;
+  bottom: 0;
+  background: var(--pm-border-soft);
+}
+
+.note-top-lead > .icon-btn {
+  width: 2.5rem;
+  height: 100%;
+  border-left: 1px solid var(--pm-border-soft);
+}
+
+.note-top-lead + .crumbs {
+  margin-left: 0.5rem;
+}
+
+.crumbs {
+  flex: 1;
+  min-width: 0;
+}
+
+.crumbs ol {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-item);
+  white-space: nowrap;
+}
+
+.crumbs li {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.3rem;
+}
+
+.crumbs li .i {
+  opacity: 0.6;
+}
+
+.crumbs li.crumb-notebook .i:first-child {
+  opacity: 1;
+  color: var(--pm-accent);
+}
+
+.crumbs li[aria-current='page'] {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: block;
+  overflow: hidden;
+  color: var(--pm-fg);
+  text-overflow: ellipsis;
+}
+
+.note-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.note-top .sep {
+  width: 1px;
+  height: 1.1rem;
+  margin: 0 0.3rem;
+  background: var(--pm-border-strong);
+}
+
+/* Pressed is the accent's tint, so an open panel or the source view reads at a glance. */
+.note-actions .icon-btn[aria-pressed='true'] {
+  background: var(--pm-accent-soft);
+  color: var(--pm-accent);
+}
+
+.btn.quiet {
+  height: var(--pm-control-sm);
+  padding: 0 0.6rem;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-item);
+}
+
+.btn.quiet:hover:not(:disabled) {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+/* A quiet destructive action (Delete for good) is red too, without a fill. */
+.btn.quiet.danger,
+.btn.quiet.danger:hover:not(:disabled) {
+  color: var(--pm-danger);
+}
+
+/*
+ * Beside a full button (Cancel by Save, Delete for Good by Restore) a quiet one is as tall, so
+ * its hover box is not 4px shorter than its neighbour; as are a symbol's icon buttons, in a row
+ * of full-height controls (A988). A minimum, so touch keeps its 44px.
+ */
+:is(.capture, .feedback-dlg, .trash, .settings-content)
+  .btn.quiet:is(.btn:not(.quiet) ~ *, :has(~ .btn:not(.quiet))),
+.symbol-actions .btn.quiet {
+  min-height: var(--pm-control);
+}
+
+/* The note header's Copy menu (T15). */
+.menu-anchor {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 14rem;
+  padding: 0.25rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  box-shadow: var(--pm-popover-shadow);
+  animation: pm-rise var(--pm-medium) var(--pm-ease);
+}
+
+.menu[data-fixed] {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--pm-control);
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-fg);
+  font: inherit;
+  font-size: var(--pm-text-item);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menu-item .i {
+  color: var(--pm-muted);
+}
+
+/* A flyout's item (PEN-341): its chevron at the end; the flyout beside the menu, at its top. */
+.menu-sub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.menu-sub > .menu-item .menu-sub-chev {
+  margin-left: auto;
+}
+.menu-sub > .menu-item[aria-expanded='true'] {
+  background: var(--pm-hover);
+}
+.menu.menu-flyout {
+  top: calc(-0.25rem - 1px);
+  right: auto;
+  left: calc(100% + 0.25rem);
+  min-width: 11rem;
+}
+.menu.menu-flyout[data-flip] {
+  left: auto;
+  right: calc(100% + 0.25rem);
+}
+/* The gap between an item and its flyout still counts as inside them, so crossing it keeps it. */
+.menu.menu-flyout::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: calc(0.25rem + 2px);
+}
+.menu.menu-flyout[data-flip]::before {
+  right: auto;
+  left: 100%;
+}
+
+.menu-item:hover,
+.menu-item:focus {
+  outline: none;
+  background: var(--pm-hover);
+}
+
+.menu-item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--pm-focus);
+}
+
+.menu-item.danger,
+.menu-item.danger .i {
+  color: var(--pm-danger);
+}
+
+/* The tree's context menu (A570): fixed at the pointer, not under a button. */
+.menu.context-menu {
+  position: fixed;
+  right: auto;
+  z-index: 60;
+}
+
+/* The notes a context menu acts on (review S1): named above its items. */
+.menu-caption {
+  max-width: 18rem;
+  margin: 0;
+  padding: 0.3rem 0.6rem 0.4rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  overflow-wrap: anywhere;
+}
+
+/* Selected notes in the tree (A570), and folders picked with them (T68, #230). */
+.tree-row.note-row[aria-selected='true'],
+.tree-row.folder-row[data-picked] {
+  background: var(--pm-accent-soft);
+}
+
+/* The note's actions menu (A575): label, then the command's keys, then On for a toggle. */
+.menu-item .menu-label {
+  flex: 1;
+}
+
+.menu-keys {
+  display: inline-flex;
+  margin-left: 1rem;
+  color: var(--pm-muted);
+}
+
+.menu[data-sheet] .menu-keys {
+  display: none;
+}
+
+.menu-item[aria-checked='true']::after {
+  margin-left: auto;
+  padding-left: 1rem;
+  color: var(--pm-accent);
+  content: 'On';
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-badge);
+}
+
+/*
+ * A menu with toggles keeps a column for On at the end of every item, empty when off, so the
+ * keys line up whether an item is on or not; On used to push its row's keys left (A988).
+ */
+.menu:has(> .menu-item[role='menuitemcheckbox']) > .menu-item::after {
+  flex: none;
+  box-sizing: border-box;
+  width: 2.25rem;
+  margin-left: 0;
+  padding-left: 1rem;
+  text-align: right;
+}
+
+.menu:has(> .menu-item[role='menuitemcheckbox']) > .menu-item:not([aria-checked='true'])::after {
+  content: '';
+}
+
+/* A choice (the sort order, T52): a check before the one in use, not On after it. */
+.menu-item[role='menuitemradio'][aria-checked='true']::after {
+  content: none;
+}
+
+.menu-check {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1rem;
+}
+
+.menu-check .i {
+  color: var(--pm-accent);
+}
+
+.menu-sep {
+  height: 1px;
+  margin: 0.3rem 0.5rem;
+  background: var(--pm-border);
+}
+
+.menu-scrim {
+  display: none;
+}
+
+/*
+ * The window's toasts (PEN-63): one stack at the bottom centre, newest at the bottom, 8 px
+ * apart, at most three. It never takes the pointer; only a toast with controls does (A558).
+ */
+.toast-stack {
+  position: fixed;
+  z-index: 80;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 2rem));
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.toast-slot {
+  display: contents;
+}
+
+/* A raised card in the theme's own colours, square (A976). */
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.5rem 1rem 0.5rem 0.875rem;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--pm-border-strong);
+  border-radius: 0;
+  background: var(--pm-raised);
+  box-shadow: var(--pm-popover-shadow);
+  color: var(--pm-fg);
+  font-size: var(--pm-text-item);
+  line-height: var(--pm-leading-snug);
+  animation: pm-toast-in var(--pm-medium) var(--pm-ease);
+}
+
+/* Only a toast with controls takes the pointer: a text toast lets a click or drop through. */
+.toast:has(button, a) {
+  pointer-events: auto;
+}
+
+.toast .i {
+  flex: none;
+  color: var(--pm-muted);
+}
+
+/* A check for a success, in the accent; a warning for a refusal or failure, in danger. */
+.toast[data-tone='done'] .toast-glyph,
+.toast .toast-glyph[data-icon='check'] {
+  color: var(--pm-accent);
+}
+
+.toast[data-tone='error'] .toast-glyph,
+.toast .toast-glyph[data-icon='warning'] {
+  color: var(--pm-danger);
+}
+
+/* A toast with an action (A524): Undo after Move to Trash. */
+.toast-with-action {
+  padding-right: 0.25rem;
+}
+
+.toast-action,
+.toast-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.toast-action {
+  padding: 0 0.6rem;
+  color: var(--pm-accent);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.toast-close {
+  width: 2rem;
+  color: var(--pm-muted);
+}
+
+.toast-close .i {
+  color: inherit;
+}
+
+.toast-action:hover,
+.toast-close:hover {
+  background: var(--pm-hover);
+}
+
+.toast-close:hover {
+  color: var(--pm-fg);
+}
+
+.toast-action:focus-visible,
+.toast-close:focus-visible {
+  outline: none;
+  box-shadow: var(--pm-ring);
+}
+
+@keyframes pm-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Going: it fades. */
+.toast[data-leaving] {
+  opacity: 0;
+  transition: opacity var(--pm-fast) var(--pm-ease);
+}
+
+.note-main:focus {
+  outline: none;
+}
+
+/* Tooltips (T36, A189): one layer, after a control's data-tip (shell/Tooltip.tsx). */
+.tooltip {
+  position: fixed;
+  z-index: 120;
+  max-width: min(18rem, calc(100vw - 1rem));
+  padding: 0.3rem 0.55rem;
+  border-radius: 0;
+  background: var(--pm-fg);
+  box-shadow: var(--pm-popover-shadow);
+  color: var(--pm-bg);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-tooltip);
+  font-weight: var(--pm-weight-tooltip);
+  line-height: var(--pm-leading-tooltip);
+  pointer-events: none;
+  animation: pm-fade var(--pm-fast) var(--pm-ease);
+}
+
+/* Touch screens have no hover: a control's label is in its sheet, drawer or app bar instead. */
+@media (hover: none) {
+  .tooltip {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip,
+  .toast {
+    animation: none;
+  }
+
+  .toast[data-leaving] {
+    opacity: 0;
+    transition: none;
+  }
+}
+
+@keyframes pm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes pm-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/*
+ * An inline confirmation's question (ConfirmBlock, PEN-137): a line of its own, in the row
+ * label's weight, above the sentence; in a row of buttons it takes the whole first line.
+ */
+[role='alertdialog'] > .confirm-block-title {
+  flex-basis: 100%;
+  margin: 0 0 0.25rem;
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-row-label);
+}
+
+/* The blocked window's toast offers a link (T45). */
+a.toast-action {
+  text-decoration: none;
+}
+
+/* packages/ui/src/app/shell/select.css */
+/*
+ * The one select (T51 item 13, A941; packages/ui/src/controls/Select.tsx): a native select
+ * with a text field's box and a chevron of its own, drawn as two strokes in the muted colour
+ * so it follows the theme. `.pm-select-sm` for toolbars and filters; `.pm-select-quiet` shows
+ * its frame only on hover and focus, inside something already framed.
+ */
+.pm-select {
+  --pm-select-chevron: var(--pm-muted);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  height: var(--pm-control);
+  margin: 0;
+  padding: 0 1.75rem 0 0.65rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background-color: var(--pm-raised);
+  background-image:
+    linear-gradient(
+      45deg,
+      transparent calc(50% - 0.75px),
+      var(--pm-select-chevron) calc(50% - 0.75px) calc(50% + 0.75px),
+      transparent calc(50% + 0.75px)
+    ),
+    linear-gradient(
+      135deg,
+      transparent calc(50% - 0.75px),
+      var(--pm-select-chevron) calc(50% - 0.75px) calc(50% + 0.75px),
+      transparent calc(50% + 0.75px)
+    );
+  background-position:
+    right 15px center,
+    right 10px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--pm-fg);
+  font: inherit;
+  font-size: var(--pm-text-field);
+  font-weight: var(--pm-weight-regular);
+  line-height: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition:
+    background-color var(--pm-fast),
+    border-color var(--pm-fast),
+    box-shadow var(--pm-fast);
+}
+
+.pm-select:hover:not(:disabled) {
+  --pm-select-chevron: var(--pm-fg);
+  border-color: var(--pm-border-strong);
+}
+
+.pm-select:focus {
+  border-color: var(--pm-accent-line);
+  outline: none;
+  box-shadow: var(--pm-ring);
+}
+
+.pm-select:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 0;
+}
+
+.pm-select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pm-select option,
+.pm-select optgroup {
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+}
+
+.pm-select-sm {
+  width: auto;
+  height: var(--pm-control-sm);
+  padding: 0 1.5rem 0 0.5rem;
+  background-position:
+    right 12px center,
+    right 7px center;
+}
+
+.pm-select-quiet {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.pm-select-quiet:hover:not(:disabled),
+.pm-select-quiet:focus {
+  border-color: var(--pm-border);
+  background-color: var(--pm-raised);
+}
+
+/* apps/web/src/settings/kit/settings-rows.css */
+/*
+ * Settings → Look and Feel (PEN-146): Appearance, Sidebar, Note and Symbols. Appearance, Sidebar
+ * and Note are two tabs, Settings (the controls in groups of rows) and Preview (a live preview of
+ * what they change, A1633). The theme editor is its controls beside its preview; on a narrow
+ * window (the page's own width under 40rem) the preview goes under them. Every colour is a token.
+ */
+.settings-pane {
+  container-type: inline-size;
+}
+
+.settings-split {
+  --settings-preview: 20rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--settings-preview);
+  gap: 1.5rem;
+  align-items: start;
+  margin-top: 1rem;
+}
+
+/*
+ * Settings and Preview (A1633), as Android's Appearance draws them (A1619): two tabs across the
+ * page under its header, each with its icon, a line above and below and one between. The one
+ * shown has the page's background and the accent under it; the other is darker. They hold still
+ * under the pinned header while the page scrolls under them.
+ */
+.settings-tabs {
+  --settings-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 5%);
+
+  position: sticky;
+  z-index: 3;
+  top: calc(var(--pm-hit) + 1px);
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin-top: 1rem;
+  border-block: 1px solid var(--pm-border-soft);
+  background: var(--pm-bg);
+}
+
+:root[data-mode='dark'] .settings-tabs {
+  --settings-tab-off: color-mix(in oklab, var(--pm-bg), var(--pm-shadow-color) 25%);
+}
+
+.settings-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--pm-hit);
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--settings-tab-off);
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-item);
+  font-weight: var(--pm-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.settings-tab + .settings-tab {
+  border-left: 1px solid var(--pm-border-soft);
+}
+
+.settings-tab:hover {
+  color: var(--pm-fg);
+}
+
+.settings-tab[aria-selected='true'] {
+  background: var(--pm-bg);
+  color: var(--pm-fg);
+}
+
+.settings-tab[aria-selected='true']::after {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--pm-accent);
+  content: '';
+}
+
+.settings-tab:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: -2px;
+}
+
+.settings-tabpanel {
+  min-width: 0;
+  margin-top: 1rem;
+}
+
+.settings-tabpanel[hidden] {
+  display: none;
+}
+
+/* The Preview tab: a line naming what it shows, then the preview as large as the page allows. */
+.settings-preview-panel {
+  --preview-zoom-height: calc(100vh - 16rem);
+
+  display: grid;
+  gap: 0.75rem;
+}
+
+.settings-preview-panel > .settings-help {
+  margin: 0;
+  font-size: var(--pm-text-help);
+}
+
+.settings-preview-panel .app-preview {
+  margin: 0 auto;
+}
+
+.settings-controls {
+  min-width: 0;
+}
+
+/* A group's subhead, its rule running to the column's edge. */
+.settings-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin: 1.5rem 0 0.5rem;
+  color: var(--pm-fg);
+  font-size: var(--pm-text-group-head);
+  font-weight: var(--pm-weight-group-head);
+}
+
+.settings-sub::after {
+  flex: 1 1 2rem;
+  height: 1px;
+  background: var(--pm-border-soft);
+  content: '';
+}
+
+.settings-controls > .settings-sub:first-child {
+  margin-top: 0;
+}
+
+/*
+ * The group's name, a heading inside the subhead (A1559). The subhead keeps the place and size
+ * `.settings-section h3` gave it while it was the heading itself; the name inside only inherits.
+ */
+.settings-section .settings-sub {
+  margin: 2rem 0 0.5rem;
+  font-size: var(--pm-text-lg);
+}
+
+.settings-sub > .settings-sub-name {
+  margin: 0;
+  font: inherit;
+}
+
+.settings-sub-hint {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+  font-weight: var(--pm-weight-help);
+}
+
+/*
+ * A setting kept on this device alone (A1559): a laptop, its words in the tooltip. Beside the
+ * row's label (`settings-row-name`) or after a group's name.
+ */
+.settings-row-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.settings-scope {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--pm-muted);
+  cursor: help;
+}
+
+.settings-scope:hover {
+  color: var(--pm-fg);
+}
+
+/* A bordered list of rows. */
+.settings-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  list-style: none;
+}
+
+.settings-group > * + * {
+  border-top: 1px solid var(--pm-border-soft);
+}
+
+/* Two columns of rows (the title bar's buttons); one on a narrow page. */
+.settings-group-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.settings-group-two > * {
+  border-top: 1px solid var(--pm-border-soft);
+}
+
+.settings-group-two > :nth-child(-n + 2) {
+  border-top: 0;
+}
+
+.settings-group-two > :nth-child(even) {
+  border-left: 1px solid var(--pm-border-soft);
+}
+
+/* Each cell one line at any width: icon, name, then its switch at the end. */
+.settings-group-two > .settings-row {
+  flex-wrap: nowrap;
+}
+
+.settings-group-two > .settings-row > .settings-row-text {
+  flex: 1 1 0;
+}
+
+.settings-group-two > .settings-row > .settings-row-control {
+  flex: none;
+}
+
+/* A long name wraps beside its icon, never under it. */
+.settings-group-two .settings-row-label {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+
+.settings-group-two .settings-row-label > .i {
+  flex: none;
+  margin-top: 0.15rem;
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  min-height: var(--pm-control);
+  padding: 0.5rem 0.75rem;
+}
+
+.settings-row-text {
+  display: grid;
+  flex: 1 1 10rem;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.settings-row-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--pm-fg);
+  font-size: var(--pm-text-row-label);
+  font-weight: var(--pm-weight-row-label);
+}
+
+.settings-row-label .i {
+  color: var(--pm-muted);
+}
+
+.settings-row-help {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+  line-height: var(--pm-leading-help);
+  /* A path or an address in the help breaks rather than widening the page on a phone. */
+  overflow-wrap: anywhere;
+}
+
+.settings-row-control {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.settings-row-control > .pm-select {
+  width: 12rem;
+}
+
+/* A row's own status or alert, under its help (SettingRow's `extra`). */
+.settings-row-note {
+  margin: 0.2rem 0 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+  line-height: var(--pm-leading-help);
+}
+
+.settings-row-note[role='alert'] {
+  color: var(--pm-danger);
+}
+
+/* A control's empty value (no hotkey). */
+.settings-none {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-item);
+}
+
+/* A choice that fills its row (Quick Capture's Saves To): the whole row is the radio's label. */
+.settings-option {
+  cursor: pointer;
+}
+
+.settings-option:hover {
+  background: var(--pm-hover);
+}
+
+.settings-option input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--pm-accent);
+}
+
+.settings-option:has(input:focus-visible) {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: -2px;
+}
+
+.settings-help {
+  margin: 0.5rem 0 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+  line-height: var(--pm-leading-help);
+}
+
+.settings-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.settings-action-row > .settings-help {
+  margin: 0;
+}
+
+/* A switch: a native checkbox drawn as on and off. */
+.settings-switch {
+  position: relative;
+  flex: none;
+  width: 2.1rem;
+  height: 1.2rem;
+  margin: 0;
+  border: 1px solid var(--pm-border-strong);
+  background: var(--pm-sidebar);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition:
+    background var(--pm-fast),
+    border-color var(--pm-fast);
+}
+
+.settings-switch::before {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1.2rem - 6px);
+  height: calc(1.2rem - 6px);
+  background: var(--pm-muted);
+  content: '';
+  transition: transform var(--pm-fast);
+}
+
+.settings-switch:checked {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent);
+}
+
+.settings-switch:checked::before {
+  background: var(--pm-on-accent);
+  transform: translateX(0.9rem);
+}
+
+.settings-switch:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 2px;
+}
+
+.settings-switch:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* An option under a row's name (Show Notebook Names under Quick Access). */
+.settings-suboption {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--pm-fg);
+  cursor: pointer;
+}
+
+.settings-suboption input {
+  margin: 0;
+  accent-color: var(--pm-accent);
+}
+
+/* − 10 + */
+.settings-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.settings-stepper-value {
+  min-width: 1.75rem;
+  font-size: var(--pm-text-item);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Fields turned on and off as chips; the checkbox covers its chip, so a click lands on it. */
+.settings-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.settings-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: var(--pm-control-sm);
+  padding: 0 0.65rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  color: var(--pm-muted);
+  font-size: var(--pm-text-item);
+  transition:
+    background var(--pm-fast),
+    border-color var(--pm-fast),
+    color var(--pm-fast);
+}
+
+.settings-chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.settings-chip:hover {
+  border-color: var(--pm-border-strong);
+  color: var(--pm-fg);
+}
+
+.settings-chip:has(input:checked) {
+  border-color: var(--pm-accent-line);
+  background: var(--pm-accent-soft);
+  color: var(--pm-fg);
+}
+
+.settings-chip:has(input:checked) .i {
+  color: var(--pm-accent);
+}
+
+.settings-chip:has(input:focus-visible) {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 2px;
+}
+
+.settings-chip:has(input:disabled) {
+  opacity: 0.6;
+}
+
+.settings-chip:has(input:disabled) input {
+  cursor: not-allowed;
+}
+
+/* Rows that reorder: a handle, and a line where a dragged row will land. */
+.settings-grip {
+  flex: none;
+  color: var(--pm-muted);
+  cursor: grab;
+}
+
+.settings-grip:active {
+  cursor: grabbing;
+}
+
+[data-reorder-id][data-dragging] {
+  opacity: 0.5;
+}
+
+[data-reorder-id][data-drop='before'] {
+  box-shadow: inset 0 2px 0 var(--pm-accent);
+}
+
+[data-reorder-id][data-drop='after'] {
+  box-shadow: inset 0 -2px 0 var(--pm-accent);
+}
+
+.settings-reorder-item > .settings-row {
+  padding-left: 0.35rem;
+}
+
+/* The Text group's rows. */
+.font-control {
+  display: grid;
+  gap: 0.25rem;
+  width: 12rem;
+}
+
+.font-control .pm-select {
+  width: 100%;
+}
+
+.settings-row .font-size-row {
+  flex-wrap: nowrap;
+}
+
+.settings-row .font-size-range {
+  width: 6.5rem;
+  min-width: 0;
+  flex: none;
+}
+
+@container (max-width: 40rem) {
+  .settings-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-group-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-group-two > :nth-child(2) {
+    border-top: 1px solid var(--pm-border-soft);
+  }
+
+  .settings-group-two > :nth-child(even) {
+    border-left: 0;
+  }
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .settings-row {
+    min-height: var(--pm-hit);
+  }
+
+  .settings-chip {
+    min-height: var(--pm-hit);
+  }
+}
+
+/* apps/web/src/theme/look-settings.css */
+/* The preview beside the controls, in sight as the page scrolls, under the pinned header. */
+.settings-preview-col {
+  position: sticky;
+  top: calc(var(--pm-hit) + 0.75rem);
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.settings-label {
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-list-head);
+  font-weight: var(--pm-weight-list-head);
+}
+
+.settings-preview-col > .settings-help {
+  margin: 0;
+  font-size: var(--pm-text-help);
+}
+
+.settings-preview-col .app-preview,
+.settings-preview-col .theme-contrast {
+  margin: 0;
+}
+
+.settings-controls .theme-grid {
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  margin-top: 0.75rem;
+}
+
+/* The Sidebar's preview's frame (the Note's is AppPreview's), in the theme's colours. */
+.settings-preview {
+  overflow: hidden;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-bg);
+  color: var(--pm-fg);
+  font-family: var(--pm-font);
+}
+
+/*
+ * Settings → Sidebar's preview (A1564): the sidebar itself, at its real size and own width on the
+ * Preview tab (A1633), cut off at a height with its foot fading out, as a window's sidebar runs on.
+ */
+.settings-sidebar-preview {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  max-height: min(40rem, calc(100vh - 16rem));
+  margin-inline: auto;
+  padding: 0;
+  background: var(--pm-sidebar);
+  mask-image: linear-gradient(to bottom, currentcolor 85%, transparent);
+}
+
+.settings-sidebar-preview > .sidebar {
+  width: var(--settings-sidebar-width);
+  border-right: 0;
+}
+
+@container (max-width: 40rem) {
+  .settings-preview-col {
+    position: static;
+  }
+}
+
+/*
+ * The fonts at their real size (A1582), under a preview: each sample is the app's own text (a
+ * type role's class, or the note's `.note-body .ProseMirror` and `.doc-title`), its label under
+ * it. Nothing here sets a size: the samples take theirs from the roles and the note's scale.
+ */
+.type-specimen {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--pm-border-soft);
+  background: var(--pm-bg);
+  color: var(--pm-fg);
+}
+
+.type-specimen-group {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.type-specimen-row {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.type-specimen-row > :first-child {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.type-specimen-row [data-specimen-label] {
+  color: var(--pm-muted);
+}
+
+/* The sidebar's rows' size (the touch layout's step larger, A1561). */
+.type-specimen-sidebar {
+  font-size: var(--pm-text-sidebar-item);
+}
+
+/* The note's samples in the note's own rules, without a note's height or margins. */
+.type-specimen-note .ProseMirror {
+  display: grid;
+  gap: 0.5rem;
+  min-height: 0;
+}
+
+.type-specimen-note .ProseMirror > .type-specimen-row {
+  margin: 0;
+}
+
+.type-specimen-note .ProseMirror > .type-specimen-row > :first-child,
+.type-specimen-note .ProseMirror p {
+  margin: 0;
+}
+
+.type-specimen-note .doc-title {
+  field-sizing: initial;
+}
+
+/*
+ * A preview that opens larger (A1589): one button over the inert preview, the magnifying glass
+ * over a soft dim on hover and on keyboard focus; the dialog draws the preview as large as the
+ * window leaves room for (`--preview-zoom-height`), at its real size at most.
+ */
+.preview-zoom {
+  position: relative;
+  min-width: 0;
+}
+
+.preview-zoom-button {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--pm-fg);
+  cursor: zoom-in;
+  transition: background-color var(--pm-fast) var(--pm-ease);
+}
+
+.preview-zoom-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  box-shadow: var(--pm-shadow);
+  opacity: 0;
+  transform: scale(0.92);
+  transition:
+    opacity var(--pm-fast) var(--pm-ease),
+    transform var(--pm-fast) var(--pm-ease);
+}
+
+.preview-zoom-button:hover,
+.preview-zoom-button:focus-visible {
+  background: color-mix(in oklab, var(--pm-scrim) 55%, transparent);
+}
+
+.preview-zoom-button:hover .preview-zoom-icon,
+.preview-zoom-button:focus-visible .preview-zoom-icon {
+  opacity: 1;
+  transform: none;
+}
+
+.preview-zoom-overlay {
+  align-items: center;
+  padding: 1rem;
+}
+
+.dialog.preview-zoom-dialog {
+  width: min(100%, 68rem);
+  max-height: calc(100vh - 2rem);
+}
+
+.preview-zoom-body {
+  --preview-zoom-height: calc(100vh - 8rem);
+
+  min-height: 0;
+  padding: 1rem;
+  overflow: auto;
+  background: var(--pm-bg);
+}
+
+.badge-preview-places.large {
+  display: flex;
+  justify-content: center;
+  zoom: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-zoom-button,
+  .preview-zoom-icon {
+    transition: none;
+  }
+}
+
+/* apps/web/src/settings/settings.css */
+/* Settings (T36 layout): back to the notes, the sections beside the open one. */
+.settings-shell {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top)) 1.5rem 4rem;
+}
+
+.settings-bar {
+  display: flex;
+  align-items: center;
+  min-height: var(--pm-bar);
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.settings-nav {
+  /* An entry's padding, its icon and the gap after it: Analytics Data's entry is set in by them. */
+  --settings-nav-pad: 0.6rem;
+  --settings-nav-icon: 16px;
+  --settings-nav-gap: 0.6rem;
+
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: 2px;
+}
+
+.settings-nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--settings-nav-gap);
+  min-height: var(--pm-control);
+  padding: 0 var(--settings-nav-pad);
+  border-radius: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-item);
+  text-decoration: none;
+}
+
+.settings-nav a:hover {
+  background: var(--pm-hover);
+  color: var(--pm-fg);
+}
+
+.settings-nav a[aria-current='page'] {
+  background: var(--pm-active);
+  color: var(--pm-fg);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.settings-nav a[aria-current='page'] .i {
+  color: var(--pm-accent);
+}
+
+.settings-content {
+  min-width: 0;
+}
+
+/* Search Settings over the nav (PEN-146). */
+.settings-side {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.settings-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.settings-search > .i {
+  position: absolute;
+  left: 0.6rem;
+  color: var(--pm-muted);
+  pointer-events: none;
+}
+
+.settings-search > .input {
+  padding-left: 1.85rem;
+}
+
+/* The nav's five groups, each under its heading; This Mac's says it is not synced. */
+.settings-nav-group {
+  display: grid;
+  gap: 2px;
+}
+
+.settings-nav-group + .settings-nav-group {
+  margin-top: 0.75rem;
+}
+
+.settings-nav-heading {
+  margin: 0 0 0.15rem;
+  padding: 0 0.6rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-list-head);
+  font-weight: var(--pm-weight-list-head);
+}
+
+.settings-nav-scope {
+  font-weight: var(--pm-weight-regular);
+}
+
+/* The results while there is a query: each a label (its match marked) over its place. */
+.setting-results {
+  display: grid;
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  list-style: none;
+}
+
+.setting-results li + li {
+  border-top: 1px solid var(--pm-border-soft);
+}
+
+.setting-results a {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0.8rem;
+  color: var(--pm-fg);
+  text-decoration: none;
+}
+
+.setting-results a:hover {
+  background: var(--pm-hover);
+}
+
+.setting-results a:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: -2px;
+}
+
+.setting-result-label {
+  font-size: var(--pm-text-row-label);
+  font-weight: var(--pm-weight-row-label);
+}
+
+.setting-result-label mark {
+  background: var(--pm-accent-soft);
+  color: inherit;
+}
+
+.setting-result-place {
+  font-size: var(--pm-text-meta);
+}
+
+/* The setting a result opened, marked for a moment on its page. */
+.settings-content [data-setting][data-found] {
+  outline: 2px solid var(--pm-accent-line);
+  outline-offset: -2px;
+  background: var(--pm-accent-softer);
+  transition: background-color var(--pm-fast);
+}
+
+/* This Mac's pages (GitHub, Semantic Search, Updates): their groups and cards apart. */
+.settings-content .settings-section > :is(.settings-group, .updates-card, .github-token) {
+  margin-top: 1rem;
+}
+
+.settings-content .settings-section > .settings-group + .settings-group {
+  margin-top: 1rem;
+}
+
+.settings-content .settings-section > .repo-sign-in {
+  margin-top: 1rem;
+}
+
+/* A progress bar (Semantic Search's indexing): a track, its fill, and the percentage. */
+.settings-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 15rem;
+  max-width: 100%;
+}
+
+.settings-progress-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  background: var(--pm-border);
+}
+
+.settings-progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--pm-accent);
+  transition: width var(--pm-fast);
+}
+
+.settings-progress-value {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Updates' version card: the version, its chip and Check Now, then the channel and last check. */
+.updates-card {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+}
+
+.updates-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.updates-card-name {
+  font-size: var(--pm-text-group-head);
+  font-weight: var(--pm-weight-group-head);
+}
+
+.updates-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.updates-card-line,
+.updates-card .updates-status {
+  margin: 0.35rem 0 0;
+  font-size: var(--pm-text-meta);
+}
+
+/* A segmented control's group inside a row: no frame of its own. */
+.seg-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.updates-whats-new .release-notes {
+  margin-top: 0;
+}
+
+/* Back and Forward before "← Notes" (T51, A943). */
+.settings-bar {
+  gap: 0.75rem;
+}
+
+/*
+ * Settings scrolls only its content (T51, A942): the bar, the heading and the sections' list
+ * stay put, and the list scrolls on its own only in a short window. The page fills the window
+ * under anything above it (#root is a column the window's height); the content column scrolls,
+ * its scrollbar at the window's edge, and the 64rem column stays centred by its gutters. A phone
+ * keeps its sticky bar and its row of tabs over a page that scrolls (below).
+ */
+@media (min-width: 701px) {
+  .settings-shell {
+    --settings-gutter: max(1.5rem, calc((100vw - 64rem) / 2 + 1.5rem));
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: max(1rem, env(safe-area-inset-top)) 0 0;
+  }
+
+  .settings-bar {
+    flex: none;
+    padding-inline: var(--settings-gutter);
+  }
+
+  .settings-page {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .settings-layout {
+    flex: 1 1 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
+    padding-left: var(--settings-gutter);
+  }
+
+  .settings-nav {
+    position: static;
+    align-self: start;
+    max-height: 100%;
+    box-sizing: border-box;
+    overflow-y: auto;
+    padding: 2px 2px 1rem;
+  }
+
+  /* Search Settings stays over the nav; in a short window the nav alone scrolls (PEN-146). */
+  .settings-side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+  }
+
+  .settings-side > .settings-search {
+    flex: none;
+    padding: 2px 2px 0;
+  }
+
+  .settings-side > .settings-nav {
+    flex: 0 1 auto;
+    align-self: stretch;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .settings-content {
+    min-height: 0;
+    overflow-y: auto;
+    /* Room for focus rings at its left edge, which the scroll box would clip. */
+    margin-left: -4px;
+    padding: 0 var(--settings-gutter) 4rem 4px;
+  }
+
+  /* The pinned row runs to the content column's edges, its words where the page's are. */
+  .settings-head-bar {
+    margin-inline: -4px calc(-1 * var(--settings-gutter));
+    padding-inline: 4px var(--settings-gutter);
+  }
+}
+
+/* apps/web/src/settings/settings-sections.css */
+/*
+ * Every page's header (A1560): "Settings (i)" in a row that pins to the top of the content
+ * column, the page's title large under it, and one line. Scrolled past the title, the row takes
+ * a hairline, a soft shadow and the title, small, after a slash. The row is the same height
+ * either way, so nothing below it moves; only the crumb fades in.
+ */
+.settings-head,
+.settings-head-bar {
+  --settings-page-title: var(--pm-text-page-title);
+  --settings-bar-title: var(--pm-text-bar-title);
+}
+
+.settings-head-bar {
+  position: sticky;
+  z-index: 4;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--pm-hit);
+  border-bottom: 1px solid transparent;
+  background: var(--pm-bg);
+  transition:
+    border-color var(--pm-medium) var(--pm-ease),
+    box-shadow var(--pm-medium) var(--pm-ease);
+}
+
+.settings-head-bar[data-pinned] {
+  border-bottom-color: var(--pm-border-soft);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--pm-shadow-color) 6%, transparent);
+}
+
+.settings-head-root {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-md);
+}
+
+.settings-head-crumb {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pm-fg);
+  font-size: var(--settings-bar-title);
+  font-weight: var(--pm-weight-bar-title);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(0.3rem);
+  transition:
+    opacity var(--pm-medium) var(--pm-ease),
+    transform var(--pm-medium) var(--pm-ease),
+    visibility 0s linear var(--pm-medium);
+}
+
+.settings-head-bar[data-pinned] .settings-head-crumb {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--pm-medium) var(--pm-ease),
+    transform var(--pm-medium) var(--pm-ease),
+    visibility 0s;
+}
+
+.settings-head-slash {
+  color: var(--pm-border-strong);
+  font-weight: var(--pm-weight-regular);
+}
+
+.settings-head {
+  margin: 0 0 1.25rem;
+}
+
+.settings-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.settings-head-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0.15rem 0 0;
+  color: var(--pm-fg);
+  font-size: var(--settings-page-title);
+  font-weight: var(--pm-weight-page-title);
+  line-height: var(--pm-leading-page-title);
+  letter-spacing: -0.02em;
+}
+
+.settings-head-actions {
+  display: flex;
+  margin-left: auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-head-intro {
+  margin: 0.35rem 0 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-body);
+  line-height: var(--pm-leading-body);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-head-bar,
+  .settings-head-crumb,
+  .settings-head-bar[data-pinned] .settings-head-crumb {
+    transition: none;
+  }
+
+  .settings-head-crumb {
+    transform: none;
+  }
+}
+
+/* The (i): where settings are kept, in the tooltip's own colours, with a link that works. */
+.settings-info {
+  position: relative;
+  display: inline-flex;
+}
+
+.settings-info-button {
+  color: var(--pm-muted);
+}
+
+.settings-info-tip {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 0.35rem);
+  left: -0.5rem;
+  width: max-content;
+  max-width: min(19rem, calc(100vw - 2rem));
+  padding: 0.55rem 0.7rem;
+  background: var(--pm-fg);
+  box-shadow: var(--pm-popover-shadow);
+  color: var(--pm-bg);
+  font-family: var(--pm-font);
+  font-size: var(--pm-text-sm);
+  font-weight: var(--pm-weight-tooltip);
+  line-height: var(--pm-leading-tooltip);
+  animation: pm-fade var(--pm-fast) var(--pm-ease);
+}
+
+.settings-info-tip[hidden] {
+  display: none;
+}
+
+.settings-info-tip a {
+  color: inherit;
+  font-weight: var(--pm-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.settings-info-laptop {
+  display: inline-flex;
+  vertical-align: -0.15em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-info-tip {
+    animation: none;
+  }
+}
+
+.settings-section h2,
+.settings > h2 {
+  margin: 0 0 0.35rem;
+  font-size: var(--pm-text-section-head);
+  font-weight: var(--pm-weight-section-head);
+  line-height: var(--pm-leading-section-head);
+}
+
+.settings-section > p {
+  margin: 0 0 0.8rem;
+}
+
+/* A section's explanations read the same in every section (T36). */
+.settings-content :is(.settings, .settings-section) > p {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-body);
+  line-height: var(--pm-leading-body);
+}
+
+/*
+ * One rhythm for a section's controls (A988): each field, list of toggles or group of choices
+ * starts 1.5rem under what is above it, and a hint sits 0.5rem under its control, in the
+ * hint's size on every page. They were 13, 16 or 24px apart by kind, and a hint was 13 or 14px
+ * and 0 to 16px under its control.
+ */
+.settings-content :is(.settings, .settings-section) > .settings-field {
+  margin: 1.5rem 0 0;
+}
+
+.settings-content :is(.settings, .settings-section) > p.settings-help {
+  margin: 0.5rem 0 0;
+  font-size: var(--pm-text-help);
+  line-height: var(--pm-leading-help);
+}
+
+/* Sections stacked on one page (Status, Devices) stand as far apart; one touched the next. */
+.settings-content > section + section {
+  margin-top: 2rem;
+}
+
+.input,
+.app-shell input:not([type]) {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--pm-control);
+  padding: 0 0.65rem;
+  border: 1px solid var(--pm-border);
+  border-radius: 0;
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font: inherit;
+  font-size: var(--pm-text-field);
+  font-weight: var(--pm-weight-regular);
+  transition:
+    border-color var(--pm-fast),
+    box-shadow var(--pm-fast);
+}
+
+.input:focus,
+.app-shell input:not([type]):focus {
+  border-color: var(--pm-accent-line);
+  outline: none;
+  box-shadow: var(--pm-ring);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: var(--pm-accent-softer);
+  color: var(--pm-fg);
+  font-size: var(--pm-text-badge);
+  font-weight: var(--pm-weight-medium);
+}
+
+.kb-conflict,
+.kb-error,
+.kb-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+  font-size: var(--pm-text-help);
+  font-weight: var(--pm-weight-regular);
+}
+
+.kb-conflict,
+.kb-error {
+  color: var(--pm-danger);
+}
+
+.kb-done {
+  color: var(--pm-muted);
+}
+
+.kb-conflict .btn {
+  height: 1.6rem;
+}
+
+/*
+ * A narrow window (PEN-146): the search over a row of tabs; the groups' headings go, and their
+ * entries run on in the one row.
+ */
+@media (max-width: 700px) {
+  .settings-nav-group {
+    display: contents;
+  }
+
+  .settings-nav-heading {
+    display: none;
+  }
+}
+
+/* apps/web/src/sources/sources.css */
+/* Git notebooks in the Mac app (T50 G3–G5, A862): the sidebar's sections, their sync state, and
+   Settings → Notebooks' cards. Tokens only (shell/base.css :root). */
+
+/*
+ * A notebook's name is in the accent (T52), a quarter of the way to the text colour: plain accent
+ * text is under 4.5:1 on some themes' sidebars (Nord and Solarized light). theme/contrast.ts
+ * checks the same mix.
+ */
+.sidebar {
+  --pm-notebook-name: color-mix(in oklab, var(--pm-accent), var(--pm-fg) 25%);
+}
+
+.sb-section + .sb-section {
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--pm-border-soft);
+}
+
+.sb-section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.15rem calc(var(--sb-gutter, 0rem) + 0.5rem) 0.15rem 0;
+}
+
+/* A section's title (A988): a heading holding its toggle, taking the row. */
+.sb-section-title {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
+.sb-section-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sb-name-gap, 0.425rem);
+  min-width: 0;
+  padding: 0.2rem 0.3rem 0.2rem var(--sb-chevron-inset, 0.375rem);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--pm-muted);
+  font: inherit;
+  font-size: var(--pm-text-list-head);
+  font-weight: var(--pm-weight-list-head);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.sb-section-toggle:hover {
+  color: var(--pm-fg);
+}
+
+/* The chevron never gives way, however narrow the row: the name does (finding 19). */
+.sb-section-toggle > .i {
+  flex: none;
+}
+
+/* A notebook's own toggle keeps its colour; a hover shades the row instead (T52). */
+.sb-section-toggle.sb-notebook-name,
+.sb-section-toggle.sb-notebook-name:hover {
+  color: var(--pm-notebook-name);
+}
+
+/*
+ * The whole row shades, its buttons and sync dot included, not the name alone (T62 item 3). A
+ * button under the pointer shades twice as deep, so it still stands out on the shaded row.
+ */
+.sb-source > .sb-section-head:hover {
+  background: var(--pm-hover);
+}
+
+/*
+ * A notebook's buttons and sync dot sit flush with its row's end, each as tall as the row and
+ * square, with no margin (feedback of 6 Nov 2026). The row keeps its height: the dot's 1.5rem
+ * target and the 0.15rem it had above and below.
+ */
+.sb-source > .sb-section-head {
+  --sb-head-height: 1.8rem;
+  container: sb-notebook-row / inline-size;
+  align-items: stretch;
+  min-height: var(--sb-head-height);
+  padding-block: 0;
+  padding-inline-end: 0;
+}
+
+/*
+ * In a sidebar near its narrowest, the badge (PEN-140) and its gaps tighten, so the notebook's
+ * name keeps room to be read beside the row's buttons (R2-21, finding 19).
+ */
+@container sb-notebook-row (max-width: 15.5rem) {
+  .sb-source > .sb-section-head .sb-notebook-name {
+    gap: 0.2rem;
+    padding-inline-end: 0.1rem;
+  }
+
+  .sb-source > .sb-section-head .nb-badge.sb-source-badge {
+    inline-size: 1rem;
+    block-size: 1rem;
+    font-size: var(--pm-text-2xs);
+  }
+}
+
+.sb-source > .sb-section-head .tree-actions {
+  align-items: stretch;
+}
+
+.sb-source > .sb-section-head :is(.tree-actions .icon-btn, .sync-dot) {
+  width: var(--sb-head-height);
+  height: auto;
+}
+
+@media (max-width: 700px), (pointer: coarse) {
+  .sb-source > .sb-section-head {
+    --sb-head-height: var(--pm-hit);
+  }
+}
+
+.sb-source > .sb-section-head :is(.icon-btn, .sync-dot):hover {
+  background: color-mix(in oklab, var(--pm-fg) 13%, transparent);
+}
+
+.sb-section-toggle:focus-visible {
+  outline: 2px solid var(--pm-accent);
+  outline-offset: 1px;
+}
+
+.sb-section-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * A source's sync state on its header (T51, A933): a dot alone, in the state's colour, with the
+ * words as its tooltip and name. The link around it is a 24 px target (WCAG 2.2 target size).
+ * Each kind of state has its own shape too (T52), so it never rests on colour alone, nor reads as
+ * part of the name in the accent beside it: a solid dot when all is well or syncing, a ring when
+ * offline, and a dot ringed with a gap when sync needs you.
+ */
+.sync-dot {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.sync-dot:hover {
+  background: var(--pm-hover);
+}
+
+.sync-dot:focus-visible {
+  outline: 2px solid var(--pm-accent);
+  outline-offset: -2px;
+}
+
+.sync-dot .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pm-accent);
+}
+
+.sync-dot:is([data-state='starting'], [data-state='syncing']) .dot {
+  animation: pm-pulse 1s ease-in-out infinite;
+}
+
+.sync-dot[data-state='offline'] .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--pm-muted);
+}
+
+.sync-dot[data-state='stopped'] .dot {
+  width: 6px;
+  height: 6px;
+  background: var(--pm-danger);
+  outline: 1.5px solid var(--pm-danger);
+  outline-offset: 1.5px;
+}
+
+/*
+ * Sync stopped (Ryan's review of #193, R2-5): the notebook's row is a band in the danger colour
+ * with the page's colour as its text and icons, as the status bar's Sync Stopped (A1396), so it
+ * is as legible as danger text on the page, which every theme's contrast checks hold to AA. The
+ * dot is the status bar's (!). The band keeps its colour under the pointer; a button on it
+ * shades with the text colour, which moves it away from the page colour in light and dark alike.
+ */
+.sb-source > .sb-section-head[data-sync='stopped'],
+.sb-source > .sb-section-head[data-sync='stopped']:hover {
+  --pm-notebook-name: var(--pm-bg);
+  background: var(--pm-danger);
+  color: var(--pm-bg);
+}
+
+.sb-source > .sb-section-head[data-sync='stopped'] :is(.icon-btn, .sync-dot),
+.sb-source > .sb-section-head[data-sync='stopped'] .icon-btn[aria-expanded='true'] {
+  color: var(--pm-bg);
+}
+
+.sb-source > .sb-section-head[data-sync='stopped'] .icon-btn[aria-expanded='true'] {
+  background: color-mix(in oklab, var(--pm-fg) 13%, transparent);
+}
+
+.sb-source > .sb-section-head[data-sync='stopped'] :is(.sb-section-toggle, .icon-btn, .sync-dot) {
+  outline-color: var(--pm-bg);
+}
+
+.sync-dot[data-state='stopped'] .i {
+  color: currentColor;
+}
+
+.sb-section {
+  flex: none;
+  min-width: 0;
+}
+
+/* Settings → Notebooks. */
+.settings-card {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--pm-border-soft);
+  border-radius: 0;
+  background: var(--pm-raised);
+}
+
+.settings-card > :is(h2, h3):first-child,
+.settings-card > header:first-child {
+  margin-top: 0;
+}
+
+/* A card's title with its icon (Agents → The penmoss Command), and its words at the rows' size. */
+.settings-card > h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.settings-card > p {
+  font-size: var(--pm-text-body);
+}
+
+.settings-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.35rem 1.25rem;
+  margin: 0 0 0.85rem;
+  font-size: var(--pm-text-body);
+}
+
+.settings-facts dt {
+  color: var(--pm-muted);
+}
+
+.settings-facts dd {
+  margin: 0;
+  color: var(--pm-fg);
+  overflow-wrap: anywhere;
+}
+
+.git-notebook [data-testid='git-error'] {
+  color: var(--pm-danger);
+}
+
+.settings-card .settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0;
+}
+
+/* Rename Notebook on a notebook's row (Ryan's review of PR #192): its name, edited in place. */
+.sb-section-rename {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sb-name-gap, 0.425rem);
+  min-width: 0;
+  padding: 0.2rem 0.3rem 0.2rem var(--sb-chevron-inset, 0.375rem);
+  color: var(--pm-notebook-name);
+}
+
+/* What Rename says under the row: that it renames it everywhere, or a name already in use. */
+.sb-section-clash {
+  margin: 0.25rem 0.5rem 0.4rem;
+  font-size: var(--pm-text-meta);
+}
+
+/* A name another notebook on this Mac has (add and Rename): a free one to use instead. */
+.name-clash {
+  margin: 0.5rem 0 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-warn-bg);
+  border-radius: 0;
+}
+
+.name-clash p {
+  margin: 0;
+}
+
+.name-clash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+/* Settings → Notebooks → the notebook's Name: the field and Rename side by side. */
+.git-notebook-rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+/* Remove with changes not pushed: what would be lost, and the way to keep it. */
+.git-remove-confirm {
+  margin: 0.75rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--pm-danger);
+  border-radius: 0;
+}
+
+.git-remove-confirm p {
+  margin: 0;
+}
+
+/* Delete for good to confirm again: the notes it takes, named before Touch ID. */
+.git-reconfirm {
+  margin: 0.5rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--pm-danger);
+  border-radius: 0;
+  color: var(--pm-fg);
+}
+
+.git-reconfirm p,
+.git-reconfirm ul {
+  margin: 0 0 0.4rem;
+}
+
+/*
+ * Settings → Notebooks lists the notebooks, and each opens a page of its own (Ryan's
+ * feedback, 5 Nov 2026; A1098): a row with the name, the repository under it and the sync state.
+ */
+.git-notebook-list {
+  margin: 0.25rem 0 1rem;
+  padding: 0;
+  border: 1px solid var(--pm-border-soft);
+  background: var(--pm-raised);
+  list-style: none;
+}
+
+.git-notebook-list > li + li {
+  border-top: 1px solid var(--pm-border-soft);
+}
+
+.git-notebook-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.85rem;
+  color: var(--pm-fg);
+  text-decoration: none;
+}
+
+.git-notebook-row:hover {
+  background: var(--pm-hover);
+}
+
+.git-notebook-row:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: -2px;
+}
+
+.git-notebook-row > .i {
+  flex: none;
+  color: var(--pm-muted);
+}
+
+.git-notebook-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.git-notebook-row-name {
+  font-size: var(--pm-text-row-label);
+  font-weight: var(--pm-weight-row-label);
+}
+
+.git-notebook-row-repo {
+  overflow: hidden;
+  font-size: var(--pm-text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.git-notebook-row-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+
+.git-notebook-row-state .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pm-accent);
+}
+
+.git-notebook-row-state[data-phase='offline'] .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--pm-muted);
+}
+
+.git-notebook-row-state[data-phase='stopped'] {
+  color: var(--pm-danger);
+}
+
+.git-notebook-row-state[data-phase='stopped'] .dot {
+  background: var(--pm-danger);
+}
+
+.git-message:empty {
+  display: none;
+}
+
+.git-message {
+  margin: 0.5rem 0 0;
+  font-size: var(--pm-text-help);
+}
+
+/* Commits and Access: each field a line of its own, one width, its buttons under it. */
+.git-notebook-form {
+  display: grid;
+  max-width: 30rem;
+}
+
+.git-notebook-form > .settings-field {
+  margin: 0 0 0.75rem;
+}
+
+.git-notebook-form .settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.git-notebook-form > [data-testid='git-author-now'] {
+  margin: 0.6rem 0 0;
+  font-size: var(--pm-text-help);
+}
+
+.git-notebook-row-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Settings → Agents (PEN-146): a notebook unfolded, its agents under its row. */
+.notebook-agents .local-agents {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+/* Agents on This Mac and the penmoss command (T54, A992, A993). */
+.local-agents {
+  margin: 1rem 0 0;
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--pm-border);
+}
+
+.local-agents > h4 {
+  margin: 0 0 0.4rem;
+}
+
+.local-agents > p {
+  margin: 0 0 0.5rem;
+}
+
+.local-agent-list {
+  display: grid;
+  gap: 0.85rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.local-agent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+
+.local-agent-head .btn {
+  margin-left: auto;
+}
+
+/* T60 (A1073): the switch that shows the Claude Code command with its channel. */
+.local-agent-channel {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.45rem 0 0;
+  font-size: var(--pm-text-item);
+}
+
+.local-agent-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.5rem;
+  align-items: start;
+  margin: 0.45rem 0 0;
+}
+
+.local-agent-copy > span {
+  grid-column: 1 / -1;
+  font-size: var(--pm-text-item);
+}
+
+.local-agent-copy > span:empty {
+  display: none;
+}
+
+.local-agent-copy pre {
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  overflow-x: auto;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-code);
+  line-height: var(--pm-leading-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.local-agent-direct {
+  margin: 0.6rem 0 0;
+}
+
+.local-agent-direct summary {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-item);
+  cursor: default;
+}
+
+@media (max-width: 640px) {
+  .settings-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+  }
+
+  .settings-facts dd {
+    margin-bottom: 0.4rem;
+  }
+}
+
+/* apps/web/src/first-run/first-run.css */
+/*
+ * The first run (T59, A1030; Ryan's review of #192, findings 2–4, First Run C): no git notebook
+ * yet, so the window holds one screen at a time, a column in the middle of it: the "Step n of 3"
+ * bar, a title, the one thing the screen asks, and a footer with Back and its button.
+ */
+.first-run {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 1.5rem 1rem;
+}
+
+.first-run-plain {
+  max-width: 34rem;
+}
+
+/* The flow's screen stack: the screen itself is the column's child. */
+.fr-steps {
+  display: contents;
+}
+
+/*
+ * Add Notebook from Settings (A1562): the first run's screens over Settings, on the dialogs' scrim,
+ * the card in the middle as on the first run. It scrolls itself when the window is short.
+ */
+.fr-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: auto;
+  background: var(--pm-scrim);
+}
+
+.fr-sheet > .first-run {
+  min-height: 100%;
+}
+
+.fr-screen {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  width: min(100%, 30rem);
+  min-height: min(36rem, calc(100vh - 6rem));
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  box-shadow: var(--pm-shadow);
+  font-size: var(--pm-text-body);
+  /* A page's title in a card this size is a step smaller, as on a phone (A1561). */
+  --pm-text-page-title: var(--pm-text-3xl);
+}
+
+.fr-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 1.25rem 1.6rem 1.4rem;
+}
+
+.fr-centered {
+  justify-content: center;
+  gap: 0.9rem;
+  padding-bottom: 2.5rem;
+}
+
+.fr-screen h2 {
+  margin: 0;
+  font-size: var(--pm-text-page-title);
+  font-weight: var(--pm-weight-page-title);
+  letter-spacing: -0.01em;
+  line-height: var(--pm-leading-page-title);
+}
+
+.fr-screen h2:focus {
+  outline: none;
+}
+
+.fr-brand {
+  display: flex;
+}
+
+.fr-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1.6rem;
+  border-top: 1px solid var(--pm-border-soft);
+}
+
+.fr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-inline-start: auto;
+}
+
+.fr-progress {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.fr-step {
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-list-head);
+  font-weight: var(--pm-weight-list-head);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fr-bars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.fr-bars > span {
+  height: 3px;
+  background: var(--pm-border);
+}
+
+.fr-bars > .on {
+  background: var(--pm-accent);
+}
+
+.fr-lead {
+  margin: 0;
+  color: var(--pm-muted);
+  line-height: var(--pm-leading-body);
+}
+
+.fr-welcome {
+  font-size: var(--pm-text-body);
+}
+
+.fr-small {
+  font-size: var(--pm-text-help);
+}
+
+/* A button that reads as a link (Try Again, Use field-notes-2, Start One Here). */
+.fr-link {
+  display: inline;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.fr-learn,
+.fr-link {
+  color: var(--pm-link);
+  font-size: var(--pm-text-item);
+}
+
+/* Inside a line of words, a link is the line's size. */
+:is(.fr-lead, .fr-warn, .fr-invalid-words, .fr-tree-none) .fr-link {
+  align-self: auto;
+  font-size: inherit;
+}
+
+/* The choices of 1.2 and 1.3: wide rows, each a radio button. */
+.fr-options {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.fr-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.4rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  cursor: pointer;
+}
+
+.fr-option:hover {
+  border-color: var(--pm-border-strong);
+}
+
+.fr-option:has(input:checked) {
+  border-color: var(--pm-accent);
+  background: var(--pm-accent-softer);
+  box-shadow: inset 0 0 0 1px var(--pm-accent);
+}
+
+.fr-option:has(input:focus-visible),
+.fr-choice:has(input:focus-visible) {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 2px;
+}
+
+.fr-option input,
+.fr-choice input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--pm-accent);
+}
+
+.fr-option-text {
+  display: grid;
+  flex: 1;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.fr-option-text strong {
+  font-weight: var(--pm-weight-semibold);
+}
+
+.fr-option-text > span {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+}
+
+/*
+ * The account switcher above Pick Repository and Create New Repo (option 2, A1617): the account
+ * as a wide button, its menu as wide as it.
+ */
+.menu-anchor:has(> .fr-switcher) {
+  display: grid;
+}
+
+.fr-switcher {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.4rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-raised);
+  color: var(--pm-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fr-switcher:hover,
+.fr-switcher[aria-expanded='true'] {
+  border-color: var(--pm-border-strong);
+}
+
+.fr-switcher:focus-visible {
+  outline: 2px solid var(--pm-focus);
+  outline-offset: 2px;
+}
+
+.fr-switcher > .i {
+  color: var(--pm-muted);
+}
+
+.fr-switcher-initial {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--pm-accent);
+  color: var(--pm-on-accent);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.fr-switcher-text {
+  display: grid;
+  flex: 1;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.fr-switcher-text strong {
+  overflow: hidden;
+  font-weight: var(--pm-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fr-switcher-text > span {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+}
+
+.menu-anchor > .fr-switcher ~ .menu {
+  left: 0;
+}
+
+.menu-item .fr-switcher-line {
+  margin-left: 0.6rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+}
+
+/* Work going on, and what went wrong. */
+.fr-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+}
+
+.fr-spin {
+  box-sizing: border-box;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--pm-border);
+  border-top-color: var(--pm-accent);
+  border-radius: 50%;
+  animation: fr-spin 0.8s linear infinite;
+}
+
+.btn.primary .fr-spin {
+  border-color: color-mix(in oklab, var(--pm-on-accent) 40%, transparent);
+  border-top-color: var(--pm-on-accent);
+}
+
+.fr-spin-lg {
+  width: 18px;
+  height: 18px;
+}
+
+@keyframes fr-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fr-spin {
+    animation-duration: 2.4s;
+  }
+}
+
+.fr-error {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--pm-danger) 35%, transparent);
+  background: var(--pm-danger-soft);
+  line-height: var(--pm-leading-snug);
+}
+
+.fr-error > .i {
+  flex: none;
+  margin-top: 0.1rem;
+  color: var(--pm-danger);
+}
+
+.fr-ok {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--pm-accent) 35%, transparent);
+  background: var(--pm-accent-softer);
+}
+
+.fr-empty {
+  margin: 0;
+  padding: 1.75rem 1rem;
+  border: 1px dashed var(--pm-border-strong);
+  color: var(--pm-muted);
+  text-align: center;
+}
+
+/* The device code (2.4): large enough to read across a desk, and copied whole. */
+.fr-code {
+  display: block;
+  padding: 1rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-bg);
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-display);
+  font-weight: var(--pm-weight-display);
+  line-height: var(--pm-leading-none);
+  letter-spacing: 0.12em;
+  text-align: center;
+  user-select: all;
+}
+
+.fr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Copy Code and Open GitHub's Page, side by side, each half the row. */
+.fr-row.fr-even > .btn {
+  flex: 1 1 0;
+}
+
+.fr-grow {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+/* Fields: the settings field, without its margins. */
+.fr-form,
+.fr-fields {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fr-screen .fr-field {
+  margin: 0;
+}
+
+.fr-field .input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/*
+ * The card is the raised colour, as a field is, so a field on it read as none (Ryan's review of
+ * #193): every field on the card takes the page's colour and a stronger edge, in either theme.
+ */
+.fr-screen :is(.input, .pm-select) {
+  background-color: var(--pm-bg);
+}
+
+.fr-screen :is(.input, .pm-select):not(:focus, .fr-invalid) {
+  border-color: var(--pm-border-strong);
+}
+
+.fr-repo-name {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: var(--pm-weight-regular);
+}
+
+.fr-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-regular);
+}
+
+.fr-owner {
+  font-weight: var(--pm-weight-regular);
+}
+
+.input.fr-invalid {
+  border-color: var(--pm-danger);
+}
+
+.fr-invalid-words {
+  color: var(--pm-danger);
+  font-size: var(--pm-text-help);
+  font-weight: var(--pm-weight-regular);
+}
+
+.fr-warn {
+  padding: 0.4rem 0.5rem;
+  background: var(--pm-warn-bg);
+  font-size: var(--pm-text-help);
+  font-weight: var(--pm-weight-regular);
+}
+
+.fr-more > summary {
+  color: var(--pm-link);
+  font-size: var(--pm-text-item);
+  cursor: pointer;
+}
+
+.fr-more .settings-field {
+  margin: 0.6rem 0 0;
+}
+
+/* Where a notebook is or goes: its folder and branch, each with its icon. */
+.fr-loc {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-regular);
+}
+
+.fr-loc > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.fr-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--pm-border);
+  background: var(--pm-bg);
+  overflow-wrap: anywhere;
+}
+
+.fr-card-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  background: var(--pm-accent-soft);
+  color: var(--pm-accent);
+}
+
+.fr-card-text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.fr-card-title {
+  font-weight: var(--pm-weight-semibold);
+}
+
+/* apps/web/src/first-run/first-run-steps.css */
+/* Use Existing Repo (4.2): each repository, the notebooks in it beneath (Notebook List A). */
+.fr-filter {
+  position: relative;
+  display: block;
+}
+
+.fr-filter > .i {
+  position: absolute;
+  top: 50%;
+  left: 0.6rem;
+  color: var(--pm-muted);
+  transform: translateY(-50%);
+}
+
+.fr-filter > .input {
+  width: 100%;
+  box-sizing: border-box;
+  padding-left: 1.9rem;
+}
+
+.fr-tree,
+.fr-tree-in {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The count above the tree keeps its line whatever it says, so the tree never moves under it. */
+.fr-count {
+  min-height: 1lh;
+}
+
+.fr-tree {
+  box-sizing: border-box;
+  max-height: 22rem;
+  overflow-y: auto;
+  border: 1px solid var(--pm-border);
+}
+
+.fr-tree-repo,
+.fr-tree-notebook,
+.fr-tree-none {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  border-bottom: 1px solid var(--pm-border-soft);
+}
+
+.fr-tree > li:last-child > :last-child,
+.fr-tree > li:last-child .fr-tree-in > li:last-child {
+  border-bottom: 0;
+}
+
+.fr-tree-repo {
+  min-height: 2rem;
+  padding: 0 0.6rem 0 0.25rem;
+  background: var(--pm-bg);
+  font-size: var(--pm-text-item);
+}
+
+.fr-tree-toggle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pm-muted);
+  cursor: pointer;
+}
+
+.fr-tree-name {
+  min-width: 0;
+  padding: 0.2rem 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--pm-fg);
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fr-tree-name:hover:not(:disabled) strong {
+  text-decoration: underline;
+}
+
+.fr-tree-name:disabled,
+.fr-tree-toggle:disabled {
+  color: var(--pm-muted);
+  cursor: not-allowed;
+}
+
+.fr-tree-name strong {
+  font-weight: var(--pm-weight-semibold);
+}
+
+/* What the filter matched (4.3). */
+.fr-tree mark {
+  background: var(--pm-highlight-bg);
+  color: inherit;
+}
+
+.fr-chip {
+  flex: none;
+  background: color-mix(in oklab, var(--pm-fg) 6%, transparent);
+  color: var(--pm-muted);
+}
+
+.fr-when {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  white-space: nowrap;
+}
+
+.fr-tree-notebook {
+  min-height: 2.4rem;
+  padding: 0.2rem 0.6rem 0.2rem 2rem;
+  cursor: default;
+}
+
+.fr-tree-notebook > .i {
+  flex: none;
+  color: var(--pm-accent);
+}
+
+.fr-tree-notebook > strong {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--pm-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fr-tree-notebook > .btn {
+  height: var(--pm-control-sm);
+  margin-inline-start: auto;
+}
+
+.fr-tree-notebook.on {
+  background: var(--pm-accent-softer);
+}
+
+.fr-tree-none {
+  min-height: 1.9rem;
+  padding: 0 0.6rem 0 2rem;
+  color: var(--pm-muted);
+  font-size: var(--pm-text-help);
+}
+
+.fr-tree-none > span:not(.fr-spin) {
+  flex: 1;
+}
+
+/* Several notebooks (4.7) and Pick Folder (4.8): one row each, a radio button. */
+.fr-choices {
+  display: grid;
+  border: 1px solid var(--pm-border);
+}
+
+.fr-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.75rem;
+  font-size: var(--pm-text-item);
+  border-bottom: 1px solid var(--pm-border-soft);
+  cursor: pointer;
+}
+
+.fr-choice:last-child {
+  border-bottom: 0;
+}
+
+.fr-choice:has(input:checked) {
+  background: var(--pm-accent-softer);
+}
+
+.fr-choice > .i {
+  flex: none;
+  color: var(--pm-muted);
+}
+
+/* Setting Up (7.1, 7.3): each part of the work, done, going or failed. */
+.fr-checklist {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fr-checklist > li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.fr-checklist > li[data-mark='todo'] {
+  color: var(--pm-muted);
+}
+
+.fr-mark {
+  display: flex;
+  box-sizing: border-box;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+
+.fr-mark-done {
+  background: var(--pm-accent);
+  color: var(--pm-on-accent);
+}
+
+.fr-mark-failed {
+  background: var(--pm-danger);
+  color: var(--pm-on-accent);
+}
+
+.fr-mark-todo {
+  border: 2px solid var(--pm-border);
+}
+
+@media (max-width: 480px) {
+  .first-run {
+    justify-content: flex-start;
+    padding: 0;
+  }
+
+  .fr-screen {
+    min-height: 100%;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .fr-body,
+  .fr-foot {
+    padding-inline: 1rem;
+  }
+}
+
+.boot {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: max(3rem, env(safe-area-inset-top)) 1rem 3rem;
+  color: var(--pm-muted);
+}
+
+/* Pick Folder (4.8; A1620, A1703): the tree with a filter, as Android draws it. */
+.fr-strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 1.6rem;
+  border-top: 1px solid var(--pm-border-soft);
+}
+
+.fr-strip-text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fr-strip-label {
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-meta);
+}
+
+.fr-strip-text code {
+  overflow: hidden;
+  font-family: var(--pm-mono);
+  font-size: var(--pm-text-help);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fr-strip .fr-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.fr-filter-clear {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pm-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.fr-filter-clear:hover {
+  color: var(--pm-fg);
+}
+
+/* Room for the × (and no second, native one). */
+.fr-filter:has(.fr-filter-clear) > .input {
+  padding-right: 2rem;
+}
+
+.fr-filter > .input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.fr-square {
+  flex: none;
+  justify-content: center;
+  width: 2.25rem;
+  padding-inline: 0;
+}
+
+.fr-toggle-chip {
+  border-color: var(--pm-border);
+  background: none;
+  color: var(--pm-muted);
+  cursor: pointer;
+}
+
+.fr-toggle-chip[aria-pressed='true'] {
+  border-color: var(--pm-accent-line);
+  background: var(--pm-accent-softer);
+  color: var(--pm-fg);
+}
+
+/* The tree scrolls on its own, so the filter and Notebook Goes In stay in view. */
+.fr-ftree {
+  flex: 1 1 12rem;
+  min-height: 10rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  border: 1px solid var(--pm-border);
+  font-size: var(--pm-text-item);
+}
+
+.fr-frow-line {
+  display: flex;
+  align-items: stretch;
+  min-height: 2.25rem;
+}
+
+.fr-frow-line[data-dim] .fr-frow-text {
+  color: var(--pm-muted);
+}
+
+.fr-guide {
+  position: relative;
+  flex: none;
+  width: 1.1rem;
+}
+
+.fr-guide::before {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 1px;
+  background: var(--pm-border);
+  content: '';
+}
+
+.fr-guide[data-lit]::before {
+  background: var(--pm-accent-line);
+}
+
+.fr-twisty {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pm-muted);
+}
+
+button.fr-twisty {
+  cursor: pointer;
+}
+
+button.fr-twisty:hover {
+  color: var(--pm-fg);
+}
+
+.fr-frow {
+  display: flex;
+  position: relative;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.25rem 0.6rem 0.25rem 0.2rem;
+  cursor: pointer;
+}
+
+.fr-frow-root {
+  padding-left: 0.6rem;
+}
+
+.fr-frow > input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fr-frow:has(input:focus-visible) {
+  outline: 2px solid var(--pm-accent);
+  outline-offset: -2px;
+}
+
+.fr-frow:has(input:checked) {
+  background: var(--pm-accent-softer);
+}
+
+.fr-frow:has(input:checked) strong,
+.fr-frow:has(input:checked) .fr-frow-text > :first-child {
+  font-weight: var(--pm-weight-medium);
+}
+
+.fr-frow > .i {
+  flex: none;
+  color: var(--pm-muted);
+}
+
+.fr-frow-line[data-on-line] .fr-frow > .i,
+.fr-frow-root:has(input:checked) > .i,
+.fr-frow-held > .i {
+  color: var(--pm-accent);
+}
+
+.fr-frow-held {
+  cursor: default;
+}
+
+.fr-frow-held .btn {
+  flex: none;
+}
+
+.fr-frow-text {
+  display: grid;
+}
+
+.fr-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fr-frow-notebook {
+  overflow: hidden;
+  color: var(--pm-accent);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fr-frow-text > .muted {
+  font-size: var(--pm-text-meta);
+}
+
+.fr-frow-count {
+  flex: none;
+  padding: 0 0.4rem;
+  background: color-mix(in oklab, var(--pm-fg) 8%, transparent);
+  color: var(--pm-muted);
+  font-size: var(--pm-text-meta);
+  font-weight: var(--pm-weight-meta);
+}
+
+.fr-ftree mark {
+  background: none;
+  color: var(--pm-accent);
+  font-weight: var(--pm-weight-semibold);
+}
+
+.fr-ftree-none {
+  display: grid;
+  gap: 0.4rem;
+  padding: 1.25rem 0.75rem;
+}
+
+.fr-ftree-note {
+  padding: 0.5rem 0.75rem;
+}
