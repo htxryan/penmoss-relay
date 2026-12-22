@@ -106665,10 +106665,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "194a3537 (22 Dec 2026)" ? "194a3537 (22 Dec 2026)" : "development";
+var relayVersion = "b4261749 (22 Dec 2026)" ? "b4261749 (22 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
 var appBuild = "penmoss-app:c4a034892b34d977e437bb47dfe1f7e97b7d870c9e57784ce03eec335f57304b".startsWith("penmoss-app:") ? "penmoss-app:c4a034892b34d977e437bb47dfe1f7e97b7d870c9e57784ce03eec335f57304b".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2298") ? "0.2.1-alpha.2298" : "0.0.0";
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2302") ? "0.2.1-alpha.2302" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
