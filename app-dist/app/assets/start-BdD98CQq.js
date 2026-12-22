@@ -1,1 +1,0 @@
-export{n as extensionPageKind,r as startInExtension}from"./start-Di4mGUrD.js";

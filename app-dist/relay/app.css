@@ -71,6 +71,18 @@ a {
   color: var(--pm-link, var(--pm-accent));
 }
 
+/* Inline validation / problem line shared across dialogs, pickers and settings (T14, A1994). */
+.pm-problem {
+  color: var(--pm-danger);
+  font-size: var(--pm-text-help);
+}
+
+/* apps/web/src/shell/page.css */
+/*
+ * What the web app's own pages share, and the relay's pages with them (its build concatenates this
+ * file): the plain page, a Settings section's sub-headings, a row of controls and an error line.
+ * Android's editor page has none of them (A1994).
+ */
 .app-shell {
   max-width: 40rem;
   margin: 0 auto;
@@ -139,12 +151,6 @@ a {
 
 .error {
   color: var(--pm-danger);
-}
-
-/* Inline validation / problem line shared across dialogs, pickers and settings (T14, A1994). */
-.pm-problem {
-  color: var(--pm-danger);
-  font-size: var(--pm-text-help);
 }
 
 /* packages/ui/src/app/shell/editor-tokens.css */

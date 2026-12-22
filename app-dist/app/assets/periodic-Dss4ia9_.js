@@ -1,0 +1,1 @@
+export{t as periodicNote}from"./periodic-CinErq9g.js";
