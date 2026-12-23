@@ -62916,6 +62916,17 @@ function utf8Length(cp) {
 }
 __name(utf8Length, "utf8Length");
 function stemTerm(term) {
+  let stemmed = stems.get(term);
+  if (stemmed === void 0) {
+    if (stems.size >= MAX_STEMS) stems.clear();
+    stems.set(term, stemmed = stemOf(term));
+  }
+  return stemmed;
+}
+__name(stemTerm, "stemTerm");
+var stems = /* @__PURE__ */ new Map();
+var MAX_STEMS = 5e4;
+function stemOf(term) {
   const chars2 = Array.from(term);
   let masked = "";
   for (const char of chars2) {
@@ -62938,13 +62949,23 @@ function stemTerm(term) {
   }
   return out + stemmed.slice(used);
 }
-__name(stemTerm, "stemTerm");
+__name(stemOf, "stemOf");
 function tokenize(text14, options = {}) {
   const stem2 = options.stem ?? true;
   const tokens = [];
   let term = "";
   let start = -1;
+  let run2 = -1;
+  let capital3 = false;
+  const endRun = /* @__PURE__ */ __name((end) => {
+    if (run2 === -1) return;
+    const piece = capital3 ? text14.slice(run2, end).toLowerCase() : text14.slice(run2, end);
+    term = term ? term + piece : piece;
+    run2 = -1;
+    capital3 = false;
+  }, "endRun");
   const flush = /* @__PURE__ */ __name((end) => {
+    endRun(end);
     if (start !== -1 && term) tokens.push({ term: stem2 ? stemTerm(term) : term, start, end });
     term = "";
     start = -1;
@@ -62954,8 +62975,9 @@ function tokenize(text14, options = {}) {
     if (code3 < 128) {
       if (asciiTokenChar(code3)) {
         if (start === -1) start = i;
-        term += code3 <= 90 && code3 >= 65 ? String.fromCharCode(code3 + 32) : text14[i];
-      } else flush(i);
+        if (run2 === -1) run2 = i;
+        if (code3 >= 65 && code3 <= 90) capital3 = true;
+      } else if (start !== -1) flush(i);
       i++;
       continue;
     }
@@ -62963,6 +62985,7 @@ function tokenize(text14, options = {}) {
     const width = cp > 65535 ? 2 : 1;
     if (isSeparator(cp)) flush(i);
     else {
+      endRun(i);
       if (start === -1) start = i;
       term += foldCodePoint(cp);
     }
@@ -63082,12 +63105,12 @@ __name(compareCodePoints, "compareCodePoints");
 function completions(prefix, words) {
   const scanned = [...new Set(words)].filter((word2) => word2.startsWith(prefix)).sort(compareCodePoints).slice(0, COMPLETION_SCAN);
   const reached = stemTerm(prefix);
-  const stems = /* @__PURE__ */ new Set();
+  const stems2 = /* @__PURE__ */ new Set();
   const out = [];
   for (const word2 of scanned) {
     const stem2 = stemTerm(word2);
-    if (stem2.startsWith(reached) || stems.has(stem2)) continue;
-    stems.add(stem2);
+    if (stem2.startsWith(reached) || stems2.has(stem2)) continue;
+    stems2.add(stem2);
     out.push(word2);
     if (out.length === MAX_COMPLETIONS) break;
   }
@@ -74015,7 +74038,7 @@ function noteFolderOf(doc2, noteId) {
   return stringOrNull(child(doc2, WORKSPACE_NOTES, noteId)?.getAttr("folder"));
 }
 __name(noteFolderOf, "noteFolderOf");
-function readWorkspace(doc2) {
+function readFolders(doc2) {
   const folders = [];
   for (const [id2, value2] of doc2.get(WORKSPACE_FOLDERS).attrEntries()) {
     if (!(value2 instanceof YNode)) continue;
@@ -74035,15 +74058,29 @@ function readWorkspace(doc2) {
       )
     });
   }
+  return folders;
+}
+__name(readFolders, "readFolders");
+var hasFolder = /* @__PURE__ */ __name((doc2, id2) => child(doc2, WORKSPACE_FOLDERS, id2) !== null, "hasFolder");
+function entryOf(id2, node2) {
+  return {
+    id: id2,
+    folderId: stringOrNull(node2.getAttr("folder")),
+    position: stringOrNull(node2.getAttr("position")) ?? "a0",
+    path: stringOrNull(node2.getAttr("path"))
+  };
+}
+__name(entryOf, "entryOf");
+function noteEntry(doc2, noteId) {
+  const node2 = child(doc2, WORKSPACE_NOTES, noteId);
+  return node2 && entryOf(noteId, node2);
+}
+__name(noteEntry, "noteEntry");
+function readWorkspace(doc2) {
+  const folders = readFolders(doc2);
   const notes = [];
   for (const [id2, value2] of doc2.get(WORKSPACE_NOTES).attrEntries()) {
-    if (!(value2 instanceof YNode)) continue;
-    notes.push({
-      id: String(id2),
-      folderId: stringOrNull(value2.getAttr("folder")),
-      position: stringOrNull(value2.getAttr("position")) ?? "a0",
-      path: stringOrNull(value2.getAttr("path"))
-    });
+    if (value2 instanceof YNode) notes.push(entryOf(String(id2), value2));
   }
   const root2 = doc2.get(WORKSPACE_ROOT);
   const described2 = readTagDescriptions(doc2);
@@ -74202,7 +74239,7 @@ __name(mergeFolder, "mergeFolder");
 function moveFolder(doc2, id2, parentId, position2, origin = null) {
   const node2 = requireFolder(doc2, id2);
   if (parentId !== null) requireFolder(doc2, parentId);
-  const { folders } = readWorkspace(doc2);
+  const folders = readFolders(doc2);
   if (isWithin(folders, parentId, id2)) {
     throw new WorkspaceError("A folder cannot move into itself or one of its subfolders");
   }
@@ -74264,24 +74301,51 @@ function raiseFolderKeyFloor(doc2, folderId, floor2, origin = null) {
 __name(raiseFolderKeyFloor, "raiseFolderKeyFloor");
 function registerNote(doc2, note, origin = null) {
   if (child(doc2, WORKSPACE_NOTES, note.id)) return;
-  const position2 = note.position ?? endPosition(doc2, note.folderId, "notes");
+  const ends = note.position === void 0 ? lastPositions(doc2) : null;
+  const position2 = note.position ?? keyBetween(ends.last.get(note.folderId) ?? null, null);
+  const before = ends?.updates;
   doc2.transact(() => {
     const node2 = new YNode();
     doc2.get(WORKSPACE_NOTES).setAttr(note.id, node2);
     node2.setAttr("folder", note.folderId);
     node2.setAttr("position", position2);
   }, origin);
+  if (ends && ends.updates === before + 1) {
+    ends.last.set(note.folderId, position2);
+    ends.at = ends.updates;
+  }
 }
 __name(registerNote, "registerNote");
+var lastPositionsOf = /* @__PURE__ */ new WeakMap();
+function lastPositions(doc2) {
+  let kept = lastPositionsOf.get(doc2);
+  if (!kept) {
+    const made = { last: /* @__PURE__ */ new Map(), updates: 0, at: -1 };
+    doc2.on("update", () => void made.updates++);
+    lastPositionsOf.set(doc2, kept = made);
+  }
+  if (kept.at === kept.updates) return kept;
+  kept.last.clear();
+  for (const [, value2] of doc2.get(WORKSPACE_NOTES).attrEntries()) {
+    if (!(value2 instanceof YNode)) continue;
+    const folderId = stringOrNull(value2.getAttr("folder"));
+    const position2 = stringOrNull(value2.getAttr("position")) ?? "a0";
+    const last4 = kept.last.get(folderId);
+    if (last4 === void 0 || position2 > last4) kept.last.set(folderId, position2);
+  }
+  kept.at = kept.updates;
+  return kept;
+}
+__name(lastPositions, "lastPositions");
 function fileJournalNote(doc2, id2, kind, period, salt) {
-  if (readWorkspace(doc2).notes.some((entry2) => entry2.id === id2)) return;
+  if (child(doc2, WORKSPACE_NOTES, id2)) return;
   const levels = journalLevels(kind, period);
   doc2.transact(() => {
     let parentId = null;
     for (let depth = 1; depth <= levels.length; depth++) {
       const folderId = journalFolderId(levels.slice(0, depth).join("/"), salt);
       const name = levels[depth - 1];
-      const { folders } = readWorkspace(doc2);
+      const folders = readFolders(doc2);
       const own8 = folders.find((folder) => folder.id === folderId) ?? folders.find(
         (folder) => folder.parentId === parentId && folder.name.trim().toLowerCase() === name.toLowerCase()
       );
@@ -74809,9 +74873,8 @@ var NoteCatalog = class {
   /** A note this notebook holds, or `invalid_request` / `not_found`. */
   require(id2) {
     if (!NOTE_ID.test(id2)) throw new LocalError(400, "invalid_request", "Invalid note id");
-    const { workspace, purged } = this.snapshot();
-    const entry2 = workspace.notes.find((note) => note.id === id2);
-    const info = entry2 && !purged.has(id2) ? this.info(id2, entry2.folderId) : null;
+    const entry2 = isPurged(this.workspace, id2) ? null : noteEntry(this.workspace, id2);
+    const info = entry2 && this.info(id2, entry2.folderId);
     if (!info) throw new LocalError(404, "not_found", "No such note");
     return { doc: this.ops.note(id2), info };
   }
@@ -74938,7 +75001,29 @@ var NoteCatalog = class {
   }
   /** Live notes whose sequential key matches `key` (exact canonical form). */
   notesByKey(key) {
-    return this.live().filter((note) => note.key === key).map((note) => ({ id: note.id, title: note.title, updatedAt: note.updatedAt }));
+    return (this.idsByKey().get(key) ?? []).flatMap((id2) => {
+      const entry2 = isPurged(this.workspace, id2) ? null : noteEntry(this.workspace, id2);
+      const note = entry2 && this.info(id2, entry2.folderId);
+      return note?.key === key && !note.deleted ? [{ id: note.id, title: note.title, updatedAt: note.updatedAt }] : [];
+    });
+  }
+  keyed = null;
+  /** Each key's notes, from their summaries, worked out again only when a note changed. */
+  idsByKey() {
+    const replica = this.engine.replica;
+    if (this.keyed?.replica === replica && this.keyed.notes === replica.notesVersion) {
+      return this.keyed.ids;
+    }
+    const ids = /* @__PURE__ */ new Map();
+    for (const id2 of replica.noteIds()) {
+      const summary = replica.summary(id2);
+      if (!summary?.key || summary.deleted || summary.base || isPluginKind(summary.kind)) continue;
+      const list4 = ids.get(summary.key);
+      if (list4) list4.push(id2);
+      else ids.set(summary.key, [id2]);
+    }
+    this.keyed = { replica, notes: replica.notesVersion, ids };
+    return ids;
   }
   /**
    * The note a reference names (PEN-69): a note id as it is, a sequential key (`PEN-342`),
@@ -78922,7 +79007,8 @@ var ALIASES_PROPERTY = "aliases";
 var MAX_ALIASES = 20;
 function aliasesOf(properties) {
   const value2 = properties?.[ALIASES_PROPERTY];
-  const raw = Array.isArray(value2) ? value2 : value2 === void 0 || value2 === null ? [] : [value2];
+  if (value2 === void 0 || value2 === null) return [];
+  const raw = Array.isArray(value2) ? value2 : [value2];
   const out = [];
   const seen = /* @__PURE__ */ new Set();
   for (const each of raw) {
@@ -79459,7 +79545,8 @@ var last2 = /* @__PURE__ */ __name((array) => {
 }, "last");
 
 // ../../packages/model/src/local-index.ts
-var LOCAL_INDEX_FORMAT = 4;
+var PART_NOTES = 1e3;
+var PART_COUNTS = 5e4;
 var MIN_INFIX_LENGTH = 3;
 var MAX_INFIX_WORDS = 24;
 var DEFAULT_SLICE = 200;
@@ -79506,11 +79593,48 @@ function columnsOf(doc2) {
   return FTS_COLUMNS.map((column) => searchText(values[column]));
 }
 __name(columnsOf, "columnsOf");
+var Postings = class {
+  static {
+    __name(this, "Postings");
+  }
+  numbers = [];
+  packed = [];
+  add(number, packed) {
+    this.numbers.push(number);
+    this.packed.push(packed);
+  }
+  at(number) {
+    let low = 0;
+    let high = this.numbers.length - 1;
+    while (low <= high) {
+      const mid = low + high >> 1;
+      const found2 = this.numbers[mid];
+      if (found2 === number) return mid;
+      if (found2 < number) low = mid + 1;
+      else high = mid - 1;
+    }
+    return -1;
+  }
+  has(number) {
+    return this.at(number) !== -1;
+  }
+  delete(number) {
+    const at = this.at(number);
+    if (at === -1) return;
+    this.numbers.splice(at, 1);
+    this.packed.splice(at, 1);
+  }
+  get size() {
+    return this.numbers.length;
+  }
+};
 var LocalSearchIndex = class _LocalSearchIndex {
   static {
     __name(this, "LocalSearchIndex");
   }
-  terms = new SearchableMap();
+  terms = /* @__PURE__ */ new Map();
+  /** The same terms, for prefix walks (written only when a term comes or goes). */
+  termTree = new SearchableMap();
   /** Each word as written (folded, not stemmed) and how many notes hold it (A680). */
   wordNotes = /* @__PURE__ */ new Map();
   /** The same words, for prefix walks (written only when a word comes or goes). */
@@ -79518,6 +79642,7 @@ var LocalSearchIndex = class _LocalSearchIndex {
   entries = /* @__PURE__ */ new Map();
   numbers = /* @__PURE__ */ new Map();
   nextNumber = 1;
+  changes = 0;
   totalTokens = 0;
   get size() {
     return this.entries.size;
@@ -79543,7 +79668,7 @@ var LocalSearchIndex = class _LocalSearchIndex {
   unfinished(word2) {
     const [token2] = tokenize(word2, { stem: false });
     if (!token2 || this.terms.has(stemTerm(token2.term))) return false;
-    return this.terms.atPrefix(token2.term).size > 0 || this.words.atPrefix(token2.term).size > 0;
+    return this.termTree.atPrefix(token2.term).size > 0 || this.words.atPrefix(token2.term).size > 0;
   }
   /** Every indexed document. */
   *documents() {
@@ -79559,77 +79684,110 @@ var LocalSearchIndex = class _LocalSearchIndex {
       if (++count2 % slice2 === 0) await pause2();
     }
   }
-  /** The index as plain arrays, to save (structured-clone safe). */
-  snapshot() {
-    const docs = [];
-    for (const [number, entry2] of this.entries) docs.push([number, entry2.doc, entry2.length]);
-    const terms2 = [];
+  /**
+   * The index in parts, to save. The index must not change while they are taken: a caller that
+   * lets the page run between them starts again if it did (`version`).
+   */
+  *parts() {
+    let docs = [];
+    for (const [number, entry2] of this.entries) {
+      docs.push([number, entry2.doc, entry2.length]);
+      if (docs.length < PART_NOTES) continue;
+      yield { docs };
+      docs = [];
+    }
+    yield { docs };
+    let terms2 = [];
+    let counts = 0;
     for (const [term, postings] of this.terms) {
       const flat = [];
-      for (const [number, packed] of postings) flat.push(number, packed);
+      for (let i = 0; i < postings.size; i++) flat.push(postings.numbers[i], postings.packed[i]);
       terms2.push([term, flat]);
+      counts += postings.size;
+      if (counts < PART_COUNTS) continue;
+      yield { terms: terms2 };
+      terms2 = [];
+      counts = 0;
     }
-    const words = [...this.wordNotes];
-    return { format: LOCAL_INDEX_FORMAT, nextNumber: this.nextNumber, docs, terms: terms2, words };
+    yield { terms: terms2 };
+    let words = [];
+    for (const word2 of this.wordNotes) {
+      words.push(word2);
+      if (words.length < PART_COUNTS) continue;
+      yield { words };
+      words = [];
+    }
+    yield { words };
   }
-  /** An index from a saved snapshot, restored in slices; null for another format or none. */
-  static async restore(value2, options = {}) {
-    const saved = value2;
-    if (!saved || saved.format !== LOCAL_INDEX_FORMAT || !(saved.docs instanceof Array) || !(saved.terms instanceof Array) || !(saved.words instanceof Array)) {
-      return null;
-    }
-    const snapshot = saved;
+  /** Raised by every change to the index. */
+  get version() {
+    return this.changes;
+  }
+  /** An index from its saved parts, restored in slices; null when one is missing. */
+  static async restore(parts2, options = {}) {
     const slice2 = (options.slice ?? DEFAULT_SLICE) * 10;
     const pause2 = options.yield ?? nextTurn;
     const index3 = new _LocalSearchIndex();
     let count2 = 0;
-    for (const [number, doc2, length3] of snapshot.docs) {
-      index3.entries.set(number, { doc: doc2, columns: columnsOf(doc2), length: length3 });
-      index3.numbers.set(doc2.id, number);
-      index3.totalTokens += length3;
-      if (++count2 % slice2 === 0) await pause2();
+    for await (const part of parts2) {
+      if (!part) return null;
+      for (const [number, doc2, length3] of part.docs ?? []) {
+        index3.entries.set(number, { doc: doc2, columns: columnsOf(doc2), length: length3 });
+        index3.numbers.set(doc2.id, number);
+        index3.totalTokens += length3;
+        index3.nextNumber = number + 1;
+        if (++count2 % slice2 === 0) await pause2();
+      }
+      for (const [term, flat] of part.terms ?? []) {
+        const postings = new Postings();
+        for (let i = 0; i + 1 < flat.length; i += 2) postings.add(flat[i], flat[i + 1]);
+        index3.terms.set(term, postings);
+        index3.termTree.set(term, postings);
+        if (++count2 % slice2 === 0) await pause2();
+      }
+      for (const [word2, notes] of part.words ?? []) {
+        index3.wordNotes.set(word2, notes);
+        index3.words.set(word2, true);
+        if (++count2 % slice2 === 0) await pause2();
+      }
     }
-    for (const [term, flat] of snapshot.terms) {
-      const postings = /* @__PURE__ */ new Map();
-      for (let i = 0; i + 1 < flat.length; i += 2) postings.set(flat[i], flat[i + 1]);
-      index3.terms.set(term, postings);
-      if (++count2 % slice2 === 0) await pause2();
-    }
-    for (const [word2, notes] of snapshot.words) {
-      index3.wordNotes.set(word2, notes);
-      index3.words.set(word2, true);
-      if (++count2 % slice2 === 0) await pause2();
-    }
-    index3.nextNumber = snapshot.nextNumber;
     return index3;
   }
   /** Adds a note, replacing what was indexed for it. */
   add(doc2) {
     this.remove(doc2.id);
+    this.changes++;
     const number = this.nextNumber++;
     const columns = columnsOf(doc2);
     const counts = /* @__PURE__ */ new Map();
-    const words = /* @__PURE__ */ new Set();
+    const words = /* @__PURE__ */ new Map();
     let length3 = 0;
     columns.forEach((text14, column) => {
       for (const { term: word2 } of tokenize(text14, { stem: false })) {
-        const term = stemTerm(word2);
-        let perColumn = counts.get(term);
-        if (!perColumn) counts.set(term, perColumn = FTS_COLUMNS.map(() => 0));
+        let perColumn = words.get(word2);
+        if (!perColumn) {
+          const term = stemTerm(word2);
+          perColumn = counts.get(term);
+          if (!perColumn) counts.set(term, perColumn = FTS_COLUMNS.map(() => 0));
+          words.set(word2, perColumn);
+        }
         perColumn[column]++;
-        words.add(word2);
         length3++;
       }
     });
-    for (const word2 of words) {
+    for (const word2 of words.keys()) {
       const notes = this.wordNotes.get(word2) ?? 0;
       this.wordNotes.set(word2, notes + 1);
       if (notes === 0) this.words.set(word2, true);
     }
     for (const [term, perColumn] of counts) {
       let postings = this.terms.get(term);
-      if (!postings) this.terms.set(term, postings = /* @__PURE__ */ new Map());
-      postings.set(number, pack(perColumn));
+      if (!postings) {
+        postings = new Postings();
+        this.terms.set(term, postings);
+        this.termTree.set(term, postings);
+      }
+      postings.add(number, pack(perColumn));
     }
     this.numbers.set(doc2.id, number);
     this.entries.set(number, { doc: doc2, columns, length: length3 });
@@ -79638,16 +79796,21 @@ var LocalSearchIndex = class _LocalSearchIndex {
   remove(id2) {
     const number = this.numbers.get(id2);
     if (number === void 0) return;
+    this.changes++;
     const entry2 = this.entries.get(number);
     const words = /* @__PURE__ */ new Set();
     for (const text14 of entry2.columns) {
       for (const { term: word2 } of tokenize(text14, { stem: false })) {
+        if (words.has(word2)) continue;
         words.add(word2);
         const term = stemTerm(word2);
         const postings = this.terms.get(term);
         if (!postings) continue;
         postings.delete(number);
-        if (postings.size === 0) this.terms.delete(term);
+        if (postings.size === 0) {
+          this.terms.delete(term);
+          this.termTree.delete(term);
+        }
       }
     }
     for (const word2 of words) {
@@ -79663,7 +79826,9 @@ var LocalSearchIndex = class _LocalSearchIndex {
     this.totalTokens -= entry2.length;
   }
   clear() {
+    this.changes++;
     this.terms.clear();
+    this.termTree.clear();
     this.wordNotes.clear();
     this.words.clear();
     this.entries.clear();
@@ -79773,8 +79938,10 @@ var LocalSearchIndex = class _LocalSearchIndex {
   /** Each note holding the term (or a term it prefixes), with its weighted count. */
   termHits(term, prefix, column) {
     const hits = /* @__PURE__ */ new Map();
-    const add = /* @__PURE__ */ __name((postings) => {
-      for (const [number, packed] of postings) {
+    const add = /* @__PURE__ */ __name(({ numbers: numbers2, packed: counts }) => {
+      for (let i = 0; i < numbers2.length; i++) {
+        const number = numbers2[i];
+        const packed = counts[i];
         const value2 = column === null ? weighted(packed) : weightedIn(packed, column);
         if (value2 > 0) hits.set(number, (hits.get(number) ?? 0) + value2);
       }
@@ -79784,7 +79951,7 @@ var LocalSearchIndex = class _LocalSearchIndex {
       if (postings) add(postings);
       return hits;
     }
-    for (const [, postings] of this.terms.atPrefix(term)) add(postings);
+    for (const [, postings] of this.termTree.atPrefix(term)) add(postings);
     return hits;
   }
   /** Each note holding the phrase in one column, with its weighted count of occurrences. */
@@ -79794,7 +79961,7 @@ var LocalSearchIndex = class _LocalSearchIndex {
     if (lists.some((list4) => !list4)) return hits;
     const postings = lists;
     const smallest = postings.reduce((a, b) => b.size < a.size ? b : a);
-    for (const number of smallest.keys()) {
+    for (const number of smallest.numbers) {
       if (!postings.every((list4) => list4.has(number))) continue;
       let columns = cache2.get(number);
       if (!columns) {
@@ -79824,7 +79991,6 @@ var LocalSearchIndex = class _LocalSearchIndex {
 };
 
 // ../../packages/git-notebook/src/local/search.ts
-var EVERY_LIMIT = 2e4;
 var WORDS_ONLY_NOTICE = "A git notebook searches words only: these are keyword results.";
 var described = /* @__PURE__ */ __name((description) => description ? { description } : {}, "described");
 var LocalSearch = class {
@@ -79947,7 +80113,7 @@ ${note.text}` : note.text,
       return matchesOperators(parsed.operators, read, { matchCase }) && (!matchCase || matchesCase(query, read));
     }, "operatorsPass");
     const accepts = /* @__PURE__ */ __name((id2, tags, updatedAt) => (!inFolder || inFolder.has(id2)) && (!tag || tags.some((each) => tagMatches(each, tag))) && (input.after == null || updatedAt > input.after) && (input.before == null || updatedAt < input.before) && operatorsPass(id2), "accepts");
-    const limit = input.every ? EVERY_LIMIT : Math.min(Math.max(input.limit ?? 10, 1), 50);
+    const limit = input.every ? Infinity : Math.min(Math.max(input.limit ?? 10, 1), 50);
     const shownLine = /* @__PURE__ */ __name((id2) => {
       if (parsed.operators.length === 0) return {};
       const note = this.notes.cached(id2);
@@ -100247,6 +100413,14 @@ var Build = class {
     await this.recordMdIds();
     return this.commitBuilt();
   }
+  /**
+   * How many of `files` one read takes. A first sync wants every file of the notebook, and in one
+   * read they are all in memory at once, in one message between the app's processes: too much for
+   * a page at 50,000 notes.
+   */
+  readSize(files) {
+    return this.git.wholeReads ? Math.max(files, 1) : READ_PART;
+  }
   readLogs(paths) {
     return this.context.blobs.logs(this.git, this.head, this.files, paths, this.skipped);
   }
@@ -100427,7 +100601,7 @@ var Build = class {
       )
     ];
     if (this.head) {
-      const size2 = this.git.wholeReads ? toApply.length : READ_PART;
+      const size2 = this.readSize(toApply.length);
       let shown = 0;
       let notes = 0;
       for (let from4 = 0; from4 < toApply.length; from4 += size2) {
@@ -100515,10 +100689,18 @@ var Build = class {
     this.renders = this.info.renderVersion <= RENDER_VERSION;
     const mdPaths = renderedPaths(layout, files);
     const unreadMd = mdPaths.filter((path) => replica.state.mdIds[files.get(path)] === void 0);
-    const readMd = head && unreadMd.length > 0 ? await this.context.blobs.read(this.git, head, files, unreadMd) : /* @__PURE__ */ new Map();
+    const readIds = /* @__PURE__ */ new Map();
+    const size2 = this.readSize(unreadMd.length);
+    for (let from4 = 0; head && from4 < unreadMd.length; from4 += size2) {
+      const part = unreadMd.slice(from4, from4 + size2);
+      for (const [path, bytes2] of await this.context.blobs.read(this.git, head, files, part)) {
+        readIds.set(path, frontmatterId(bytes2));
+      }
+      this.context.progress?.();
+    }
     for (const path of mdPaths) {
       const blob = files.get(path);
-      this.mdIds[blob] = replica.state.mdIds[blob] ?? frontmatterId(readMd.get(path)) ?? "";
+      this.mdIds[blob] = replica.state.mdIds[blob] ?? readIds.get(path) ?? "";
     }
     const key = `${head ?? ""}:${replica.workspaceVersion}:${replica.notesVersion}`;
     const known = foreignOf2.get(replica);
@@ -100669,11 +100851,13 @@ var Build = class {
       "",
       ...[...candidates2].filter((id2) => replica.has(id2) && !purged.has(id2)).sort()
     ];
-    const needed = /* @__PURE__ */ new Set();
-    for (const docKey of docKeys) for (const [path] of byDoc.get(docKey) ?? []) needed.add(path);
-    const parts2 = this.head ? await this.readLogs(needed) : /* @__PURE__ */ new Map();
+    const logsOf = /* @__PURE__ */ __name((keys3) => keys3.flatMap((key) => (byDoc.get(key) ?? []).map(([path]) => path)), "logsOf");
+    const size2 = this.readSize(docKeys.length);
+    let parts2 = /* @__PURE__ */ new Map();
     const workspaceKey = this.claimsDoc === replica.workspace && !this.context.full && !this.everything ? `${writer.id}:${replica.workspaceVersion}:${(byDoc.get("") ?? []).map(([path]) => this.files.get(path) ?? "").join(",")}` : null;
-    for (const docKey of docKeys) {
+    for (const [i, docKey] of docKeys.entries()) {
+      if (this.head && i % size2 === 0)
+        parts2 = await this.readLogs(logsOf(docKeys.slice(i, i + size2)));
       await this.breathe();
       if (docKey === "" && workspaceKey !== null && quietWorkspace.get(replica) === workspaceKey) {
         continue;
@@ -102085,14 +102269,14 @@ var NotebookOps = class {
   /** A note that exists, is registered, and is not purged. */
   requireNote(id2) {
     const doc2 = this.note(id2);
-    if (!doc2 || !readWorkspace(this.workspace).notes.some((note) => note.id === id2)) {
+    if (!doc2 || !noteEntry(this.workspace, id2)) {
       throw new LocalError(404, "not_found", "No such note");
     }
     return doc2;
   }
   requireFolder(id2) {
     if (id2 === null) return;
-    if (!readWorkspace(this.workspace).folders.some((folder) => folder.id === id2)) {
+    if (!hasFolder(this.workspace, id2)) {
       throw new LocalError(422, "folder_not_found", "No such folder");
     }
   }
@@ -102173,9 +102357,7 @@ var NotebookOps = class {
   }
   /** Effective key counter for `folderId` (walking up ancestors). */
   folderKeyCounter(folderId) {
-    const folders = new Map(
-      readWorkspace(this.workspace).folders.map((folder) => [folder.id, folder])
-    );
+    const folders = new Map(readFolders(this.workspace).map((folder) => [folder.id, folder]));
     return effectiveFolderKeyConfig(folderId, folders);
   }
   /** Computes the next sequential key for `folderId`, or null when unkeyed. */
@@ -102209,7 +102391,7 @@ var NotebookOps = class {
       throw new LocalError(400, "invalid_request", noteKeyProblem(key) ?? "Invalid note key");
     }
     setKey(doc2, parsed.key);
-    for (const folder of readWorkspace(this.workspace).folders) {
+    for (const folder of readFolders(this.workspace)) {
       if (folder.keyPrefix === parsed.prefix) {
         raiseFolderKeyFloor(this.workspace, folder.id, parsed.number);
       }
@@ -102331,7 +102513,7 @@ var NotebookOps = class {
     const template = typeof configured === "string" ? configured : kind === "daily" ? DEFAULT_DAILY_TEMPLATE : DEFAULT_WEEKLY_TEMPLATE;
     const salt = periodicSalt(kind, period, this.salt, (id2) => isPurged(this.workspace, id2));
     const note = periodicNote({ parseMarkdown }, kind, period, template, salt);
-    const registered = readWorkspace(this.workspace).notes.some((entry2) => entry2.id === note.id);
+    const registered = noteEntry(this.workspace, note.id) !== null;
     let created = false;
     let restoredFromTrash = false;
     const existing = this.note(note.id);
@@ -102368,7 +102550,7 @@ var NotebookOps = class {
   }
   trash(id2) {
     const doc2 = this.requireNote(id2);
-    const entry2 = readWorkspace(this.workspace).notes.find((note) => note.id === id2);
+    const entry2 = noteEntry(this.workspace, id2);
     if (isDeleted(doc2)) {
       const at2 = doc2.get("meta").getAttr("deletedAt");
       return {
@@ -102383,11 +102565,10 @@ var NotebookOps = class {
   }
   restore(id2) {
     const doc2 = this.requireNote(id2);
-    const entry2 = readWorkspace(this.workspace).notes.find((note) => note.id === id2);
+    const entry2 = noteEntry(this.workspace, id2);
     if (!isDeleted(doc2)) return { restored: false, folderId: entry2.folderId };
     setDeleted(doc2, false);
-    const folders = new Set(readWorkspace(this.workspace).folders.map((folder) => folder.id));
-    if (entry2.folderId !== null && !folders.has(entry2.folderId)) {
+    if (entry2.folderId !== null && !hasFolder(this.workspace, entry2.folderId)) {
       moveNote(this.workspace, id2, null, keyBetween(null, null));
       return { restored: true, folderId: null };
     }
@@ -102417,8 +102598,7 @@ var NotebookOps = class {
    * them back. A note the notebook doesn't hold is left out.
    */
   deleteFolder(id2, trashNotes = []) {
-    const held = new Set(readWorkspace(this.workspace).notes.map((note) => note.id));
-    const trashedNotes2 = trashNotes.filter((noteId) => held.has(noteId));
+    const trashedNotes2 = trashNotes.filter((noteId) => noteEntry(this.workspace, noteId));
     for (const noteId of trashedNotes2) this.trash(noteId);
     return deleteFolder(this.workspace, id2, null, { now: this.clock(), trashedNotes: trashedNotes2 });
   }
@@ -102438,9 +102618,9 @@ var NotebookOps = class {
     const done = restoreFolder(this.workspace, id2, null, {
       keepOut: /* @__PURE__ */ __name((noteId) => isPurged(this.workspace, noteId), "keepOut")
     });
-    const held = new Set(readWorkspace(this.workspace).notes.map((note) => note.id));
     for (const noteId of done.trashedNotes) {
-      if (held.has(noteId) && !isPurged(this.workspace, noteId)) this.restore(noteId);
+      if (noteEntry(this.workspace, noteId) && !isPurged(this.workspace, noteId))
+        this.restore(noteId);
     }
     return done;
   }
@@ -106780,10 +106960,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "dfaa1539 (23 Dec 2026)" ? "dfaa1539 (23 Dec 2026)" : "development";
+var relayVersion = "bac80627 (23 Dec 2026)" ? "bac80627 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:23412925a68c2b6a3a6068235c189c4fea8deda937d59b1d8c414c75b62772d2".startsWith("penmoss-app:") ? "penmoss-app:23412925a68c2b6a3a6068235c189c4fea8deda937d59b1d8c414c75b62772d2".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2337") ? "0.2.1-alpha.2337" : "0.0.0";
+var appBuild = "penmoss-app:27f98c6d96c188bdca3271f79a97b203d333fdb056fd617bc020945bc5bb6652".startsWith("penmoss-app:") ? "penmoss-app:27f98c6d96c188bdca3271f79a97b203d333fdb056fd617bc020945bc5bb6652".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2342") ? "0.2.1-alpha.2342" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
