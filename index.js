@@ -67843,6 +67843,7 @@ function renameInBase(base, from4, to) {
   return JSON.stringify(next) === JSON.stringify(base) ? null : next;
 }
 __name(renameInBase, "renameInBase");
+var namesProperty = /* @__PURE__ */ __name((base, name) => renameInBase(base, name, `${name} `) !== null, "namesProperty");
 
 // ../../packages/model/src/base.ts
 var FILTERS = "base/filters";
@@ -82164,6 +82165,59 @@ function obsidianBundle(plan, options = {}) {
 }
 __name(obsidianBundle, "obsidianBundle");
 
+// ../../packages/model/src/property-carry.ts
+function crossedNote(record3) {
+  const properties = record3.properties ?? {};
+  if (record3.kind !== "base") return { properties, base: null };
+  const doc2 = new Doc();
+  try {
+    applyUpdate(doc2, record3.update);
+    return { properties, base: readBase(doc2) };
+  } finally {
+    doc2.destroy();
+  }
+}
+__name(crossedNote, "crossedNote");
+function carryPropertyTypes(doc2, from4, crossed, here, origin = null) {
+  const used = /* @__PURE__ */ new Map();
+  for (const { properties, base } of crossed) {
+    for (const [name, value2] of Object.entries(properties)) {
+      const values = used.get(name) ?? /* @__PURE__ */ new Set();
+      for (const each of optionValuesOf(value2)) values.add(each);
+      used.set(name, values);
+    }
+    if (!base) continue;
+    for (const name of Object.keys(from4)) {
+      if (!used.has(name) && namesProperty(base, name)) used.set(name, /* @__PURE__ */ new Set());
+    }
+  }
+  const schema5 = readPropertySchema(doc2);
+  doc2.transact(() => {
+    for (const [name, values] of used) {
+      const theirs = Object.hasOwn(from4, name) ? from4[name] : null;
+      const ours = Object.hasOwn(schema5, name) ? schema5[name] : null;
+      const entry2 = ours ?? theirs;
+      if (!entry2) continue;
+      if (!isChoiceType(entry2.type)) {
+        if (!ours) setPropertySchemaEntry(doc2, name, entry2, origin);
+        continue;
+      }
+      const options = [...entry2.options ?? []];
+      for (const value2 of values) {
+        const option = findOption(theirs?.options ?? [], value2);
+        if (!option || findOption(options, value2)) continue;
+        if (options.length < PROPERTY_OPTION_LIMITS.count) options.push(option);
+      }
+      const held = ours ? [] : [...here].flatMap(
+        ({ properties }) => properties && Object.hasOwn(properties, name) ? optionValuesOf(properties[name]) : []
+      );
+      const next = withOptions({ type: entry2.type, options }, [...values, ...held]);
+      setPropertySchemaEntry(doc2, name, next, origin);
+    }
+  }, origin);
+}
+__name(carryPropertyTypes, "carryPropertyTypes");
+
 // ../../packages/model/src/record-types.ts
 var VALUES_VERSION = 4;
 var LINKS_VERSION = 5;
@@ -83297,7 +83351,8 @@ var LocalTransfer = class {
         else missingFiles++;
       }
     }
-    return { folders, notes, files, missingFiles };
+    const properties = readPropertySchema(this.workspace);
+    return { folders, notes, properties, files, missingFiles };
   }
   /**
    * Takes a bundle in, into `folderId` here (null: the top level), each item at the end, in
@@ -83305,7 +83360,7 @@ var LocalTransfer = class {
    * id, links between them pointed at the copies. `tags` false leaves the notes' frontmatter
    * tags behind (A1353: Copy Tags); a move always keeps them. A `fresh` note (an import's) goes
    * in as it is, under its own id; a parent that isn't in the bundle is a folder here. What a
-   * folder that crosses holds keeps its order there.
+   * folder that crosses holds keeps its order there, and the notes' properties their types.
    */
   async take(bundle, folderId, options = {}) {
     this.ops.requireFolder(folderId);
@@ -83337,9 +83392,11 @@ var LocalTransfer = class {
       options.moved ? this.notes.all({ bases: true, items: true }).map((note) => note.key) : []
     );
     const notes = {};
+    const crossed = [];
     for (const note of bundle.notes) {
       if (note.fresh) {
         this.ops.engine.replica.adopt(note.id, note.state);
+        crossed.push(crossedNote({ ...this.notes.info(note.id, null), update: note.state }));
         registerNote(this.workspace, { id: note.id, folderId: place(note.parent) });
         notes[note.id] = note.id;
         continue;
@@ -83354,6 +83411,7 @@ var LocalTransfer = class {
         ...options.moved ? { moved: { keepKey: /* @__PURE__ */ __name((key) => !keys3.has(key), "keepKey") } } : {}
       });
       this.ops.engine.replica.adopt(copyId, record3.update);
+      crossed.push(crossedNote(record3));
       const kept = note.parent !== null && placed2.has(note.parent) ? note.position : void 0;
       registerNote(this.workspace, {
         id: copyId,
@@ -83366,6 +83424,7 @@ var LocalTransfer = class {
       }
       notes[note.id] = copyId;
     }
+    carryPropertyTypes(this.workspace, bundle.properties ?? {}, crossed, this.notes.live());
     return { notes, folders, missingFiles };
   }
   /**
@@ -108281,9 +108340,9 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "601e68a7 (23 Dec 2026)" ? "601e68a7 (23 Dec 2026)" : "development";
+var relayVersion = "58da45cc (23 Dec 2026)" ? "58da45cc (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:12917856526717c7bce62e68ad71b4f8c5d9c5d6739ff9a79e79d5385a5bb4df".startsWith("penmoss-app:") ? "penmoss-app:12917856526717c7bce62e68ad71b4f8c5d9c5d6739ff9a79e79d5385a5bb4df".slice("penmoss-app:".length) : null;
+var appBuild = "penmoss-app:50a9a72f7ecdbc0a9830e51a8975e4d3f48064879d04293264d752b783eb4c6a".startsWith("penmoss-app:") ? "penmoss-app:50a9a72f7ecdbc0a9830e51a8975e4d3f48064879d04293264d752b783eb4c6a".slice("penmoss-app:".length) : null;
 var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2409") ? "0.2.1-alpha.2409" : "0.0.0";
 
 // src/pages.ts

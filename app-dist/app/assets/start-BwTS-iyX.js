@@ -1,0 +1,1 @@
+export{n as extensionPageKind,r as startInExtension}from"./start-B329y_BR.js";
