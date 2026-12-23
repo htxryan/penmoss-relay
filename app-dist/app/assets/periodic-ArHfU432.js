@@ -1,0 +1,1 @@
+export{t as periodicNote}from"./periodic-BgECsP-L.js";

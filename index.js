@@ -34588,15 +34588,26 @@ function inlineTagEdits(text14, from4, to, nested = true) {
 __name(inlineTagEdits, "inlineTagEdits");
 function tagTree(notes) {
   const counts = /* @__PURE__ */ new Map();
+  const count2 = /* @__PURE__ */ __name((level2) => counts.set(level2, (counts.get(level2) ?? 0) + 1), "count");
+  const levelsOf = /* @__PURE__ */ new Map();
+  const levels = /* @__PURE__ */ __name((tag) => {
+    let known = levelsOf.get(tag);
+    if (!known) levelsOf.set(tag, known = tagAncestors(tag));
+    return known;
+  }, "levels");
   for (const tags of notes) {
-    const levels = new Set(tags.flatMap(tagAncestors));
-    for (const level2 of levels) counts.set(level2, (counts.get(level2) ?? 0) + 1);
+    if (tags.length === 1) levels(tags[0]).forEach(count2);
+    else if (tags.length > 1) new Set(tags.flatMap(levels)).forEach(count2);
   }
-  const build = /* @__PURE__ */ __name((parent) => [...counts.keys()].filter((tag) => {
+  const under = /* @__PURE__ */ new Map();
+  for (const tag of counts.keys()) {
     const slash = tag.lastIndexOf("/");
-    if (parent === null) return slash === -1;
-    return slash !== -1 && tag.slice(0, slash) === parent;
-  }).sort().map((tag) => ({
+    const parent = slash === -1 ? null : tag.slice(0, slash);
+    const siblings = under.get(parent);
+    if (siblings) siblings.push(tag);
+    else under.set(parent, [tag]);
+  }
+  const build = /* @__PURE__ */ __name((parent) => (under.get(parent) ?? []).sort().map((tag) => ({
     tag,
     name: tag.slice(tag.lastIndexOf("/") + 1),
     count: counts.get(tag) ?? 0,
@@ -34846,16 +34857,26 @@ function folderSubtree(folders, folderId) {
 }
 __name(folderSubtree, "folderSubtree");
 function folderPath(folders, folderId) {
-  const parents = effectiveParents(folders);
-  if (!parents.has(folderId)) return null;
-  const names = new Map(folders.map((folder) => [folder.id, folder.name]));
-  const path = [];
-  for (let current = folderId; current !== null; current = parents.get(current) ?? null) {
-    path.unshift(names.get(current) ?? "");
-  }
-  return path.join("/");
+  return folderPaths(folders)(folderId);
 }
 __name(folderPath, "folderPath");
+function folderPaths(folders) {
+  const parents = effectiveParents(folders);
+  const names = new Map(folders.map((folder) => [folder.id, folder.name]));
+  const known = /* @__PURE__ */ new Map();
+  return (folderId) => {
+    let path = known.get(folderId);
+    if (path === void 0) {
+      const levels = [];
+      for (let current = folderId; current !== null; current = parents.get(current) ?? null) {
+        levels.unshift(names.get(current) ?? "");
+      }
+      known.set(folderId, path = parents.has(folderId) ? levels.join("/") : null);
+    }
+    return path;
+  };
+}
+__name(folderPaths, "folderPaths");
 var collator = new Intl.Collator(void 0, { numeric: true, sensitivity: "base" });
 
 // ../../packages/core/src/ai-description.ts
@@ -74811,8 +74832,12 @@ var NoteCatalog = class {
     const rev = this.engine.replica.rev(id2);
     const cached2 = this.cache.get(id2);
     if (cached2 && cached2.rev === rev && cached2.folderId === folderId) return cached2;
-    const doc2 = this.ops.note(id2);
-    if (!doc2) return null;
+    const info = this.engine.replica.read(id2, (doc2) => this.read(doc2, id2, rev, folderId));
+    if (!info) return null;
+    this.cache.set(id2, info);
+    return info;
+  }
+  read(doc2, id2, rev, folderId) {
     const state = readNoteState(doc2);
     const identity3 = readIdentity(doc2);
     const created = identity3.created ? Date.parse(identity3.created) : 0;
@@ -74821,7 +74846,7 @@ var NoteCatalog = class {
     const search2 = noteSearchParts(state.body, body);
     const text14 = isPluginKind(identity3.kind ?? "note") && isItem(doc2) ? itemSearchText(doc2) : search2.text;
     const picture2 = firstPicture(body);
-    const info = {
+    return {
       id: id2,
       rev,
       title: state.title,
@@ -74847,8 +74872,6 @@ var NoteCatalog = class {
       properties: propertyValuesOf(doc2),
       ...picture2 ? { picture: picture2 } : {}
     };
-    this.cache.set(id2, info);
-    return info;
   }
   /** The note as last described, without reading it again (search reads it after a refresh). */
   cached(id2) {
@@ -75887,8 +75910,9 @@ var LocalBases = class {
    * source's notes, properties, lanes, picture and name, worked out as the Mac's dialog does.
    */
   guide(source2, choice) {
-    const folders = readWorkspace(this.workspace).folders;
-    const paths = folders.map((folder) => folderPath(folders, folder.id)).filter((path) => !!path);
+    const folders = readFolders(this.workspace);
+    const pathOf3 = folderPaths(folders);
+    const paths = folders.map((folder) => pathOf3(folder.id)).filter((path) => !!path);
     return guidedFacts(this.liveFiles(), paths, this.schema(), source2, choice);
   }
   /** Every live note as a base's file. */
@@ -75897,14 +75921,14 @@ var LocalBases = class {
   }
   /** The notes as a base's files, and the base's own file (`this`). */
   files(info, thisId) {
-    const folders = readWorkspace(this.workspace).folders;
+    const pathOf3 = folderPaths(readFolders(this.workspace));
     const encoder15 = new TextEncoder();
     const asNote = /* @__PURE__ */ __name((note, path) => ({
       id: note.id,
       ...note.key ? { key: note.key } : {},
       title: note.title,
       kind: note.kind,
-      folderPath: note.folderId && folderPath(folders, note.folderId) || "",
+      folderPath: note.folderId && pathOf3(note.folderId) || "",
       path: path ?? storedNotePath(this.workspace, note.id),
       createdAt: note.createdAt,
       updatedAt: note.updatedAt,
@@ -75991,11 +76015,11 @@ var LocalBases = class {
     let baseId = null;
     let title = "Base";
     if (typeof input.target === "string") {
-      const folders = readWorkspace(this.workspace).folders;
+      const pathOf3 = folderPaths(readFolders(this.workspace));
       const bases = this.host.notes.live({ bases: true }).filter((info) => info.kind === "base").map((info) => ({
         id: info.id,
         title: info.title,
-        folder: info.folderId && folderPath(folders, info.folderId) || ""
+        folder: info.folderId && pathOf3(info.folderId) || ""
       }));
       const found2 = findEmbeddedBase(input.target, bases);
       if (!found2) return { kind: "missing", target: input.target };
@@ -76039,7 +76063,7 @@ var LocalBases = class {
   }
   /** A base as agents see it: its title, its folder, and its views by name and layout. */
   summary(info, base) {
-    const folders = readWorkspace(this.workspace).folders;
+    const folders = readFolders(this.workspace);
     return {
       id: info.id,
       title: info.title,
@@ -76115,7 +76139,8 @@ var LocalBases = class {
     const all3 = filterTree(base.filters);
     const mine = filterTree(view.filters);
     const snapshot = readWorkspace(this.workspace);
-    const folders = snapshot.folders.map((folder) => ({ id: folder.id, path: folderPath(snapshot.folders, folder.id) ?? "" })).filter((folder) => folder.path !== "").sort((a, b) => a.path.localeCompare(b.path));
+    const pathOf3 = folderPaths(snapshot.folders);
+    const folders = snapshot.folders.map((folder) => ({ id: folder.id, path: pathOf3(folder.id) ?? "" })).filter((folder) => folder.path !== "").sort((a, b) => a.path.localeCompare(b.path));
     const place = newNotePlace(snapshot, base, view, info.id);
     let board = {};
     const by = view.groupBy?.property;
@@ -76312,7 +76337,7 @@ var LocalBases = class {
    */
   createBase(input) {
     const folderId = input.folderId;
-    const path = folderId === null ? null : folderPath(readWorkspace(this.workspace).folders, folderId);
+    const path = folderId === null ? null : folderPath(readFolders(this.workspace), folderId);
     if (folderId !== null && path === null) {
       throw new LocalError(422, "folder_not_found", "No such folder");
     }
@@ -76910,13 +76935,14 @@ var LocalFolders = class {
   }
   listFolder(input, limit = MAX_LISTED) {
     const folders = this.notes.folders();
+    const pathOf3 = folderPaths(folders);
     let folder = null;
     if (input.folderId !== void 0) {
       folder = this.notes.folder(input.folderId) ?? null;
       if (!folder) throw new LocalError(404, "folder_not_found", "No such folder");
     } else if (input.path !== void 0 && input.path.trim() && input.path.trim() !== "/") {
       const wanted2 = input.path.trim().replace(/^\/+|\/+$/g, "").toLowerCase();
-      folder = folders.find((each) => (folderPath(folders, each.id) ?? "").toLowerCase() === wanted2) ?? null;
+      folder = folders.find((each) => (pathOf3(each.id) ?? "").toLowerCase() === wanted2) ?? null;
       if (!folder)
         throw new LocalError(404, "folder_not_found", `No folder \u201C${input.path.trim()}\u201D`);
     }
@@ -76939,7 +76965,7 @@ var LocalFolders = class {
       folder: folder ? {
         id: folder.id,
         name: folder.name,
-        path: folderPath(folders, folder.id) ?? folder.name,
+        path: pathOf3(folder.id) ?? folder.name,
         ...folder.keyPrefix ? { keyPrefix: folder.keyPrefix } : {},
         ...folder.keyFloor ? { keyFloor: folder.keyFloor } : {},
         ...folder.keyInherit === false ? { keyInherit: false } : {}
@@ -76947,7 +76973,7 @@ var LocalFolders = class {
       folders: children3.map((each) => ({
         id: each.id,
         name: each.name,
-        path: folderPath(folders, each.id) ?? each.name,
+        path: pathOf3(each.id) ?? each.name,
         ...each.keyPrefix ? { keyPrefix: each.keyPrefix } : {},
         ...each.keyFloor ? { keyFloor: each.keyFloor } : {},
         ...each.keyInherit === false ? { keyInherit: false } : {}
@@ -101201,6 +101227,7 @@ var EMPTY_META = {
   pendingName: null,
   sessions: {}
 };
+var KEEP_DECODED = 200;
 var NotebookReplica = class {
   constructor(snapshot, clientID, clock2, confirmDelivery = false) {
     this.clock = clock2;
@@ -101228,9 +101255,9 @@ var NotebookReplica = class {
     __name(this, "NotebookReplica");
   }
   workspace;
-  /** The notes' docs decoded so far. */
+  /** The notes' docs decoded and not let go of. */
   docs = /* @__PURE__ */ new Map();
-  /** The notes not decoded yet: their docs as stored. */
+  /** The notes not decoded: their docs as stored. */
   stored = /* @__PURE__ */ new Map();
   /** The summaries stored beside the docs not decoded yet, unchecked. */
   storedSummaries = /* @__PURE__ */ new Map();
@@ -101239,8 +101266,15 @@ var NotebookReplica = class {
   /** The client ids of notes not decoded yet, from their checked stored summaries. */
   storedClients = /* @__PURE__ */ new Map();
   /**
-   * Decoded docs unchanged since they were loaded, with the bytes they were loaded from: a summary
-   * of one that had none stored is saved beside those bytes (`summariesUnsaved`).
+   * Docs let go of (`letGo`), while something else may still hold them: the same doc is given
+   * again then, so a note never has two, and a change made to one is not lost.
+   */
+  released = /* @__PURE__ */ new Map();
+  decodes = 0;
+  /**
+   * Decoded docs unchanged since they were loaded or last saved, with their bytes: a summary of
+   * one that had none stored is saved beside those bytes (`summariesUnsaved`), and the doc can go
+   * back to them (`letGo`).
    */
   loaded = /* @__PURE__ */ new Map();
   /** Notes unchanged since loaded whose summary is to be stored at the next save. */
@@ -101322,6 +101356,10 @@ var NotebookReplica = class {
     this.currentClientID = id2;
     this.workspace.clientID = id2;
     for (const doc2 of this.docs.values()) doc2.clientID = id2;
+    for (const ref2 of this.released.values()) {
+      const doc2 = ref2.deref();
+      if (doc2) doc2.clientID = id2;
+    }
     this.update({ clientId: id2 });
   }
   update(patch) {
@@ -101342,23 +101380,52 @@ var NotebookReplica = class {
   }
   /** The note's doc, decoded from its stored bytes the first time it is asked for. */
   note(id2) {
-    return this.docs.get(id2) ?? this.decode(id2);
+    return this.docs.get(id2) ?? this.takeBack(id2) ?? this.decode(id2);
   }
-  /** How many notes are decoded: the rest are their stored bytes. */
+  /**
+   * Reads a note without keeping it decoded: `read` gets a doc of its own when this replica has
+   * none, thrown away after it. For what reads every note (a list, the word index): 50,000 decoded
+   * notes took 2 GB, more than a phone's page may have. `read` changes nothing and keeps nothing
+   * of the doc.
+   */
+  read(id2, read) {
+    const open = this.docs.get(id2);
+    if (open) return read(open);
+    const bytes2 = this.stored.get(id2);
+    if (!bytes2) return void 0;
+    const doc2 = this.decoded(bytes2);
+    try {
+      return read(doc2);
+    } finally {
+      doc2.destroy();
+    }
+  }
+  decoded(bytes2) {
+    this.decodes++;
+    const doc2 = newDoc(this.currentClientID);
+    applyKeepingId(doc2, bytes2, GIT_ORIGIN);
+    return doc2;
+  }
+  /** How many times a note was decoded from its stored bytes. */
   get decodedCount() {
+    return this.decodes;
+  }
+  /** How many notes are held decoded: the rest are their stored bytes. */
+  get heldCount() {
     return this.docs.size;
   }
   /**
    * What a sync reads of the note without its doc: from its doc when decoded, from its stored
-   * summary when that matches its stored bytes, else from its doc, decoded for it now.
+   * summary when that matches its stored bytes, else from its doc, decoded for it now (and stored
+   * at the next save).
    */
   summary(id2) {
     const known = this.summaries.get(id2) ?? this.checkedSummary(id2);
     if (known) return known;
-    const doc2 = this.note(id2);
-    if (!doc2) return void 0;
-    const read = summarise3(doc2);
+    const read = this.read(id2, summarise3);
+    if (!read) return void 0;
     this.summaries.set(id2, read);
+    if (this.stored.has(id2)) this.summariesUnsaved.add(id2);
     return read;
   }
   /**
@@ -101394,11 +101461,8 @@ var NotebookReplica = class {
   decode(id2) {
     const bytes2 = this.stored.get(id2);
     if (!bytes2) return void 0;
-    const doc2 = newDoc(this.currentClientID);
-    applyKeepingId(doc2, bytes2, GIT_ORIGIN);
-    this.stored.delete(id2);
-    this.storedClients.delete(id2);
-    this.docs.set(id2, doc2);
+    const doc2 = this.decoded(bytes2);
+    this.hold(id2, doc2);
     const stored3 = this.storedSummaries.get(id2);
     this.storedSummaries.delete(id2);
     if (!this.summaries.has(id2)) {
@@ -101406,12 +101470,47 @@ var NotebookReplica = class {
       if (matching) {
         this.summaries.set(id2, matching);
       } else {
-        this.loaded.set(id2, bytes2);
         this.summariesUnsaved.add(id2);
       }
     }
     this.watch(doc2, id2);
     return doc2;
+  }
+  /** Keeps `doc` as the note's, with the bytes it was, until it changes. */
+  hold(id2, doc2) {
+    const bytes2 = this.stored.get(id2);
+    if (bytes2) this.loaded.set(id2, bytes2);
+    this.stored.delete(id2);
+    this.storedClients.delete(id2);
+    this.released.delete(id2);
+    this.docs.set(id2, doc2);
+  }
+  /** The doc this replica let go of, while something else still holds it. */
+  takeBack(id2) {
+    const doc2 = this.released.get(id2)?.deref();
+    if (doc2) this.hold(id2, doc2);
+    else this.released.delete(id2);
+    return doc2;
+  }
+  /**
+   * Puts saved notes back to their bytes, oldest first, down to the last few used. One changed
+   * since, or with content or deletions Yjs holds back (which no update tells of), stays.
+   */
+  letGo() {
+    let spare = this.docs.size - KEEP_DECODED;
+    if (spare <= 0) return;
+    for (const [id2, doc2] of this.docs) {
+      if (spare <= 0) return;
+      const bytes2 = this.loaded.get(id2);
+      const summary = this.summaries.get(id2);
+      if (!bytes2 || !summary || this.summariesUnsaved.has(id2) || hasPending(doc2)) continue;
+      this.docs.delete(id2);
+      this.loaded.delete(id2);
+      this.stored.set(id2, bytes2);
+      this.summaries.set(id2, { ...summary, pending: false });
+      this.released.set(id2, new WeakRef(doc2));
+      spare--;
+    }
   }
   /** The doc of a note, made empty when this device has none yet. */
   ensureNote(id2) {
@@ -101449,8 +101548,9 @@ var NotebookReplica = class {
   /** Forgets a note (Delete for good, A828): its doc, its marks, its file. */
   dropNote(id2) {
     if (!this.has(id2)) return;
-    this.docs.get(id2)?.destroy();
+    (this.docs.get(id2) ?? this.released.get(id2)?.deref())?.destroy();
     this.docs.delete(id2);
+    this.released.delete(id2);
     this.forgetStored(id2);
     this.notesUpdates++;
     this.unsaved.set(id2, null);
@@ -101587,15 +101687,15 @@ var NotebookReplica = class {
       }
       const bytes2 = encodeStateAsUpdate(doc2);
       notes.set(id2, bytes2);
+      this.loaded.set(id2, bytes2);
       summaries.set(id2, storedSummary(this.summaryToStore(id2, doc2), bytes2));
     }
     for (const id2 of this.summariesUnsaved) {
-      const bytes2 = this.loaded.get(id2);
+      if (summaries.has(id2)) continue;
       const doc2 = this.docs.get(id2);
-      if (bytes2 && doc2 && !summaries.has(id2)) {
-        summaries.set(id2, storedSummary(this.summaryToStore(id2, doc2), bytes2));
-      }
-      this.loaded.delete(id2);
+      const bytes2 = doc2 ? this.loaded.get(id2) : this.stored.get(id2);
+      const summary = doc2 ? this.summaryToStore(id2, doc2) : this.summaries.get(id2);
+      if (bytes2 && summary) summaries.set(id2, storedSummary(summary, bytes2));
     }
     const workspace = this.workspaceUnsaved ? encodeStateAsUpdate(this.workspace) : null;
     this.unsaved.clear();
@@ -101604,6 +101704,7 @@ var NotebookReplica = class {
     this.metaUnsaved = false;
     this.meta = { ...this.state, revs: Object.fromEntries(this.revs) };
     await storage.save({ workspace, notes, meta: this.meta, summaries });
+    this.letGo();
   }
   /**
    * A decoded doc's summary to store: whether Yjs holds content back is read now, as content held
@@ -101635,6 +101736,7 @@ var NotebookReplica = class {
         }
         return;
       }
+      if (this.released.get(id2)?.deref() === doc2) this.hold(id2, doc2);
       this.unsaved.set(id2, doc2);
       this.summaries.delete(id2);
       this.loaded.delete(id2);
@@ -106979,9 +107081,9 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "035912bc (23 Dec 2026)" ? "035912bc (23 Dec 2026)" : "development";
+var relayVersion = "c32d5cc9 (23 Dec 2026)" ? "c32d5cc9 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:6362985981f67c1990289f9c14379bd31c47f82d5fec52687c108748bf7875d0".startsWith("penmoss-app:") ? "penmoss-app:6362985981f67c1990289f9c14379bd31c47f82d5fec52687c108748bf7875d0".slice("penmoss-app:".length) : null;
+var appBuild = "penmoss-app:2b8dd5d34901add1ef66f9c323d3340f68a1f3d3a1a563e74af4a256f85158c7".startsWith("penmoss-app:") ? "penmoss-app:2b8dd5d34901add1ef66f9c323d3340f68a1f3d3a1a563e74af4a256f85158c7".slice("penmoss-app:".length) : null;
 var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2357") ? "0.2.1-alpha.2357" : "0.0.0";
 
 // src/pages.ts
