@@ -63338,7 +63338,7 @@ var BM25_B = 0.75;
 
 // ../../packages/core/src/fold.ts
 function foldText(text14) {
-  return text14.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  return text14.normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').toLowerCase();
 }
 __name(foldText, "foldText");
 
@@ -64003,7 +64003,7 @@ function tokenize2(text14) {
       try {
         new RegExp(source2, flags2);
       } catch {
-        throw new ParseProblem("This regular expression isn't valid.", { start, end: at });
+        throw new ParseProblem("This regular expression isn\u2019t valid.", { start, end: at });
       }
       tokens.push({ kind: "regexp", source: source2, flags: flags2, start, end: at });
       continue;
@@ -64028,7 +64028,7 @@ function tokenize2(text14) {
       tokens.push({ kind: "punct", value: char, start, end: at });
       continue;
     }
-    throw new ParseProblem(`\u201C${char}\u201D can't be used here.`, { start, end: at + 1 });
+    throw new ParseProblem(`\u201C${char}\u201D can\u2019t be used here.`, { start, end: at + 1 });
   }
   tokens.push({ kind: "end", start: text14.length, end: text14.length });
   return tokens;
@@ -64222,7 +64222,7 @@ var Parser2 = class {
       const close3 = this.expect("}", "a closing }");
       return { type: "object", entries: entries2, start: token2.start, end: close3.end };
     }
-    throw new ParseProblem(`\u201C${token2.value}\u201D can't start an expression here.`, token2);
+    throw new ParseProblem(`\u201C${token2.value}\u201D can\u2019t start an expression here.`, token2);
   }
 };
 var CACHE_MAX = 2e3;
@@ -65084,7 +65084,7 @@ function toRegExp(inv, value2, i) {
   try {
     return new RegExp(value2.source, value2.flags);
   } catch {
-    return inv.fail(`/${value2.source}/ isn't a regular expression that can be read.`, i);
+    return inv.fail(`/${value2.source}/ isn\u2019t a regular expression that can be read.`, i);
   }
 }
 __name(toRegExp, "toRegExp");
@@ -65377,13 +65377,13 @@ var GLOBALS = {
     const value2 = want(inv, 0, ["string", "number", "date"]);
     if (typeof value2 === "number") return date(value2);
     if (typeof value2 !== "string") return value2;
-    return parseDateText(value2) ?? inv.fail(`\u201C${value2}\u201D isn't a date. Write it as YYYY-MM-DD HH:mm:ss.`, 0);
+    return parseDateText(value2) ?? inv.fail(`\u201C${value2}\u201D isn\u2019t a date. Write it as YYYY-MM-DD HH:mm:ss.`, 0);
   }, "date"),
   duration: /* @__PURE__ */ __name((inv) => {
     arity(inv, 1);
     const value2 = want(inv, 0, ["string", "duration"]);
     if (typeof value2 !== "string") return value2;
-    return parseDuration(value2) ?? inv.fail(`\u201C${value2}\u201D isn't a duration, such as "1d" or "2 hours".`, 0);
+    return parseDuration(value2) ?? inv.fail(`\u201C${value2}\u201D isn\u2019t a duration, such as "1d" or "2 hours".`, 0);
   }, "duration"),
   file: /* @__PURE__ */ __name((inv) => {
     arity(inv, 1);
@@ -65446,13 +65446,13 @@ var GLOBALS = {
       case "string": {
         const trimmed = value2.trim();
         const n = Number(trimmed);
-        if (trimmed === "" || Number.isNaN(n)) inv.fail(`\u201C${value2}\u201D isn't a number.`, 0);
+        if (trimmed === "" || Number.isNaN(n)) inv.fail(`\u201C${value2}\u201D isn\u2019t a number.`, 0);
         return n;
       }
       case "null":
         return null;
       default:
-        return inv.fail(`number() can't make a number from ${TYPE_WORDS[typeOf(value2)]}.`, 0);
+        return inv.fail(`number() can\u2019t make a number from ${TYPE_WORDS[typeOf(value2)]}.`, 0);
     }
   }, "number"),
   random: /* @__PURE__ */ __name((inv) => (arity(inv, 0), Math.random()), "random")
@@ -65649,7 +65649,7 @@ var Evaluator = class _Evaluator {
       this.fail(cached2.error.message, at);
     }
     const formulas = this.ctx.formulas ?? {};
-    if (!Object.hasOwn(formulas, name)) this.fail(`There's no formula called \u201C${name}\u201D.`, at);
+    if (!Object.hasOwn(formulas, name)) this.fail(`There\u2019s no formula called \u201C${name}\u201D.`, at);
     if (this.stack.includes(name)) {
       this.fail(
         `Circular formula: ${[...this.stack.slice(this.stack.indexOf(name)), name].join(" \u2192 ")}.`,
@@ -65748,7 +65748,7 @@ var Evaluator = class _Evaluator {
       return key >= 0 && key < items.length ? items[key] : null;
     }
     if (typeof key === "string") return this.field(object4, key, node2);
-    return this.fail(`${capital(word(object4))} can't be read by ${word(key)}.`, node2.index);
+    return this.fail(`${capital(word(object4))} can\u2019t be read by ${word(key)}.`, node2.index);
   }
   call(node2, vars2) {
     const callee = node2.callee;
@@ -65770,7 +65770,7 @@ var Evaluator = class _Evaluator {
     if (callee.type === "name") {
       if (callee.name === "if") return this.ifCall(node2, vars2);
       const global2 = own7(GLOBALS, callee.name);
-      if (!global2) this.fail(`There's no function called \u201C${callee.name}\u201D.`, callee);
+      if (!global2) this.fail(`There\u2019s no function called \u201C${callee.name}\u201D.`, callee);
       return global2(invocation(callee.name));
     }
     if (callee.type !== "member") return this.fail("Only a function can be called.", callee);
@@ -65803,7 +65803,7 @@ var Evaluator = class _Evaluator {
       const d = value2;
       return duration(-d.months, -d.ms);
     }
-    return this.fail(`${capital(word(value2))} can't be negative.`, node2);
+    return this.fail(`${capital(word(value2))} can\u2019t be negative.`, node2);
   }
   binary(node2, vars2) {
     const { operator } = node2;
@@ -65871,7 +65871,7 @@ var Evaluator = class _Evaluator {
       if (by && (operator === "+" || operator === "-"))
         return addDuration(d, by, operator === "+" ? 1 : -1);
       if (rt === "string" && operator === "-") {
-        this.fail(`\u201C${right}\u201D isn't a duration, such as "1d" or "2 hours".`, at);
+        this.fail(`\u201C${right}\u201D isn\u2019t a duration, such as "1d" or "2 hours".`, at);
       }
     }
     if (lt === "duration" && rt === "date" && operator === "+") {
@@ -65886,7 +65886,7 @@ var Evaluator = class _Evaluator {
       }
       if (rt === "number" && (operator === "*" || operator === "/")) {
         const n = right;
-        if (operator === "/" && n === 0) this.fail("A duration can't be divided by 0.", at);
+        if (operator === "/" && n === 0) this.fail("A duration can\u2019t be divided by 0.", at);
         const scale = operator === "*" ? n : 1 / n;
         return duration(Math.round(d.months * scale), Math.round(d.ms * scale));
       }
@@ -65905,7 +65905,7 @@ var Evaluator = class _Evaluator {
       "%": "divided by"
     }[operator];
     const [first2, second] = operator === "-" ? [right, left] : [left, right];
-    return this.fail(`${capital(word(first2))} can't be ${verb} ${word(second)}.`, at);
+    return this.fail(`${capital(word(first2))} can\u2019t be ${verb} ${word(second)}.`, at);
   }
 };
 function capital(text14) {
@@ -66041,7 +66041,7 @@ function summarise(name, values, own8, context2 = {}) {
   if (builtIn) return { ok: true, value: builtInSummary(builtIn, values) };
   return {
     ok: false,
-    error: { message: `There's no summary called \u201C${name}\u201D.`, start: 0, end: name.length }
+    error: { message: `There\u2019s no summary called \u201C${name}\u201D.`, start: 0, end: name.length }
   };
 }
 __name(summarise, "summarise");
@@ -99602,7 +99602,7 @@ var GitHubBrowse = class {
         status: 0,
         error: {
           reason: "offline",
-          message: "Can't reach GitHub. Check the connection, or type an address."
+          message: "Can\u2019t reach GitHub. Check the connection, or type an address."
         }
       };
     }
@@ -107119,10 +107119,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "37d685cf (23 Dec 2026)" ? "37d685cf (23 Dec 2026)" : "development";
+var relayVersion = "16808f15 (23 Dec 2026)" ? "16808f15 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:c3444b2fd67c77a0c65f523530e70e9f917c57939778f7a7874344747af5947e".startsWith("penmoss-app:") ? "penmoss-app:c3444b2fd67c77a0c65f523530e70e9f917c57939778f7a7874344747af5947e".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2369") ? "0.2.1-alpha.2369" : "0.0.0";
+var appBuild = "penmoss-app:53803559a224ed23854a778589c3cbb092932dc354725ced39e44ad056e76ce5".startsWith("penmoss-app:") ? "penmoss-app:53803559a224ed23854a778589c3cbb092932dc354725ced39e44ad056e76ce5".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2371") ? "0.2.1-alpha.2371" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(

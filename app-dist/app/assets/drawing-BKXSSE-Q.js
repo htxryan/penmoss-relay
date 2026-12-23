@@ -1,1 +1,0 @@
-var e=`Excalidraw Diagram`;function t(e){return`This drawing's file isn't on this ${e} yet`}var n=`The drawing editor couldn't be loaded`;export{n,t as r,e as t};
