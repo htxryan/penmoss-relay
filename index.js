@@ -63098,6 +63098,14 @@ function parseQuery(input, options = {}) {
   return { clauses: clauses.slice(0, MAX_CLAUSES) };
 }
 __name(parseQuery, "parseQuery");
+function searchTyped(input, search2) {
+  const query = parseQuery(input, { prefixLast: true });
+  const found2 = search2(query);
+  const last4 = query.clauses.at(-1);
+  const begun = found2.length === 0 && query.clauses.some((clause) => clause !== last4 && !clause.negated) && /(^|\s)\S$/u.test(input) && last4?.kind === "term" && !last4.prefix;
+  return begun ? search2({ clauses: query.clauses.slice(0, -1) }) : found2;
+}
+__name(searchTyped, "searchTyped");
 function queryMatcher(query, column) {
   const exact = /* @__PURE__ */ new Set();
   const prefixes = [];
@@ -80221,10 +80229,15 @@ ${note.text}` : note.text,
     }
     const aliased = new Set(byAlias.map((result2) => result2.id));
     const withAliases = /* @__PURE__ */ __name((results2) => [...byAlias, ...results2.filter((result2) => !aliased.has(result2.id))].slice(0, limit), "withAliases");
-    const words = /* @__PURE__ */ __name((depth) => mode === "semantic" ? [] : this.index.search(parseQuery(query), {
-      limit: depth,
-      filter: /* @__PURE__ */ __name((doc2) => accepts(doc2.id, doc2.tags, doc2.updatedAt), "filter")
-    }), "words");
+    const words = /* @__PURE__ */ __name((depth) => {
+      if (mode === "semantic") return [];
+      const read = /* @__PURE__ */ __name((asked) => this.index.search(asked, {
+        limit: depth,
+        infix: input.typing === true,
+        filter: /* @__PURE__ */ __name((doc2) => accepts(doc2.id, doc2.tags, doc2.updatedAt), "filter")
+      }), "read");
+      return input.typing ? searchTyped(query, read) : read(parseQuery(query));
+    }, "words");
     const wordResult = /* @__PURE__ */ __name((hit) => {
       const cached2 = this.notes.cached(hit.id);
       return {
@@ -107232,10 +107245,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "8e4cc23f (23 Dec 2026)" ? "8e4cc23f (23 Dec 2026)" : "development";
+var relayVersion = "506095de (23 Dec 2026)" ? "506095de (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:0dc98c9e3599a278d79f113872f0c55ed852fd91973da1d42fb1a8618de00789".startsWith("penmoss-app:") ? "penmoss-app:0dc98c9e3599a278d79f113872f0c55ed852fd91973da1d42fb1a8618de00789".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2374") ? "0.2.1-alpha.2374" : "0.0.0";
+var appBuild = "penmoss-app:2b236e0d4f4eaf1b8c029590bfaa47eae383ae0a5c075e8069c6c55218db3e28".startsWith("penmoss-app:") ? "penmoss-app:2b236e0d4f4eaf1b8c029590bfaa47eae383ae0a5c075e8069c6c55218db3e28".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2377") ? "0.2.1-alpha.2377" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(

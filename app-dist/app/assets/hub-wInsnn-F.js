@@ -1,1 +1,0 @@
-import{h as e,m as t}from"./app-bridge-RmilJWdX.js";function n(e,t,...n){let r=n[0],i=r?{...r,type:t}:{type:t};return e.sendMessage.bind(e)(i)}var r=null;function i(){return r??=e(t),r}export{n,i as t};
