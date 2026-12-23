@@ -62490,6 +62490,20 @@ function linkLabel(ref2, title) {
   return ref2.heading ? `${name} \u203A ${ref2.heading}` : name;
 }
 __name(linkLabel, "linkLabel");
+function outsideLinks(text14, links) {
+  let out = text14;
+  let from4 = 0;
+  for (const link2 of links) {
+    if (link2.embed) continue;
+    const label = linkLabel(link2, null);
+    const at = label ? out.indexOf(label, from4) : -1;
+    if (at === -1) continue;
+    from4 = at + label.length;
+    out = out.slice(0, at) + "\uFFFC".repeat(label.length) + out.slice(from4);
+  }
+  return out;
+}
+__name(outsideLinks, "outsideLinks");
 function headingsOf(doc2) {
   const out = [];
   for (const node2 of doc2.content ?? []) {
@@ -62657,6 +62671,71 @@ function linkRanges(markdown) {
   return out;
 }
 __name(linkRanges, "linkRanges");
+
+// ../../packages/core/src/search/note-text.ts
+var MAX_NOTE_TEXT_BYTES = 256 * 1024;
+var encoder = new TextEncoder();
+var MAX_NOTE_HEADINGS_BYTES = 64 * 1024;
+function leafWords(node2) {
+  const text14 = /* @__PURE__ */ __name((name) => {
+    const value2 = node2.attrs?.[name];
+    return typeof value2 === "string" ? value2 : "";
+  }, "text");
+  switch (node2.type) {
+    case "wikilink":
+      return linkLabel(linkRefOf(node2.attrs), null);
+    case "inlineMath":
+      return text14("latex");
+    case "attachment":
+      return text14("name");
+    case "hardBreak":
+      return " ";
+    default:
+      return "";
+  }
+}
+__name(leafWords, "leafWords");
+function eachLine(node2, line) {
+  let own8 = "";
+  for (const child2 of node2.content ?? []) {
+    if (typeof child2.text === "string") own8 += child2.text;
+    else if (child2.content?.length) {
+      if (!eachLine(child2, line)) return false;
+    } else own8 += leafWords(child2);
+  }
+  return own8.trim() === "" || line(own8, node2) !== false;
+}
+__name(eachLine, "eachLine");
+function noteText(body) {
+  const lines = [];
+  eachLine(body, (text14) => {
+    lines.push(text14);
+  });
+  return lines.join("\n");
+}
+__name(noteText, "noteText");
+var EXCERPT_LENGTH = 200;
+var noteExcerpt = /* @__PURE__ */ __name((text14) => text14.replace(/\s+/g, " ").trim().slice(0, EXCERPT_LENGTH), "noteExcerpt");
+var DRAWN_CODE = { base: "Base", mermaid: "Diagram" };
+function bodyExcerpt(body) {
+  let excerpt = "";
+  let drawn = "";
+  eachLine(body, (text14, block) => {
+    if (block.type === "rawMarkdown" || block.type === "commentBlock") return true;
+    if (block.type === "codeBlock") {
+      const language = block.attrs?.["language"];
+      const name = typeof language === "string" ? DRAWN_CODE[language.trim().toLowerCase()] : void 0;
+      if (name !== void 0) {
+        drawn ||= name;
+        return true;
+      }
+    }
+    excerpt = noteExcerpt(`${excerpt} ${text14}`);
+    return excerpt.length < EXCERPT_LENGTH;
+  });
+  return excerpt || drawn;
+}
+__name(bodyExcerpt, "bodyExcerpt");
 
 // ../../node_modules/.pnpm/stemmer@2.0.1/node_modules/stemmer/index.js
 var step2list = {
@@ -63201,13 +63280,6 @@ var FTS_WEIGHTS = {
 };
 var BM25_K1 = 1.2;
 var BM25_B = 0.75;
-
-// ../../packages/core/src/search/note-text.ts
-var MAX_NOTE_TEXT_BYTES = 256 * 1024;
-var encoder = new TextEncoder();
-var MAX_NOTE_HEADINGS_BYTES = 64 * 1024;
-var EXCERPT_LENGTH = 200;
-var noteExcerpt = /* @__PURE__ */ __name((text14) => text14.replace(/\s+/g, " ").trim().slice(0, EXCERPT_LENGTH), "noteExcerpt");
 
 // ../../packages/core/src/fold.ts
 function foldText(text14) {
@@ -71109,7 +71181,12 @@ function mirrorMarkdown(state, noteId, changedAt, target) {
 }
 __name(mirrorMarkdown, "mirrorMarkdown");
 function noteSearchParts(body, json2 = body.toJSON()) {
-  return { text: blockText2(body), headings: noteHeadings(json2), sections: noteSections(json2) };
+  return {
+    text: noteText(json2),
+    excerpt: bodyExcerpt(json2),
+    headings: noteHeadings(json2),
+    sections: noteSections(json2)
+  };
 }
 __name(noteSearchParts, "noteSearchParts");
 function versionMarkdown(doc2) {
@@ -71233,18 +71310,6 @@ function emptyDoc() {
   return schema.node("doc", null, [schema.node("paragraph")]);
 }
 __name(emptyDoc, "emptyDoc");
-function blockText2(doc2) {
-  const lines = [];
-  doc2.descendants((node2) => {
-    if (node2.isTextblock) {
-      lines.push(node2.textContent);
-      return false;
-    }
-    return true;
-  });
-  return lines.filter(Boolean).join("\n");
-}
-__name(blockText2, "blockText");
 
 // ../../packages/model/src/description.ts
 var META_DESCRIPTION_OF = "descriptionOf";
@@ -72527,13 +72592,13 @@ function locateThreads(doc2, threads) {
     const place = /* @__PURE__ */ __name((span3, path) => {
       const now2 = contextAt(text14, blocks2, span3, path);
       const index3 = now2.block.ordinal - 1;
-      const blockText3 = blocks2[index3]?.text ?? "";
+      const blockText2 = blocks2[index3]?.text ?? "";
       const at = text14.text.slice(span3.start, span3.end);
       return {
         text: at,
-        matches: point3 ? thread.quote === "" || blockText3.includes(thread.quote) : sameText(at, thread.quote),
+        matches: point3 ? thread.quote === "" || blockText2.includes(thread.quote) : sameText(at, thread.quote),
         headings: now2.headings,
-        block: index3 >= 0 ? { ordinal: now2.block.ordinal, text: clip(blockText3, PARAGRAPH_CHARS) } : null
+        block: index3 >= 0 ? { ordinal: now2.block.ordinal, text: clip(blockText2, PARAGRAPH_CHARS) } : null
       };
     }, "place");
     if (!resolved.orphaned) {
@@ -72620,6 +72685,7 @@ function createNoteThread(doc2, thread, origin = null) {
 }
 __name(createNoteThread, "createNoteThread");
 function isNoteThread(thread) {
+  if (thread.scope === "item") return false;
   return thread.scope === "note" || thread.quote === "" && thread.anchor?.to == null;
 }
 __name(isNoteThread, "isNoteThread");
@@ -72795,17 +72861,21 @@ function createYjs14Replica(doc2 = new Doc()) {
     picture: /* @__PURE__ */ __name(() => firstPicture(bodyJson(doc2)), "picture"),
     extras: /* @__PURE__ */ __name(() => {
       const body = bodyJson(doc2);
-      return { tasks: extractTasks(body), attachments: extractAttachments(body) };
+      return bodyExtras(body);
     }, "extras"),
-    plainText() {
-      const lines = [];
-      collectLines(bodyDeltaJson(doc2), lines);
-      return lines.join("\n");
-    },
+    plainText: /* @__PURE__ */ __name(() => noteText(bodyJson(doc2)), "plainText"),
     destroy: /* @__PURE__ */ __name(() => doc2.destroy(), "destroy")
   };
 }
 __name(createYjs14Replica, "createYjs14Replica");
+function bodyExtras(body) {
+  return {
+    tasks: extractTasks(body),
+    attachments: extractAttachments(body),
+    excerpt: bodyExcerpt(body)
+  };
+}
+__name(bodyExtras, "bodyExtras");
 function bodyJson(doc2) {
   return deltaToJson(bodyDeltaJson(doc2), "doc");
 }
@@ -72827,18 +72897,6 @@ function deltaToJson(node2, type) {
   return { type, attrs, content: content3 };
 }
 __name(deltaToJson, "deltaToJson");
-function collectLines(node2, lines) {
-  let line = null;
-  for (const op of node2.children ?? []) {
-    if (typeof op.insert === "string") {
-      line = (line ?? "") + op.insert;
-    } else if (Array.isArray(op.insert)) {
-      for (const child2 of op.insert) collectLines(child2, lines);
-    }
-  }
-  if (line !== null) lines.push(line);
-}
-__name(collectLines, "collectLines");
 
 // ../../packages/model/src/history.ts
 function bodyDiff(from4, to) {
@@ -74222,10 +74280,13 @@ function fileJournalNote(doc2, id2, kind, period, salt) {
     let parentId = null;
     for (let depth = 1; depth <= levels.length; depth++) {
       const folderId = journalFolderId(levels.slice(0, depth).join("/"), salt);
-      if (!readWorkspace(doc2).folders.some((folder) => folder.id === folderId)) {
-        createFolder(doc2, { id: folderId, name: levels[depth - 1], parentId });
-      }
-      parentId = folderId;
+      const name = levels[depth - 1];
+      const { folders } = readWorkspace(doc2);
+      const own8 = folders.find((folder) => folder.id === folderId) ?? folders.find(
+        (folder) => folder.parentId === parentId && folder.name.trim().toLowerCase() === name.toLowerCase()
+      );
+      if (!own8) createFolder(doc2, { id: folderId, name, parentId });
+      parentId = own8?.id ?? folderId;
     }
     registerNote(doc2, { id: id2, folderId: parentId });
   });
@@ -74683,6 +74744,7 @@ var NoteCatalog = class {
     const dirtyAt = this.engine.replica.state.dirty[id2] ?? 0;
     const body = state.body.toJSON();
     const search2 = noteSearchParts(state.body, body);
+    const text14 = isPluginKind(identity3.kind ?? "note") && isItem(doc2) ? itemSearchText(doc2) : search2.text;
     const picture2 = firstPicture(body);
     const info = {
       id: id2,
@@ -74697,8 +74759,8 @@ var NoteCatalog = class {
       tags: state.tags,
       description: state.description ?? null,
       agentDescription: state.description && readDescriptionOf(doc2) !== null && needsDescription(doc2) ? null : state.description ?? null,
-      // A plugin's item is found by its files' words (PEN-296 T5).
-      text: isPluginKind(identity3.kind ?? "note") && isItem(doc2) ? itemSearchText(doc2) : search2.text,
+      text: text14,
+      excerpt: search2.excerpt || noteExcerpt(text14),
       headings: search2.headings,
       sections: search2.sections,
       deleted: isDeleted(doc2),
@@ -74948,7 +75010,7 @@ var NoteCatalog = class {
       title: note.title,
       tags: note.tags,
       description: note.agentDescription,
-      excerpt: noteExcerpt(note.text),
+      excerpt: note.excerpt,
       updatedAt: note.updatedAt
     };
   }
@@ -77413,7 +77475,7 @@ var LocalNoteReader = class {
         title: note.title,
         kind: note.kind,
         period: note.period,
-        excerpt: noteExcerpt(note.text),
+        excerpt: note.excerpt,
         createdAt: note.createdAt,
         updatedAt: note.updatedAt,
         seq: note.rev,
@@ -78899,6 +78961,22 @@ function aliasHit(aliases, query) {
 __name(aliasHit, "aliasHit");
 var aliasSnippet = /* @__PURE__ */ __name((alias) => `Also Called ${alias}`, "aliasSnippet");
 
+// ../../packages/core/src/whole-word.ts
+var escapeRegExp = /* @__PURE__ */ __name((text14) => text14.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "escapeRegExp");
+var WORD_CHAR = /[\p{L}\p{N}]/u;
+function asWholeWord(source2) {
+  return `(?<![\\p{L}\\p{N}_])(?:${source2})(?![\\p{L}\\p{N}_])`;
+}
+__name(asWholeWord, "asWholeWord");
+function mentionPattern(names, flags2 = "giu") {
+  const wanted2 = [
+    ...new Set(names.map((name) => name.trim()).filter((name) => WORD_CHAR.test(name)))
+  ].sort((a, b) => b.length - a.length);
+  if (wanted2.length === 0) return null;
+  return new RegExp(asWholeWord(wanted2.map(escapeRegExp).join("|")), flags2);
+}
+__name(mentionPattern, "mentionPattern");
+
 // ../../node_modules/.pnpm/minisearch@7.2.0/node_modules/minisearch/dist/es/SearchableMap.js
 var ENTRIES = "ENTRIES";
 var KEYS = "KEYS";
@@ -79381,7 +79459,7 @@ var last2 = /* @__PURE__ */ __name((array) => {
 }, "last");
 
 // ../../packages/model/src/local-index.ts
-var LOCAL_INDEX_FORMAT = 3;
+var LOCAL_INDEX_FORMAT = 4;
 var MIN_INFIX_LENGTH = 3;
 var MAX_INFIX_WORDS = 24;
 var DEFAULT_SLICE = 200;
@@ -79892,7 +79970,7 @@ ${note.text}` : note.text,
     if (!query) {
       const results2 = this.notes.live().filter((note) => accepts(note.id, note.tags, note.updatedAt)).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1)).slice(0, limit).map((note) => {
         const line = operatorSnippet(parsed.operators, target(note), { matchCase });
-        return brief(note, line ?? note.text.replace(/\s+/g, " ").trim().slice(0, 200));
+        return brief(note, line ?? note.excerpt);
       });
       return { mode: "full-text", results: results2, ...problem2 };
     }
@@ -80065,11 +80143,17 @@ ${note.text}` : note.text,
     const names = [target.title, ...aliasesOf(target.properties)].map((name) => name.replace(/["*]/g, " ").trim()).filter(Boolean);
     if (names.length > 0) this.refresh();
     const found2 = /* @__PURE__ */ new Set();
+    const says = /* @__PURE__ */ __name((other, words) => {
+      const note = this.notes.cached(other);
+      const pattern = mentionPattern([words], "iu");
+      if (!note || !pattern || !pattern.test(note.text)) return true;
+      return pattern.test(outsideLinks(note.text, note.links));
+    }, "says");
     for (const words of names) {
       if (unlinked.length >= 20) break;
       for (const hit of this.index.search(parseQuery(`"${words}"`), {
         limit: 20,
-        filter: /* @__PURE__ */ __name((doc2) => doc2.id !== id2 && !linkers.has(doc2.id) && !found2.has(doc2.id), "filter")
+        filter: /* @__PURE__ */ __name((doc2) => doc2.id !== id2 && !linkers.has(doc2.id) && !found2.has(doc2.id) && says(doc2.id, words), "filter")
       })) {
         if (unlinked.length >= 20) break;
         found2.add(hit.id);
@@ -81155,7 +81239,7 @@ __name(obsidianBundle, "obsidianBundle");
 
 // ../../packages/model/src/record-types.ts
 var VALUES_VERSION = 4;
-var LINKS_VERSION = 4;
+var LINKS_VERSION = 5;
 function linksField(links, picture2, keyRefs, extras) {
   if (links === void 0) return {};
   return {
@@ -81164,7 +81248,8 @@ function linksField(links, picture2, keyRefs, extras) {
     linksVersion: LINKS_VERSION,
     ...picture2 !== void 0 ? { picture: picture2 } : {},
     ...extras?.tasks.length ? { tasks: extras.tasks } : {},
-    ...extras?.attachments.length ? { attachments: extras.attachments } : {}
+    ...extras?.attachments.length ? { attachments: extras.attachments } : {},
+    ...extras ? { excerpt: extras.excerpt } : {}
   };
 }
 __name(linksField, "linksField");
@@ -81190,10 +81275,6 @@ function createdOf(doc2) {
   return Number.isFinite(at) ? at : void 0;
 }
 __name(createdOf, "createdOf");
-function bodyExtras(body) {
-  return { tasks: extractTasks(body), attachments: extractAttachments(body) };
-}
-__name(bodyExtras, "bodyExtras");
 function newRev() {
   return crypto.randomUUID();
 }
@@ -81212,7 +81293,7 @@ function recordFromDoc(noteId, doc2, fields) {
     engine: replica.engine,
     update: replica.encodeStateAsUpdate(),
     stateVector: replica.encodeStateVector(),
-    text: isItem(doc2) ? itemSearchText(doc2) : replica.plainText(),
+    text: isItem(doc2) ? itemSearchText(doc2) : noteText(body),
     title: readTitle(doc2),
     ...linksField(extractLinks(body), firstPicture(body), extractKeyRefs(body), bodyExtras(body)),
     tags: noteTags(doc2),
@@ -100786,24 +100867,36 @@ var Build = class {
 };
 
 // ../../packages/git-notebook/src/summaries.ts
-var SUMMARY_VERSION = 4;
+var SUMMARY_VERSION = 5;
+var MAX_UNRESOLVED = 200;
+var MAX_UNRESOLVED_LENGTH = 300;
 var KINDS2 = ["note", "daily", "weekly", "base"];
 var isKind = /* @__PURE__ */ __name((kind) => KINDS2.includes(kind) || isPluginKind(kind), "isKind");
 function readLinkTargets(doc2) {
-  const out = /* @__PURE__ */ new Set();
+  const ids = /* @__PURE__ */ new Set();
+  const titles = /* @__PURE__ */ new Map();
   const walk = /* @__PURE__ */ __name((node2) => {
     for (const child2 of node2.toArray()) {
       if (!(child2 instanceof YNode)) continue;
       if (child2.name === "wikilink" || child2.name === "embed") {
         const id2 = child2.getAttr("noteId");
-        if (typeof id2 === "string" && id2) out.add(id2);
+        if (typeof id2 === "string" && id2) {
+          ids.add(id2);
+          continue;
+        }
+        const target = child2.getAttr("target");
+        const title = typeof target === "string" ? target.trim() : "";
+        const key = title.toLowerCase();
+        if (title && title.length <= MAX_UNRESOLVED_LENGTH && titles.size < MAX_UNRESOLVED && !titles.has(key)) {
+          titles.set(key, title);
+        }
       } else {
         walk(child2);
       }
     }
   }, "walk");
   walk(doc2.get(NOTE_ROOT));
-  return out;
+  return { links: [...ids].sort(), unresolved: [...titles.values()] };
 }
 __name(readLinkTargets, "readLinkTargets");
 function clientsOf(update) {
@@ -100822,7 +100915,7 @@ function summarise3(doc2) {
     kind: identity3.kind ?? "note",
     ext: itemExt(doc2),
     period: identity3.period ?? null,
-    links: [...readLinkTargets(doc2)].sort(),
+    ...readLinkTargets(doc2),
     pending: hasPendingStructs(doc2)
   };
 }
@@ -100846,6 +100939,7 @@ function storedSummary(summary, stored3) {
     ext: summary.ext,
     period: summary.period,
     links: summary.links,
+    unresolved: summary.unresolved,
     pending: summary.pending,
     clients: clientsOf(stored3),
     v: SUMMARY_VERSION,
@@ -100859,7 +100953,7 @@ var isStrings = /* @__PURE__ */ __name((value2) => Array.isArray(value2) && valu
 function matchingSummary(value2, stored3) {
   if (!value2 || typeof value2 !== "object") return null;
   const s = value2;
-  if (s["v"] !== SUMMARY_VERSION || s["size"] !== stored3.length || typeof s["hash"] !== "number" || typeof s["title"] !== "string" || s["key"] !== null && (typeof s["key"] !== "string" || parseNoteKey(s["key"])?.key !== s["key"]) || typeof s["deleted"] !== "boolean" || typeof s["base"] !== "boolean" || !isKind(s["kind"]) || s["ext"] !== null && !validItemExt(s["ext"]) || s["period"] !== null && typeof s["period"] !== "string" || typeof s["pending"] !== "boolean" || !isStrings(s["links"]) || !isNumbers(s["clients"]) || s["hash"] !== bytesHash(stored3)) {
+  if (s["v"] !== SUMMARY_VERSION || s["size"] !== stored3.length || typeof s["hash"] !== "number" || typeof s["title"] !== "string" || s["key"] !== null && (typeof s["key"] !== "string" || parseNoteKey(s["key"])?.key !== s["key"]) || typeof s["deleted"] !== "boolean" || typeof s["base"] !== "boolean" || !isKind(s["kind"]) || s["ext"] !== null && !validItemExt(s["ext"]) || s["period"] !== null && typeof s["period"] !== "string" || typeof s["pending"] !== "boolean" || !isStrings(s["links"]) || !isStrings(s["unresolved"]) || !isNumbers(s["clients"]) || s["hash"] !== bytesHash(stored3)) {
     return null;
   }
   return {
@@ -100871,6 +100965,7 @@ function matchingSummary(value2, stored3) {
     ext: s["ext"],
     period: s["period"],
     links: s["links"],
+    unresolved: s["unresolved"],
     pending: s["pending"],
     clients: s["clients"],
     v: SUMMARY_VERSION,
@@ -106685,10 +106780,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "34bae223 (23 Dec 2026)" ? "34bae223 (23 Dec 2026)" : "development";
+var relayVersion = "dfaa1539 (23 Dec 2026)" ? "dfaa1539 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:3bde5022bceab3e15c8bc9e307ed95f31bff0cc9b64deed1ec575d02c03d5114".startsWith("penmoss-app:") ? "penmoss-app:3bde5022bceab3e15c8bc9e307ed95f31bff0cc9b64deed1ec575d02c03d5114".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2333") ? "0.2.1-alpha.2333" : "0.0.0";
+var appBuild = "penmoss-app:23412925a68c2b6a3a6068235c189c4fea8deda937d59b1d8c414c75b62772d2".startsWith("penmoss-app:") ? "penmoss-app:23412925a68c2b6a3a6068235c189c4fea8deda937d59b1d8c414c75b62772d2".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2337") ? "0.2.1-alpha.2337" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
