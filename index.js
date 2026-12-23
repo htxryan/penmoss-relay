@@ -63201,6 +63201,7 @@ __name(tokenize, "tokenize");
 // ../../packages/core/src/search/query.ts
 var MAX_CLAUSES = 12;
 var MIN_PREFIX_LENGTH = 2;
+var straightQuotes = /* @__PURE__ */ __name((input) => input.replace(/[“”„‟]/g, '"'), "straightQuotes");
 var TITLE_PREFIX = /^title:(?=\S)/i;
 function parts(input) {
   const out = [];
@@ -63240,7 +63241,8 @@ function parts(input) {
   return out;
 }
 __name(parts, "parts");
-function parseQuery(input, options = {}) {
+function parseQuery(typed2, options = {}) {
+  const input = straightQuotes(typed2);
   const all3 = parts(input);
   const typingLast = Boolean(options.prefixLast) && /[^\s"]$/.test(input);
   const clauses = [];
@@ -63601,7 +63603,8 @@ function propertyAt(input, at) {
   return null;
 }
 __name(propertyAt, "propertyAt");
-function parseSearch(input) {
+function parseSearch(typed2) {
+  const input = straightQuotes(typed2);
   const operators = [];
   const problems = [];
   const words = [];
@@ -63613,7 +63616,7 @@ function parseSearch(input) {
     }
     const negated = input[at] === "-" && at + 1 < input.length && !/\s/.test(input[at + 1]);
     const from4 = negated ? at + 1 : at;
-    const regex = regexAt(input, from4);
+    const regex = regexAt(typed2, from4);
     if (regex) {
       const problem2 = regexProblem(regex.source, regex.flags);
       if (problem2) problems.push(problem2);
@@ -108350,10 +108353,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "98f177d7 (23 Dec 2026)" ? "98f177d7 (23 Dec 2026)" : "development";
+var relayVersion = "dd4bbcdd (23 Dec 2026)" ? "dd4bbcdd (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:80faedac47905d3753d597bd8ea48958046dca8788f4ba295bb2fa5417b25f02".startsWith("penmoss-app:") ? "penmoss-app:80faedac47905d3753d597bd8ea48958046dca8788f4ba295bb2fa5417b25f02".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2420") ? "0.2.1-alpha.2420" : "0.0.0";
+var appBuild = "penmoss-app:83c22a2bf50e446127eb91ba54b4d9617774e20e659284fc77f4c0efad22b548".startsWith("penmoss-app:") ? "penmoss-app:83c22a2bf50e446127eb91ba54b4d9617774e20e659284fc77f4c0efad22b548".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2424") ? "0.2.1-alpha.2424" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(

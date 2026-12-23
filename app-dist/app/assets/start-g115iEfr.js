@@ -1,0 +1,1 @@
+export{n as extensionPageKind,r as startInExtension}from"./start-DeJrT6IM.js";
