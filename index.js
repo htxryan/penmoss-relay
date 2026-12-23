@@ -52600,6 +52600,33 @@ var createDeleteSetFromStructStore = /* @__PURE__ */ __name((ss) => {
   });
   return ds;
 }, "createDeleteSetFromStructStore");
+var _createInsertSliceFromStructs = /* @__PURE__ */ __name((structs, filterDeleted) => {
+  const iditems = [];
+  for (let i = 0; i < structs.length; i++) {
+    const struct = structs[i];
+    if (!(filterDeleted && struct.deleted)) {
+      const clock2 = struct.id.clock;
+      let len = struct.length;
+      if (i + 1 < structs.length) {
+        for (let next = structs[i + 1]; i + 1 < structs.length && !(filterDeleted && next.deleted); next = structs[++i + 1]) {
+          len += next.length;
+        }
+      }
+      iditems.push(new IdRange(clock2, len));
+    }
+  }
+  return iditems;
+}, "_createInsertSliceFromStructs");
+var createInsertSetFromStructStore = /* @__PURE__ */ __name((ss, filterDeleted) => {
+  const idset = createIdSet();
+  ss.clients.forEach((structs, client) => {
+    const iditems = _createInsertSliceFromStructs(structs, filterDeleted);
+    if (iditems.length !== 0) {
+      idset.clients.set(client, new IdRanges(iditems));
+    }
+  });
+  return idset;
+}, "createInsertSetFromStructStore");
 var writeIdSet = /* @__PURE__ */ __name((encoder16, idSet) => {
   writeVarUint(encoder16.restEncoder, idSet.clients.size);
   from2(idSet.clients.entries()).sort((a, b) => b[0] - a[0]).forEach(([client, _idRanges]) => {
@@ -61633,7 +61660,15 @@ var createDeltaPositionsFromRelativePositions = /* @__PURE__ */ __name((root2, r
 
 // ../../node_modules/.pnpm/@y+y@14.0.0-rc.29/node_modules/@y/y/src/utils/meta.js
 var createContentIds = /* @__PURE__ */ __name((inserts = createIdSet(), deletes = createIdSet()) => ({ inserts, deletes }), "createContentIds");
+var createContentIdsFromDoc = /* @__PURE__ */ __name((ydoc, insertsContainDeletes) => createContentIds(
+  createInsertSetFromStructStore(ydoc.store, !insertsContainDeletes),
+  createDeleteSetFromStructStore(ydoc.store)
+), "createContentIdsFromDoc");
 var excludeContentIds = /* @__PURE__ */ __name((content3, excludeContent) => createContentIds(diffIdSet(content3.inserts, excludeContent.inserts), diffIdSet(content3.deletes, excludeContent.deletes)), "excludeContentIds");
+var mergeContentIds = /* @__PURE__ */ __name((contents) => createContentIds(
+  mergeIdSets(contents.map((c) => c.inserts)),
+  mergeIdSets(contents.map((c) => c.deletes))
+), "mergeContentIds");
 var $contentIds = $object({ inserts: $idSet, deletes: $idSet });
 var $contentMap = $object({ inserts: $idMapAny, deletes: $idMapAny });
 
@@ -82750,14 +82785,33 @@ function mergeUpdates2(parts2) {
 __name(mergeUpdates2, "mergeUpdates");
 var contentIdsOf = createContentIdsFromUpdate;
 var intersect = intersectUpdateWithContentIds;
-function ownFile(local, headParts, ownAtHead) {
-  const mine = contentIdsOf(local);
-  const missing2 = headParts.length > 0 ? excludeContentIds(mine, contentIdsOf(mergeUpdates2(headParts))) : mine;
+function ownFile(local, headIds, ownAtHead) {
+  const { store } = local;
+  const whole = store.pendingStructs !== null || store.pendingDs !== null || !store.skips.isEmpty() ? encodeStateAsUpdate(local) : null;
+  let missing2 = whole ? contentIdsOf(whole) : createContentIdsFromDoc(local, true);
+  for (const ids of headIds) missing2 = excludeContentIds(missing2, ids);
   if (isEmpty3(missing2)) return null;
-  const delta = intersect(local, missing2);
-  return ownAtHead ? mergeUpdates2([ownAtHead, delta]) : delta;
+  const delta = intersect(whole ?? encodedFrom(local, missing2.inserts), missing2);
+  return { bytes: ownAtHead ? mergeUpdates2([ownAtHead, delta]) : delta, added: missing2 };
 }
 __name(ownFile, "ownFile");
+function encodedFrom(doc2, inserts) {
+  const known = decodeStateVector(encodeStateVector(doc2));
+  for (const [client, ranges] of inserts.clients) {
+    const first2 = ranges.getIds()[0];
+    if (first2) known.set(client, first2.clock);
+  }
+  return encodeStateAsUpdate(doc2, encodeStateVector(known));
+}
+__name(encodedFrom, "encodedFrom");
+var PURGED = /* @__PURE__ */ new TextEncoder().encode("purged");
+function mayPurge(update) {
+  for (let at = update.indexOf(PURGED[0]); at !== -1; at = update.indexOf(PURGED[0], at + 1)) {
+    if (PURGED.every((byte, i) => update[at + i] === byte)) return true;
+  }
+  return false;
+}
+__name(mayPurge, "mayPurge");
 function contentIds(bytes2) {
   try {
     return contentIdsOf(bytes2);
@@ -100515,6 +100569,12 @@ var APPLY_PART = 500;
 var BREATHE_MS = 40;
 var now = /* @__PURE__ */ __name(() => performance.now(), "now");
 var landedPurgesOf = /* @__PURE__ */ new WeakMap();
+var logIdsOf = /* @__PURE__ */ new WeakMap();
+var idsOf = /* @__PURE__ */ __name((logs, parts2) => logs.flatMap(([path]) => {
+  const bytes2 = parts2.get(path);
+  const ids = bytes2 && contentIds(bytes2);
+  return ids ? [ids] : [];
+}), "idsOf");
 var quietWorkspace = /* @__PURE__ */ new WeakMap();
 var foreignOf2 = /* @__PURE__ */ new WeakMap();
 var namesOf = /* @__PURE__ */ new WeakMap();
@@ -100744,10 +100804,14 @@ var Build = class {
       this.landedPurges = known.ids;
     } else {
       const atHead = await this.readLogs(paths);
-      const merged = new Doc();
-      for (const bytes2 of atHead.values()) applyUpdate(merged, bytes2);
-      this.landedPurges = purgedIds(merged);
-      merged.destroy();
+      if ([...atHead.values()].some(mayPurge)) {
+        const merged = new Doc();
+        for (const bytes2 of atHead.values()) applyUpdate(merged, bytes2);
+        this.landedPurges = purgedIds(merged);
+        merged.destroy();
+      } else {
+        this.landedPurges = /* @__PURE__ */ new Set();
+      }
       landedPurgesOf.set(replica, { key, ids: this.landedPurges });
     }
     for (const id2 of this.landedPurges) {
@@ -101067,14 +101131,12 @@ var Build = class {
         this.ownLogUnread = true;
         continue;
       }
-      const next = ownFile(
-        encodeStateAsUpdate(doc2),
-        logs.map(([path]) => parts2.get(path)).filter((bytes2) => !!bytes2),
-        mine ? parts2.get(mine[0]) ?? null : null
-      );
+      const idsAtHead = docKey === "" ? this.workspaceLogIds(logs, parts2) : idsOf(logs, parts2);
+      const next = ownFile(doc2, idsAtHead, mine ? parts2.get(mine[0]) ?? null : null);
       if (next) {
-        changes.set(ownPath(docKey), next);
+        changes.set(ownPath(docKey), next.bytes);
         if (docKey !== "") touchedNotes.add(docKey);
+        else await this.keepOwnLogIds(next, mine?.[0]);
       } else if (docKey === "" && workspaceKey !== null) {
         quietWorkspace.set(replica, workspaceKey);
       }
@@ -101089,6 +101151,30 @@ var Build = class {
         "A note brought back after the store was cleared could not be written, so nothing was pushed; your changes are kept."
       );
     }
+  }
+  /**
+   * The content ids of the WorkspaceDoc's logs at head, kept by blob id: most writers' stay as they
+   * are from sync to sync, and one of 50,000 notes takes a quarter of a second to read.
+   */
+  workspaceLogIds(logs, parts2) {
+    const before = logIdsOf.get(this.replica);
+    const kept = /* @__PURE__ */ new Map();
+    for (const log of logs) {
+      const blob = this.files.get(log[0]);
+      if (blob === void 0) continue;
+      const ids = before?.get(blob) ?? idsOf([log], parts2)[0];
+      if (ids) kept.set(blob, ids);
+    }
+    logIdsOf.set(this.replica, kept);
+    return [...kept.values()];
+  }
+  /** The ids of the WorkspaceDoc's log this commit writes, for the next sync, which finds it at head. */
+  async keepOwnLogIds({ bytes: bytes2, added }, pathAtHead) {
+    const known = logIdsOf.get(this.replica);
+    const atHead = pathAtHead && known?.get(this.files.get(pathAtHead) ?? "");
+    if (pathAtHead && !atHead) return;
+    const ids = atHead ? mergeContentIds([atHead, added]) : added;
+    logIdsOf.set(this.replica, new Map([...known ?? [], [await gitBlobSha(bytes2), ids]]));
   }
   /**
    * An attachment's bytes (`attachments/<sha256>.<ext>`, relative to the notebook), for a plugin
@@ -101380,6 +101466,7 @@ var EMPTY_META = {
   pendingName: null,
   sessions: {}
 };
+var LATER_BYTES = 64 * 1024;
 var KEEP_DECODED = 200;
 var NotebookReplica = class {
   constructor(snapshot, clientID, clock2, confirmDelivery = false) {
@@ -101392,6 +101479,11 @@ var NotebookReplica = class {
     this.metaUnsaved = snapshot?.meta.clientId !== clientID;
     this.workspace = newDoc(clientID);
     if (snapshot?.workspace) applyKeepingId(this.workspace, snapshot.workspace, GIT_ORIGIN);
+    for (const update of snapshot?.workspaceLater ?? []) {
+      applyKeepingId(this.workspace, update, GIT_ORIGIN);
+      this.laterStored += update.byteLength;
+    }
+    this.wholeStored = snapshot?.workspace?.byteLength ?? null;
     this.watch(this.workspace, null);
     for (const [id2, bytes2] of snapshot?.notes ?? []) this.stored.set(id2, bytes2);
     for (const [id2, summary] of snapshot?.summaries ?? []) {
@@ -101448,6 +101540,12 @@ var NotebookReplica = class {
   /** Docs to write at the next save (null: removed). */
   unsaved = /* @__PURE__ */ new Map();
   workspaceUnsaved = false;
+  /** The WorkspaceDoc's updates since the last save. */
+  workspaceNews = [];
+  /** Bytes stored of the whole WorkspaceDoc; null when what is stored must be written whole. */
+  wholeStored = null;
+  /** Bytes stored, and to store, of its updates since. */
+  laterStored = 0;
   workspaceUpdates = 0;
   notesUpdates = 0;
   metaUnsaved = false;
@@ -101850,14 +101948,42 @@ var NotebookReplica = class {
       const summary = doc2 ? this.summaryToStore(id2, doc2) : this.summaries.get(id2);
       if (bytes2 && summary) summaries.set(id2, storedSummary(summary, bytes2));
     }
-    const workspace = this.workspaceUnsaved ? encodeStateAsUpdate(this.workspace) : null;
+    const workspace = this.workspaceUnsaved ? this.workspaceToSave(storage) : { workspace: null };
+    const unsaved = [...this.unsaved];
+    const summariesUnsaved = [...this.summariesUnsaved];
     this.unsaved.clear();
     this.summariesUnsaved.clear();
     this.workspaceUnsaved = false;
     this.metaUnsaved = false;
     this.meta = { ...this.state, revs: Object.fromEntries(this.revs) };
-    await storage.save({ workspace, notes, meta: this.meta, summaries });
+    try {
+      await storage.save({ ...workspace, notes, meta: this.meta, summaries });
+    } catch (error) {
+      this.wholeStored = null;
+      if (workspace.workspace || workspace.workspaceLater) this.workspaceUnsaved = true;
+      for (const [id2, doc2] of unsaved) if (!this.unsaved.has(id2)) this.unsaved.set(id2, doc2);
+      for (const id2 of summariesUnsaved) this.summariesUnsaved.add(id2);
+      this.metaUnsaved = true;
+      throw error;
+    }
     this.letGo();
+  }
+  /**
+   * The WorkspaceDoc to store: its updates since the last save where the storage keeps them, or
+   * all of it once those are many, or when they may not be all it holds (content Yjs holds back
+   * raises no update).
+   */
+  workspaceToSave(storage) {
+    const news = this.workspaceNews;
+    this.workspaceNews = [];
+    this.laterStored += news.reduce((total, update) => total + update.byteLength, 0);
+    if (storage.keepsLater && this.wholeStored !== null && this.laterStored <= Math.max(LATER_BYTES, this.wholeStored / 8) && !hasPendingStructs(this.workspace)) {
+      return { workspace: null, workspaceLater: news };
+    }
+    const whole = encodeStateAsUpdate(this.workspace);
+    this.wholeStored = whole.byteLength;
+    this.laterStored = 0;
+    return { workspace: whole };
   }
   /**
    * A decoded doc's summary to store: whether Yjs holds content back is read now, as content held
@@ -101878,6 +102004,7 @@ var NotebookReplica = class {
       if (id2 === null) {
         this.workspaceUpdates++;
         this.workspaceUnsaved = true;
+        this.workspaceNews.push(update);
         if (origin === GIT_ORIGIN) this.workspaceFromGit = true;
         if (local) {
           this.update({
@@ -107245,9 +107372,9 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "80f2ce9b (23 Dec 2026)" ? "80f2ce9b (23 Dec 2026)" : "development";
+var relayVersion = "e666e208 (23 Dec 2026)" ? "e666e208 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:2b236e0d4f4eaf1b8c029590bfaa47eae383ae0a5c075e8069c6c55218db3e28".startsWith("penmoss-app:") ? "penmoss-app:2b236e0d4f4eaf1b8c029590bfaa47eae383ae0a5c075e8069c6c55218db3e28".slice("penmoss-app:".length) : null;
+var appBuild = "penmoss-app:5cf3f09d4caf0524c2a0b47751f62500788cff65996d38f976ac369f57eec11b".startsWith("penmoss-app:") ? "penmoss-app:5cf3f09d4caf0524c2a0b47751f62500788cff65996d38f976ac369f57eec11b".slice("penmoss-app:".length) : null;
 var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2380") ? "0.2.1-alpha.2380" : "0.0.0";
 
 // src/pages.ts
