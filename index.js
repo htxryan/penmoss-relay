@@ -62484,6 +62484,17 @@ function cutWord(text14, side) {
   return space > text14.length - 20 && space > 0 ? text14.slice(0, space) : text14;
 }
 __name(cutWord, "cutWord");
+var titleKey = /* @__PURE__ */ __name((title) => title.trim().toLowerCase(), "titleKey");
+function linksTo(id2, notes) {
+  const self2 = notes.find((note) => note.id === id2);
+  const key = self2 ? titleKey(self2.title) : "";
+  let named3 = null;
+  const isNamed = /* @__PURE__ */ __name(() => named3 ??= !notes.some(
+    (note) => note.id !== id2 && note.updatedAt > self2.updatedAt && titleKey(note.title) === key
+  ), "isNamed");
+  return (link2) => link2.noteId ? link2.noteId === id2 : key !== "" && titleKey(link2.target) === key && isNamed();
+}
+__name(linksTo, "linksTo");
 function linkLabel(ref2, title) {
   if (ref2.alias) return ref2.alias;
   const name = title ?? ref2.target;
@@ -80265,10 +80276,12 @@ ${note.text}` : note.text,
   backlinks(id2) {
     const { info: target } = this.notes.require(id2);
     const linked = /* @__PURE__ */ new Map();
-    for (const note of this.notes.live()) {
+    const live = this.notes.live();
+    const isHere = linksTo(id2, live);
+    for (const note of live) {
       if (note.id === id2) continue;
       for (const link2 of note.links) {
-        if (link2.noteId !== id2) continue;
+        if (!isHere(link2)) continue;
         const key = `${note.id}\0${link2.heading ?? ""}\0${link2.embed}`;
         const row2 = linked.get(key);
         if (row2) row2.count++;
@@ -106960,10 +106973,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "bac80627 (23 Dec 2026)" ? "bac80627 (23 Dec 2026)" : "development";
+var relayVersion = "1bf36fc8 (23 Dec 2026)" ? "1bf36fc8 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:27f98c6d96c188bdca3271f79a97b203d333fdb056fd617bc020945bc5bb6652".startsWith("penmoss-app:") ? "penmoss-app:27f98c6d96c188bdca3271f79a97b203d333fdb056fd617bc020945bc5bb6652".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2342") ? "0.2.1-alpha.2342" : "0.0.0";
+var appBuild = "penmoss-app:42dce473918bec646fe579e46098e8379593d7c397217ceaf71b71da02a51873".startsWith("penmoss-app:") ? "penmoss-app:42dce473918bec646fe579e46098e8379593d7c397217ceaf71b71da02a51873".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2347") ? "0.2.1-alpha.2347" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
