@@ -87723,7 +87723,10 @@ var MENU_NAMES = [
   // The menu bar icon's Open Today's Journal, Window → Penmoss and the Dock menu's Quick Capture.
   "tray.today",
   "window.main",
-  "dock.capture"
+  "dock.capture",
+  // A window minimized out of sight, brought back from the Window menu or the Dock icon's menu.
+  "window.minimized",
+  "dock.window"
 ];
 
 // ../../packages/analytics/src/catalogue/screens.ts
@@ -108347,10 +108350,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "0d5e4849 (23 Dec 2026)" ? "0d5e4849 (23 Dec 2026)" : "development";
+var relayVersion = "98f177d7 (23 Dec 2026)" ? "98f177d7 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:6ad399adb38fd3a28a8e28dd561d2b1e17b063ff159cf0f45db7211cd14f4165".startsWith("penmoss-app:") ? "penmoss-app:6ad399adb38fd3a28a8e28dd561d2b1e17b063ff159cf0f45db7211cd14f4165".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2413") ? "0.2.1-alpha.2413" : "0.0.0";
+var appBuild = "penmoss-app:80faedac47905d3753d597bd8ea48958046dca8788f4ba295bb2fa5417b25f02".startsWith("penmoss-app:") ? "penmoss-app:80faedac47905d3753d597bd8ea48958046dca8788f4ba295bb2fa5417b25f02".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2420") ? "0.2.1-alpha.2420" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
