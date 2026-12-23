@@ -1,0 +1,1 @@
+export{t as isPropertyAttr,n as mergePropertyValues,r as propertyProblem,i as propertyTypesOf,a as propertyValuesOf,o as readProperties,s as readProperty,c as remapPropertyOptions,l as removeProperty,u as removePropertyLogged,d as renameMergingProperty,f as renameProperty,p as replaceProperties,m as revertPropertyEdit,h as setProperty}from"./properties-DXp11XDA.js";

@@ -34699,6 +34699,40 @@ function keyBetween(before, after) {
   return incremented < after ? incremented : intA + midpoint(fracA, null);
 }
 __name(keyBetween, "keyBetween");
+function keysBetween(before, after, count2) {
+  const keys3 = [];
+  let previous3 = before;
+  for (let i = 0; i < count2; i++) {
+    const key = keyBetween(previous3, after);
+    keys3.push(key);
+    previous3 = key;
+  }
+  return keys3;
+}
+__name(keysBetween, "keysBetween");
+function orderAt(siblings, index3) {
+  const valid = /* @__PURE__ */ __name((i) => i < 0 || i >= siblings.length || isOrderKey(siblings[i].position), "valid");
+  let lower = index3 - 1;
+  let upper = index3;
+  for (; ; ) {
+    if (!valid(lower)) lower--;
+    else if (!valid(upper)) upper++;
+    else if (lower >= 0 && upper < siblings.length && siblings[lower].position >= siblings[upper].position) {
+      upper++;
+    } else break;
+  }
+  const keys3 = keysBetween(
+    siblings[lower]?.position ?? null,
+    siblings[upper]?.position ?? null,
+    upper - lower
+  );
+  const respace = [];
+  for (let i = lower + 1; i < upper; i++) {
+    respace.push({ index: i, position: keys3[i - lower - (i < index3 ? 1 : 0)] });
+  }
+  return { position: keys3[index3 - lower - 1], respace };
+}
+__name(orderAt, "orderAt");
 function compareOrder(a, b) {
   if (a.position !== b.position) return a.position < b.position ? -1 : 1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -34833,6 +34867,19 @@ function effectiveParents(folders) {
   return parent;
 }
 __name(effectiveParents, "effectiveParents");
+function effectivePlaces(folders, notes) {
+  const parents = effectiveParents(folders);
+  return {
+    folders: folders.map((folder) => {
+      const parentId = parents.get(folder.id) ?? null;
+      return parentId === folder.parentId ? folder : { ...folder, parentId };
+    }),
+    notes: notes.map(
+      (note) => note.folderId === null || parents.has(note.folderId) ? note : { ...note, folderId: null }
+    )
+  };
+}
+__name(effectivePlaces, "effectivePlaces");
 function isWithin(folders, candidateId, folderId) {
   const parents = effectiveParents(folders);
   for (let current = candidateId; current !== null; current = parents.get(current) ?? null) {
@@ -34878,6 +34925,23 @@ function folderPaths(folders) {
 }
 __name(folderPaths, "folderPaths");
 var collator = new Intl.Collator(void 0, { numeric: true, sensitivity: "base" });
+var compareNames = /* @__PURE__ */ __name((a, b) => collator.compare(a, b), "compareNames");
+function compareFolders(mode) {
+  if (mode === "manual") return compareOrder;
+  return (a, b) => compareNames(a.name, b.name) || (a.id < b.id ? -1 : 1);
+}
+__name(compareFolders, "compareFolders");
+function compareNotes(mode) {
+  switch (mode) {
+    case "manual":
+      return compareOrder;
+    case "alpha":
+      return (a, b) => compareNames(a.title || UNTITLED, b.title || UNTITLED) || (a.id < b.id ? -1 : 1);
+    case "modified":
+      return (a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1);
+  }
+}
+__name(compareNotes, "compareNotes");
 
 // ../../packages/core/src/ai-description.ts
 var AI_DESCRIPTION_FRONTMATTER = "ai-description";
@@ -49647,7 +49711,7 @@ function folderFallback(folders, gone, folderId) {
 }
 __name(folderFallback, "folderFallback");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/math.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/math.js
 var floor = Math.floor;
 var abs = Math.abs;
 var min = /* @__PURE__ */ __name((a, b) => a < b ? a : b, "min");
@@ -49655,11 +49719,11 @@ var max = /* @__PURE__ */ __name((a, b) => a > b ? a : b, "max");
 var isNaN2 = Number.isNaN;
 var isNegativeZero = /* @__PURE__ */ __name((n) => n !== 0 ? n < 0 : 1 / n < 0, "isNegativeZero");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/trait/equality.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/trait/equality.js
 var EqualityTraitSymbol = /* @__PURE__ */ Symbol.for("0:equality");
 var equals = /* @__PURE__ */ __name((a, b) => a === b || !!a?.[EqualityTraitSymbol]?.(b) || false, "equals");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/binary.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/binary.js
 var BIT1 = 1;
 var BIT2 = 2;
 var BIT3 = 4;
@@ -49675,7 +49739,7 @@ var BITS21 = 2097151;
 var BITS31 = 2147483647;
 var BITS32 = 4294967295;
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/number.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/number.js
 var MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER;
 var MIN_SAFE_INTEGER = Number.MIN_SAFE_INTEGER;
 var LOWEST_INT32 = 1 << 31;
@@ -49684,11 +49748,11 @@ var isSafeInteger = Number.isSafeInteger;
 var isNaN3 = Number.isNaN;
 var parseInt2 = Number.parseInt;
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/set.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/set.js
 var create2 = /* @__PURE__ */ __name(() => /* @__PURE__ */ new Set(), "create");
 var from = /* @__PURE__ */ __name((entries2) => new Set(entries2), "from");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/array.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/array.js
 var last = /* @__PURE__ */ __name((arr) => arr[arr.length - 1], "last");
 var appendTo = /* @__PURE__ */ __name((dest, src) => {
   for (let i = 0; i < src.length; i++) {
@@ -49737,7 +49801,7 @@ var bubblesortItem = /* @__PURE__ */ __name((arr, i, compareFn) => {
   return j;
 }, "bubblesortItem");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/string.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/string.js
 var fromCharCode = /* @__PURE__ */ __name(/* @__NO_SIDE_EFFECTS__ */ (code3) => String.fromCharCode(code3), "fromCharCode");
 var toLowerCase = /* @__PURE__ */ __name(/* @__NO_SIDE_EFFECTS__ */ (s) => s.toLowerCase(), "toLowerCase");
 var trimLeft = /* @__PURE__ */ __name(/* @__NO_SIDE_EFFECTS__ */ (s) => s.replace(/^\s*/g, ""), "trimLeft");
@@ -49767,7 +49831,7 @@ var utf8TextDecoder = /* @__PURE__ */ (() => {
 })();
 var repeat = /* @__PURE__ */ __name(/* @__NO_SIDE_EFFECTS__ */ (source2, n) => unfold(n, () => source2).join(""), "repeat");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/encoding.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/encoding.js
 var Encoder = class {
   static {
     __name(this, "Encoder");
@@ -50101,7 +50165,7 @@ var StringEncoder = class {
   }
 };
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/map.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/map.js
 var create3 = /* @__PURE__ */ __name(() => /* @__PURE__ */ new Map(), "create");
 var copy = /* @__PURE__ */ __name((m) => {
   const r = create3();
@@ -50125,10 +50189,10 @@ var map5 = /* @__PURE__ */ __name((m, f) => {
   return res;
 }, "map");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/conditions.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/conditions.js
 var undefinedToNull = /* @__PURE__ */ __name((v) => v === void 0 ? null : v, "undefinedToNull");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/environment.common.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/environment.common.js
 var isNode2 = /* @__PURE__ */ (() => typeof process !== "undefined" && process.release && /node|io\.js/.test(process.release.name) && Object.prototype.toString.call(typeof process !== "undefined" ? process : 0) === "[object process]")();
 var isDeno = /* @__PURE__ */ (() => typeof Deno !== "undefined")();
 var globalScope = /* @__PURE__ */ (() => (
@@ -50138,7 +50202,7 @@ var globalScope = /* @__PURE__ */ (() => (
 var isBrowser = /* @__PURE__ */ (() => !isNode2 && !isDeno && (typeof window !== "undefined" && typeof document !== "undefined" || // WebWorker / ServiceWorker: no window/document, but a worker global scope
 typeof globalScope.WorkerGlobalScope !== "undefined" && globalScope.self instanceof globalScope.WorkerGlobalScope))();
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/storage.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/storage.js
 var VarStoragePolyfill = class {
   static {
     __name(this, "VarStoragePolyfill");
@@ -50171,7 +50235,7 @@ try {
 }
 var varStorage = _localStorage;
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/object.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/object.js
 var isObject = /* @__PURE__ */ __name((o) => typeof o === "object", "isObject");
 var assign = Object.assign;
 var keys = Object.keys;
@@ -50223,7 +50287,7 @@ var deepFreeze = /* @__PURE__ */ __name((o) => {
   return freeze(o);
 }, "deepFreeze");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/function.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/function.js
 var callAll = /* @__PURE__ */ __name((fs2, args2, i = 0) => {
   try {
     for (; i < fs2.length; i++) {
@@ -50317,7 +50381,7 @@ var equalityDeep = /* @__PURE__ */ __name((a, b) => {
 }, "equalityDeep");
 var isOneOf = /* @__PURE__ */ __name((value2, options) => options.includes(value2), "isOneOf");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/environment.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/environment.js
 var params;
 var args = [];
 var computeParams = /* @__PURE__ */ __name(/* @__NO_SIDE_EFFECTS__ */ () => {
@@ -50367,7 +50431,7 @@ var forceColor = /* @__PURE__ */ (() => isNode2 && isOneOf(process.env.FORCE_COL
 var supportsColor = /* @__PURE__ */ (() => forceColor || !/* @__PURE__ */ hasParam("--no-colors") && // @todo deprecate --no-colors
 !/* @__PURE__ */ hasConf("no-color") && (!isNode2 || process.stdout.isTTY) && (!isNode2 || /* @__PURE__ */ hasParam("--color") || /* @__PURE__ */ getVariable("COLORTERM") !== null || (/* @__PURE__ */ getVariable("TERM") || "").includes("color")))();
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/error.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/error.js
 var create4 = /* @__PURE__ */ __name((s) => new Error(s), "create");
 var methodUnimplemented = /* @__PURE__ */ __name(() => {
   throw create4("Method unimplemented");
@@ -50376,7 +50440,7 @@ var unexpectedCase = /* @__PURE__ */ __name(() => {
   throw create4("Unexpected case");
 }, "unexpectedCase");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/decoding.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/decoding.js
 var errorUnexpectedEndOfArray = create4("Unexpected end of array");
 var errorIntegerOutOfRange = create4("Integer out of Range");
 var subarray = /* @__PURE__ */ __name((arr, begin, len) => {
@@ -50646,7 +50710,7 @@ var StringDecoder = class {
   }
 };
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/buffer.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/buffer.js
 var createUint8ArrayFromLen = /* @__PURE__ */ __name((len) => new Uint8Array(len), "createUint8ArrayFromLen");
 var toBase64Browser = /* @__PURE__ */ (() => typeof /** @type {any} */
 Uint8Array.prototype.toBase64 === "function" ? (bytes2) => (
@@ -50678,7 +50742,7 @@ var shiftNBitsLeft = /* @__PURE__ */ __name((bs, N) => {
   return bs;
 }, "shiftNBitsLeft");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/hash/rabin.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/hash/rabin.js
 var StandardIrreducible32 = /* @__PURE__ */ new Uint8Array([1, 149, 183, 205, 191]);
 var StandardIrreducible128 = /* @__PURE__ */ new Uint8Array([1, 94, 109, 166, 228, 6, 222, 102, 239, 27, 128, 184, 13, 50, 112, 169, 199]);
 var _precomputedFingerprintCache = /* @__PURE__ */ new Map();
@@ -50740,7 +50804,7 @@ var fingerprint = /* @__PURE__ */ __name((irreducible, data) => {
   return encoder16.getFingerprint();
 }, "fingerprint");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/trait/fingerprint.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/trait/fingerprint.js
 var FingerprintTraitSymbol = /* @__PURE__ */ Symbol.for("0:fingerprint");
 var fingerprint2 = /* @__PURE__ */ __name((a) => a != null && /** @type {any} */
 a[FingerprintTraitSymbol]?.() || toBase642(fingerprint(StandardIrreducible128, encode2((encoder16) => {
@@ -50748,7 +50812,7 @@ a[FingerprintTraitSymbol]?.() || toBase642(fingerprint(StandardIrreducible128, e
   writeAny(encoder16, a);
 }))), "fingerprint");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/schema.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/schema.js
 var ValidationError = class {
   static {
     __name(this, "ValidationError");
@@ -53018,7 +53082,7 @@ var $idMapAny = (
   IdMap.prototype.$type = $type("y:idMap", IdMap)
 );
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/observable.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/observable.js
 var ObservableV2 = class {
   static {
     __name(this, "ObservableV2");
@@ -53092,11 +53156,11 @@ var ObservableV2 = class {
   }
 };
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/webcrypto.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/webcrypto.js
 var subtle = crypto.subtle;
 var getRandomValues = crypto.getRandomValues.bind(crypto);
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/random.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/random.js
 var uint32 = /* @__PURE__ */ __name(() => getRandomValues(new Uint32Array(1))[0], "uint32");
 var uint53 = /* @__PURE__ */ __name(() => {
   const arr = getRandomValues(new Uint32Array(8));
@@ -53110,10 +53174,10 @@ var _uuidv4Polyfill = /* @__PURE__ */ __name(() => uuidv4Template.replace(
 ), "_uuidv4Polyfill");
 var uuidv4 = /* @__PURE__ */ (() => typeof crypto !== "undefined" && crypto.randomUUID != null ? crypto.randomUUID.bind(crypto) : _uuidv4Polyfill)();
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/time.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/time.js
 var getUnixTime = Date.now;
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/promise.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/promise.js
 var create5 = /* @__PURE__ */ __name((f) => (
   /** @type {Promise<T>} */
   new Promise(f)
@@ -53343,7 +53407,7 @@ var getStateVector = /* @__PURE__ */ __name((store) => {
   return sm;
 }, "getStateVector");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/pair.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/pair.js
 var Pair2 = class {
   static {
     __name(this, "Pair");
@@ -53359,7 +53423,7 @@ var Pair2 = class {
 };
 var create6 = /* @__PURE__ */ __name((left, right) => new Pair2(left, right), "create");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/dom.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/dom.js
 var doc = (
   /** @type {Document} */
   /* @__PURE__ */ (() => typeof document !== "undefined" ? document : {})()
@@ -53377,10 +53441,10 @@ var DOCUMENT_TYPE_NODE = doc.DOCUMENT_TYPE_NODE;
 var DOCUMENT_FRAGMENT_NODE = doc.DOCUMENT_FRAGMENT_NODE;
 var $node = $custom((el) => el.nodeType === DOCUMENT_NODE);
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/symbol.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/symbol.js
 var create7 = Symbol;
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/logging.common.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/logging.common.js
 var BOLD = create7();
 var UNBOLD = create7();
 var BLUE = create7();
@@ -53422,7 +53486,7 @@ var computeNoColorLoggingArgs = /* @__PURE__ */ __name((args2) => {
 }, "computeNoColorLoggingArgs");
 var lastLoggingTime = getUnixTime();
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/logging.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/logging.js
 var _browserStyleMap = {
   [BOLD]: create6("font-weight", "bold"),
   [UNBOLD]: create6("font-weight", "normal"),
@@ -55489,7 +55553,7 @@ var transact = /* @__PURE__ */ __name((doc2, f, origin = null, local = true) => 
   return result2;
 }, "transact");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/list.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/list.js
 var ListNode = class {
   static {
     __name(this, "ListNode");
@@ -55602,7 +55666,7 @@ var forEach2 = /* @__PURE__ */ __name((list4, f) => {
   }
 }, "forEach");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/diff/patience.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/diff/patience.js
 var diff = /* @__PURE__ */ __name((as, bs, leftmost = false) => {
   if (leftmost) return lcs(as, bs, 0, true);
   const {
@@ -55725,7 +55789,7 @@ var lcs = /* @__PURE__ */ __name((as, bs, indexAdjust, leftmost) => {
   return changeset;
 }, "lcs");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/delta/delta.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/delta.js
 var _cloneAttrs = /* @__PURE__ */ __name((attrs) => attrs == null ? attrs : { ...attrs }, "_cloneAttrs");
 var _isPlainRetain = /* @__PURE__ */ __name((op) => $retainOp.check(op) && op.format === void 0 && op.attribution === void 0, "_isPlainRetain");
 var _contentLen = /* @__PURE__ */ __name((cs) => {
@@ -58002,6 +58066,7 @@ var _DiffStringWrapper = class {
 };
 var sameStyle = /* @__PURE__ */ __name((a, b) => equalityDeep(a.format, b.format) && equalityDeep(a.attribution, b.attribution), "sameStyle");
 var sameItem = /* @__PURE__ */ __name((x, y) => $deltaAny.check(x) ? $deltaAny.check(y) && x.fingerprint === y.fingerprint : equalityDeep(x, y), "sameItem");
+var cutsPair = /* @__PURE__ */ __name((s, i) => i > 0 && i < s.length && (s.charCodeAt(i - 1) & 64512) === 55296 && (s.charCodeAt(i) & 64512) === 56320, "cutsPair");
 var commonUnits = /* @__PURE__ */ __name((a, ai, b, bi, max2, back) => {
   let k = 0;
   if ($textOp.check(a) && $textOp.check(b)) {
@@ -58019,6 +58084,11 @@ var commonUnits = /* @__PURE__ */ __name((a, ai, b, bi, max2, back) => {
       } else {
         step5 = n >> 1;
       }
+    }
+    if (k > 0) {
+      const p1 = back ? aEnd - k : ai + k;
+      const p2 = back ? bEnd - k : bi + k;
+      if (cutsPair(s1, p1) || cutsPair(s2, p2)) k--;
     }
   } else {
     const c1 = (
@@ -58142,7 +58212,7 @@ var diff2 = /* @__PURE__ */ __name((d1, d2, options = {}) => {
     let changeset = [{ index: prefixLen, insert: cs2, remove: cs1 }];
     changeset = diffChangesetWithSeparator(changeset, /[\n]+/g, leftmostIndex);
     changeset = diffChangesetWithSeparator(changeset, smartSplitRegex, leftmostIndex);
-    changeset = diffChangesetWithSeparator(changeset, /./g, leftmostIndex);
+    changeset = diffChangesetWithSeparator(changeset, /./gu, leftmostIndex);
     applyChangesetToDelta(d, changeset, c, prefixLen, n - suffixLen, options);
     applyAttrDiff(d, d1, d2, options);
   }
@@ -58412,7 +58482,7 @@ var fillFingerprintDiffFromContent = /* @__PURE__ */ __name((changeset, is2, sho
   );
 }, "fillFingerprintDiffFromContent");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/iterator.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/iterator.js
 var createIterator = /* @__PURE__ */ __name((next) => ({
   /**
    * @return {IterableIterator<T>}
@@ -61467,7 +61537,7 @@ var isParentOf = /* @__PURE__ */ __name((parent, child2) => {
   return false;
 }, "isParentOf");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/delta/position.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/position.js
 var $pos = /* @__PURE__ */ $object({
   path: $array($union($string, $number)),
   assoc: $literal(-1, 1),
@@ -61915,6 +61985,24 @@ function planKeyMigration(input) {
 }
 __name(planKeyMigration, "planKeyMigration");
 
+// ../../packages/core/src/text-edit.ts
+var half = /* @__PURE__ */ __name((text14, index3, kind) => (text14.charCodeAt(index3) & 64512) === kind, "half");
+var cutsPair2 = /* @__PURE__ */ __name((text14, at) => at > 0 && at < text14.length && half(text14, at - 1, 55296) && half(text14, at, 56320), "cutsPair");
+function textEdit(before, after) {
+  if (before === after) return null;
+  const max2 = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < max2 && before[start] === after[start]) start++;
+  if (cutsPair2(before, start) || cutsPair2(after, start)) start--;
+  let end = 0;
+  while (end < max2 - start && before[before.length - 1 - end] === after[after.length - 1 - end]) {
+    end++;
+  }
+  if (cutsPair2(before, before.length - end) || cutsPair2(after, after.length - end)) end--;
+  return { from: start, to: before.length - end, insert: after.slice(start, after.length - end) };
+}
+__name(textEdit, "textEdit");
+
 // ../../packages/model/src/plugin-kind.ts
 var PLUGIN_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 var KIND_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -61931,6 +62019,8 @@ var NOTE_TITLE = "title";
 var NOTE_META = "meta";
 var META_KEY = "key";
 var META_DESCRIPTION = "description";
+var META_DESCRIPTION_OF = "descriptionOf";
+var META_DESCRIPTION_ASK = "descriptionAsk";
 var AI_DESCRIPTION_ATTR = "aiDescription";
 function readKey(doc2) {
   const value2 = doc2.get(NOTE_META).getAttr(META_KEY);
@@ -61956,6 +62046,21 @@ function readDescription(doc2) {
   return typeof value2 === "string" && value2.trim() !== "" ? value2 : null;
 }
 __name(readDescription, "readDescription");
+function handDescription(doc2) {
+  const by = doc2.get(NOTE_META).getAttr(META_DESCRIPTION_OF);
+  return by === HAND_WRITTEN ? readDescription(doc2) : null;
+}
+__name(handDescription, "handDescription");
+function takeDescription(doc2, from4) {
+  const [meta, had] = [doc2.get(NOTE_META), from4.get(NOTE_META)];
+  for (const attr of [META_DESCRIPTION, META_DESCRIPTION_OF, META_DESCRIPTION_ASK]) {
+    const value2 = had.getAttr(attr);
+    if (value2 === void 0 || value2 === null) {
+      if (meta.hasAttr(attr)) meta.deleteAttr(attr);
+    } else if (meta.getAttr(attr) !== value2) meta.setAttr(attr, value2);
+  }
+}
+__name(takeDescription, "takeDescription");
 function readAiSetting(doc2) {
   return parseAiSetting(doc2.get(NOTE_META).getAttr(AI_DESCRIPTION_ATTR));
 }
@@ -61968,19 +62073,11 @@ function setTitle(doc2, next, origin = null) {
   const clean3 = next.replace(/[\r\n]+/g, " ");
   const type = doc2.get(NOTE_TITLE);
   const current = type.toString();
-  if (current === clean3) return;
-  let start = 0;
-  const max2 = Math.min(current.length, clean3.length);
-  while (start < max2 && current[start] === clean3[start]) start++;
-  let end = 0;
-  while (end < max2 - start && current[current.length - 1 - end] === clean3[clean3.length - 1 - end]) {
-    end++;
-  }
+  const edit2 = textEdit(current, clean3);
+  if (!edit2) return;
   doc2.transact(() => {
-    const removed = current.length - start - end;
-    if (removed > 0) type.delete(start, removed);
-    const inserted = clean3.slice(start, clean3.length - end);
-    if (inserted) type.insert(start, inserted);
+    if (edit2.to > edit2.from) type.delete(edit2.from, edit2.to - edit2.from);
+    if (edit2.insert) type.insert(edit2.from, edit2.insert);
   }, origin);
 }
 __name(setTitle, "setTitle");
@@ -67784,8 +67881,15 @@ function setPart(doc2, part, key, value2, before) {
       if (before === null) order = keyBetween(list4.at(-1)?.o ?? null, null);
     } else {
       const at = list4.findIndex((each) => each.key === before);
-      const next = list4[at];
-      order = keyBetween(at > 0 ? list4[at - 1].o : null, next ? next.o : null);
+      const place = orderAt(
+        list4.map((each) => ({ position: each.o })),
+        at < 0 ? list4.length : at
+      );
+      order = place.position;
+      for (const { index: index3, position: position2 } of place.respace) {
+        const { key: other, v } = list4[index3];
+        meta.setAttr(`${PREFIX[part]}${other}`, { v, o: position2 });
+      }
     }
   }
   const entry2 = { v: value2, o: order };
@@ -67996,11 +68100,11 @@ function hasPageData(doc2) {
 }
 __name(hasPageData, "hasPageData");
 function finalizeRecord(raw) {
-  const createdAt = typeof raw["createdAt"] === "string" ? raw["createdAt"] : "";
-  const updatedAt = typeof raw["updatedAt"] === "string" ? raw["updatedAt"] : createdAt;
+  const createdAt2 = typeof raw["createdAt"] === "string" ? raw["createdAt"] : "";
+  const updatedAt = typeof raw["updatedAt"] === "string" ? raw["updatedAt"] : createdAt2;
   const out = {
     id: typeof raw["id"] === "string" ? raw["id"] : "",
-    createdAt,
+    createdAt: createdAt2,
     updatedAt
   };
   for (const key of Object.keys(raw).sort()) {
@@ -68056,9 +68160,9 @@ function normalizeImportedPayload(parsed) {
           const rec = item;
           const id2 = typeof rec["id"] === "string" && RECORD_ID_RE.test(rec["id"]) ? rec["id"] : ulid();
           const now2 = (/* @__PURE__ */ new Date()).toISOString();
-          const createdAt = typeof rec["createdAt"] === "string" ? rec["createdAt"] : now2;
-          const updatedAt = typeof rec["updatedAt"] === "string" ? rec["updatedAt"] : createdAt;
-          const clean3 = { id: id2, createdAt, updatedAt };
+          const createdAt2 = typeof rec["createdAt"] === "string" ? rec["createdAt"] : now2;
+          const updatedAt = typeof rec["updatedAt"] === "string" ? rec["updatedAt"] : createdAt2;
+          const clean3 = { id: id2, createdAt: createdAt2, updatedAt };
           for (const [f, v] of Object.entries(rec)) {
             if (f === "id" || f === "createdAt" || f === "updatedAt" || f.startsWith("_")) continue;
             if (f.length > 0 && f.length <= 128 && !CONTROL_CHARS_RE.test(f)) clean3[f] = v;
@@ -68103,30 +68207,43 @@ function migrateLegacyInTx(doc2, origin) {
   return true;
 }
 __name(migrateLegacyInTx, "migrateLegacyInTx");
-function writeSnapshotInTx(doc2, snap) {
-  const kv = kvRoot(doc2, false);
-  for (const [k, v] of Object.entries(snap.kv)) {
-    kv.setAttr(k, encodeJson(v));
-  }
-  if (snap.shared) {
-    const sh = kvRoot(doc2, true);
-    for (const [k, v] of Object.entries(snap.shared)) {
-      sh.setAttr(k, encodeJson(v));
-    }
-  }
-  const recs = recordsRoot(doc2);
+function snapshotAttrs(snap) {
+  const encoded = /* @__PURE__ */ __name((bag) => new Map(Object.entries(bag).map(([key, value2]) => [key, encodeJson(value2)])), "encoded");
+  const records = /* @__PURE__ */ new Map();
   for (const [col, list4] of Object.entries(snap.collections)) {
     for (const row2 of list4) {
-      recs.setAttr(recordAttrKey(col, row2.id, META_CREATED), encodeJson(row2.createdAt));
-      recs.setAttr(recordAttrKey(col, row2.id, META_UPDATED), encodeJson(row2.updatedAt));
+      records.set(recordAttrKey(col, row2.id, META_CREATED), encodeJson(row2.createdAt));
+      records.set(recordAttrKey(col, row2.id, META_UPDATED), encodeJson(row2.updatedAt));
       for (const [f, v] of Object.entries(row2)) {
         if (f === "id" || f === "createdAt" || f === "updatedAt" || f.startsWith("_")) continue;
-        recs.setAttr(recordAttrKey(col, row2.id, f), encodeJson(v));
+        records.set(recordAttrKey(col, row2.id, f), encodeJson(v));
       }
     }
   }
+  return [
+    [PAGE_DATA_KV_ROOT, encoded(snap.kv)],
+    [PAGE_DATA_SHARED_ROOT, encoded(snap.shared ?? {})],
+    [PAGE_DATA_RECORDS_ROOT, records]
+  ];
+}
+__name(snapshotAttrs, "snapshotAttrs");
+function writeSnapshotInTx(doc2, snap) {
+  for (const [name, attrs] of snapshotAttrs(snap)) {
+    const root2 = doc2.get(name);
+    for (const [key, value2] of attrs) root2.setAttr(key, value2);
+  }
 }
 __name(writeSnapshotInTx, "writeSnapshotInTx");
+function replaceSnapshotInTx(doc2, snap) {
+  for (const [name, attrs] of snapshotAttrs(snap)) {
+    const root2 = doc2.get(name);
+    for (const [key] of [...root2.attrEntries()]) {
+      if (!attrs.has(String(key))) root2.deleteAttr(String(key));
+    }
+    for (const [key, value2] of attrs) if (root2.getAttr(key) !== value2) root2.setAttr(key, value2);
+  }
+}
+__name(replaceSnapshotInTx, "replaceSnapshotInTx");
 function readRecordsMap(doc2) {
   const cols = /* @__PURE__ */ new Map();
   for (const [rawKey, rawVal] of recordsRoot(doc2).attrEntries()) {
@@ -68171,7 +68288,7 @@ function readPageData(doc2) {
   const colMap = readRecordsMap(doc2);
   const collections = {};
   for (const colName of [...colMap.keys()].sort()) {
-    const rows = [...colMap.get(colName).values()].map(finalizeRecord).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    const rows = [...colMap.get(colName).values()].filter((record3) => record3["createdAt"] !== void 0).map(finalizeRecord).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     if (rows.length > 0) collections[colName] = rows;
   }
   return {
@@ -68303,20 +68420,21 @@ function recordFieldBytes(field, raw) {
 }
 __name(recordFieldBytes, "recordFieldBytes");
 function recordTotalBytes(rec) {
+  if (!rec.hasCreated) return 0;
   const effectiveUpdatedBytes = rec.hasUpdated ? rec.updatedBytes : rec.createdBytes;
   return REC_SHELL_BYTES + rec.idBytes + rec.createdBytes + effectiveUpdatedBytes + rec.fieldsBytes;
 }
 __name(recordTotalBytes, "recordTotalBytes");
 function collectionTotalBytes(col) {
-  const count2 = col.records.size;
+  const count2 = col.shown;
   if (count2 === 0) return 0;
   return COL_SHELL_BYTES + col.nameBytes + col.totalRecordBytes + (count2 - 1) * 2;
 }
 __name(collectionTotalBytes, "collectionTotalBytes");
 function toPageRecord(rec) {
-  const createdAt = rec.hasCreated ? rec.createdVal : "";
-  const updatedAt = rec.hasUpdated ? rec.updatedVal : createdAt;
-  const raw = { id: rec.id, createdAt, updatedAt };
+  const createdAt2 = rec.hasCreated ? rec.createdVal : "";
+  const updatedAt = rec.hasUpdated ? rec.updatedVal : createdAt2;
+  const raw = { id: rec.id, createdAt: createdAt2, updatedAt };
   for (const [field, entry2] of rec.fields) {
     raw[field] = decodeJson(entry2.raw);
   }
@@ -68332,6 +68450,8 @@ var PageDataIndex = class {
   sharedBytes = /* @__PURE__ */ new Map();
   sharedTotalBytes = 0;
   collections = /* @__PURE__ */ new Map();
+  /** Collections with a record in them. */
+  shownCollections = 0;
   recordCount = 0;
   allCollectionsBytes = 0;
   kvNode;
@@ -68411,6 +68531,7 @@ var PageDataIndex = class {
       col = {
         nameBytes: utf8Length2(JSON.stringify(colName)),
         records: /* @__PURE__ */ new Map(),
+        shown: 0,
         totalRecordBytes: 0,
         totalBytes: 0
       };
@@ -68434,9 +68555,9 @@ var PageDataIndex = class {
         totalBytes: 0
       };
       col.records.set(id2, rec);
-      this.recordCount += 1;
     }
     const oldRecBytes = rec.totalBytes;
+    const wasShown = rec.hasCreated;
     if (field === META_CREATED) {
       if (present) {
         const val = decodeJson(rawVal);
@@ -68472,24 +68593,22 @@ var PageDataIndex = class {
         rec.fieldsBytes -= prev.bytes;
       }
     }
-    if (!rec.hasCreated && !rec.hasUpdated && rec.fields.size === 0) {
-      col.records.delete(id2);
-      this.recordCount -= 1;
-      col.totalRecordBytes -= oldRecBytes;
-    } else {
-      rec.totalBytes = recordTotalBytes(rec);
-      col.totalRecordBytes += rec.totalBytes - oldRecBytes;
+    if (rec.hasCreated !== wasShown) {
+      const more = rec.hasCreated ? 1 : -1;
+      if (col.shown === 0) this.shownCollections += 1;
+      col.shown += more;
+      if (col.shown === 0) this.shownCollections -= 1;
+      this.recordCount += more;
     }
-    if (col.records.size === 0) {
-      this.collections.delete(colName);
-      this.allCollectionsBytes -= oldColBytes;
-    } else {
-      col.totalBytes = collectionTotalBytes(col);
-      this.allCollectionsBytes += col.totalBytes - oldColBytes;
-    }
+    rec.totalBytes = recordTotalBytes(rec);
+    col.totalRecordBytes += rec.totalBytes - oldRecBytes;
+    if (!rec.hasCreated && !rec.hasUpdated && rec.fields.size === 0) col.records.delete(id2);
+    col.totalBytes = collectionTotalBytes(col);
+    this.allCollectionsBytes += col.totalBytes - oldColBytes;
+    if (col.records.size === 0) this.collections.delete(colName);
   }
   get collectionCount() {
-    return this.collections.size;
+    return this.shownCollections;
   }
   get totalItems() {
     return this.kvBytes.size + this.sharedBytes.size + this.recordCount;
@@ -68497,7 +68616,7 @@ var PageDataIndex = class {
   serializedBytes() {
     const k = this.kvBytes.size;
     const s = this.sharedBytes.size;
-    const c = this.collections.size;
+    const c = this.shownCollections;
     if (k === 0 && s === 0 && c === 0) return 0;
     let bytes2 = OUTER_HEADER_BYTES + OUTER_FOOTER_BYTES;
     bytes2 += k === 0 ? KV_EMPTY_BYTES : KV_OPEN_CLOSE_BYTES + this.kvTotalBytes + (k - 1) * 2;
@@ -68507,33 +68626,33 @@ var PageDataIndex = class {
   }
   stats() {
     const collectionCounts = {};
-    for (const name of [...this.collections.keys()].sort()) {
-      collectionCounts[name] = this.collections.get(name).records.size;
+    for (const name of this.listCollections()) {
+      collectionCounts[name] = this.collections.get(name).shown;
     }
     return {
       keyCount: this.kvBytes.size,
       sharedKeyCount: this.sharedBytes.size,
-      collectionCount: this.collections.size,
+      collectionCount: this.shownCollections,
       recordCount: this.recordCount,
       collectionCounts,
       bytes: this.serializedBytes()
     };
   }
   listCollections() {
-    return [...this.collections.keys()].sort();
+    return [...this.collections].filter(([, col]) => col.shown > 0).map(([name]) => name).sort();
   }
   hasRecord(collection, id2) {
-    return this.collections.get(collection)?.records.has(id2) ?? false;
+    return this.collections.get(collection)?.records.get(id2)?.hasCreated ?? false;
   }
   getRecord(collection, id2) {
     const rec = this.collections.get(collection)?.records.get(id2);
-    return rec ? toPageRecord(rec) : null;
+    return rec?.hasCreated ? toPageRecord(rec) : null;
   }
   listRecords(collection) {
     const col = this.collections.get(collection);
     if (!col) return [];
     const rows = [];
-    for (const rec of col.records.values()) rows.push(toPageRecord(rec));
+    for (const rec of col.records.values()) if (rec.hasCreated) rows.push(toPageRecord(rec));
     return rows;
   }
   recordAttrKeys(collection, id2) {
@@ -68638,7 +68757,12 @@ function prepareRecordPatch(patch, errorMessage = "Patch must be an object.") {
   return ops;
 }
 __name(prepareRecordPatch, "prepareRecordPatch");
-function putRecordInTx(recs, collection, id2, entries2, now2) {
+function putRecordInTx(doc2, collection, id2, entries2, now2) {
+  const recs = recordsRoot(doc2);
+  const index3 = getPageDataIndex(doc2);
+  if (!index3.hasRecord(collection, id2)) {
+    for (const key of index3.recordAttrKeys(collection, id2)) recs.deleteAttr(key);
+  }
   const encodedNow = encodeJson(now2);
   recs.setAttr(recordAttrKey(collection, id2, META_CREATED), encodedNow);
   recs.setAttr(recordAttrKey(collection, id2, META_UPDATED), encodedNow);
@@ -68695,6 +68819,15 @@ function restoreAttrs(root2, map9) {
   }
 }
 __name(restoreAttrs, "restoreAttrs");
+function clearPageData(doc2, origin = null) {
+  doc2.transact(() => {
+    clearCrdtRootsInTx(doc2);
+    if (readItemText(doc2, PAGE_DATA_FILE) !== null) {
+      deleteItemFile(doc2, PAGE_DATA_FILE, origin);
+    }
+  }, origin);
+}
+__name(clearPageData, "clearPageData");
 function applyPageDataBatch(doc2, input, origin = null) {
   const addedIds = [];
   const now2 = (/* @__PURE__ */ new Date()).toISOString();
@@ -68797,7 +68930,7 @@ function applyPageDataBatch(doc2, input, origin = null) {
       const addedKeysById = /* @__PURE__ */ new Map();
       for (const add of colAdds) {
         addedIds.push(add.id);
-        putRecordInTx(recs, colName, add.id, add.entries, now2);
+        putRecordInTx(doc2, colName, add.id, add.entries, now2);
         if (colDeletes.length > 0) {
           const keys3 = addedKeysById.get(add.id) ?? [];
           keys3.push(
@@ -68845,6 +68978,30 @@ function applyPageDataBatch(doc2, input, origin = null) {
   return { addedIds };
 }
 __name(applyPageDataBatch, "applyPageDataBatch");
+function importPageDataJson(doc2, jsonText, origin = null) {
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return false;
+  }
+  const beforeSnap = readPageData(doc2);
+  const snap = normalizeImportedPayload(parsed);
+  doc2.transact(() => {
+    replaceSnapshotInTx(doc2, snap);
+    if (readItemText(doc2, PAGE_DATA_FILE) !== null) {
+      deleteItemFile(doc2, PAGE_DATA_FILE, origin);
+    }
+  }, origin);
+  try {
+    assertQuota(doc2);
+  } catch (err2) {
+    doc2.transact(() => replaceSnapshotInTx(doc2, beforeSnap), origin);
+    throw err2;
+  }
+  return true;
+}
+__name(importPageDataJson, "importPageDataJson");
 
 // ../../packages/model/src/item.ts
 var ITEM_FILES = "files";
@@ -68956,6 +69113,19 @@ function checkItemRoom(doc2, path, added) {
   }
 }
 __name(checkItemRoom, "checkItemRoom");
+function checkItemPlace(doc2, path, moving) {
+  if (doc2.get(ITEM_FILES).hasAttr(path)) return;
+  for (const { path: other } of readItemFiles(doc2)) {
+    if (other === moving) continue;
+    if (other.startsWith(`${path}/`)) {
+      throw new ItemFileError(`\u201C${path}\u201D is a folder here already.`, "exists");
+    }
+    if (path.startsWith(`${other}/`)) {
+      throw new ItemFileError(`\u201C${other}\u201D is a file, so it can't hold \u201C${path}\u201D.`, "exists");
+    }
+  }
+}
+__name(checkItemPlace, "checkItemPlace");
 function writeItemText(doc2, path, text14, origin = null) {
   checkItemRoom(doc2, path, text14.length);
   doc2.transact(() => {
@@ -68967,19 +69137,10 @@ function writeItemText(doc2, path, text14, origin = null) {
       if (text14) node2.insert(0, text14);
       return;
     }
-    const current = node2.toString();
-    if (current === text14) return;
-    let start = 0;
-    const max2 = Math.min(current.length, text14.length);
-    while (start < max2 && current[start] === text14[start]) start++;
-    let end = 0;
-    while (end < max2 - start && current[current.length - 1 - end] === text14[text14.length - 1 - end]) {
-      end++;
-    }
-    const removed = current.length - start - end;
-    if (removed > 0) node2.delete(start, removed);
-    const inserted = text14.slice(start, text14.length - end);
-    if (inserted) node2.insert(start, inserted);
+    const edit2 = textEdit(node2.toString(), text14);
+    if (!edit2) return;
+    if (edit2.to > edit2.from) node2.delete(edit2.from, edit2.to - edit2.from);
+    if (edit2.insert) node2.insert(edit2.from, edit2.insert);
   }, origin);
 }
 __name(writeItemText, "writeItemText");
@@ -69554,7 +69715,7 @@ var deltaToPNode = /* @__PURE__ */ __name((d, schema5, dformat, attributedNodes 
   return pNode;
 }, "deltaToPNode");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/delta/transformer/core.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/transformer/core.js
 var TransformResult = class _TransformResult {
   static {
     __name(this, "TransformResult");
@@ -69705,7 +69866,7 @@ var $template = (
   Template.prototype.$type = $type("d:template", Template)
 );
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/delta/transformer/pipe.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/transformer/pipe.js
 var buildStages = /* @__PURE__ */ __name(($in, stageFns) => {
   let $cur = $in;
   const stages = [];
@@ -69808,7 +69969,7 @@ var pipe = /* @__PURE__ */ __name(($in, ...fns) => {
   return new Pipe($in, $out, stages);
 }, "pipe");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/delta/transformer/inline.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/transformer/inline.js
 var Seg = class {
   static {
     __name(this, "Seg");
@@ -70428,7 +70589,7 @@ var Inline = class extends Template {
 };
 var inline = /* @__PURE__ */ __name(($d, names) => new Inline($d, names), "inline");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/delta/transformer/children.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/transformer/children.js
 var ChildrenTransformer = class extends Transformer {
   static {
     __name(this, "ChildrenTransformer");
@@ -70575,7 +70736,7 @@ var Children = class extends Template {
 };
 var children = /* @__PURE__ */ __name(($d, handler) => new Children($d, handler), "children");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/delta/transformer/attribution-to-format.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/transformer/attribution-to-format.js
 var Y_PREFIX = "y-attributed-";
 var Y_ATTRS = "y-attributed-attrs";
 var CONTENT_KEYS = { insert: "y-attributed-insert", delete: "y-attributed-delete", format: "y-attributed-format" };
@@ -71310,10 +71471,15 @@ ${baseYaml(readBase(doc2))}\`\`\`
   const title = readTitle(doc2);
   if (isItem(doc2)) return itemVersionMarkdown(doc2, title);
   const tags = frontmatterTags(doc2);
-  const frontmatter2 = createFrontmatter({
-    ...title ? { title } : {},
-    ...tags.length > 0 ? { tags } : {}
-  });
+  const description = handDescription(doc2);
+  const frontmatter2 = createFrontmatter(
+    {
+      ...title ? { title } : {},
+      ...description ? { description } : {},
+      ...tags.length > 0 ? { tags } : {}
+    },
+    readProperties(doc2)
+  );
   return serializeMarkdown({ frontmatter: frontmatter2, doc: noteBodyForDisplay(doc2) });
 }
 __name(versionMarkdown, "versionMarkdown");
@@ -71426,8 +71592,6 @@ function emptyDoc() {
 __name(emptyDoc, "emptyDoc");
 
 // ../../packages/model/src/description.ts
-var META_DESCRIPTION_OF = "descriptionOf";
-var META_DESCRIPTION_ASK = "descriptionAsk";
 function readDescriptionOf(doc2) {
   const value2 = doc2.get(NOTE_META).getAttr(META_DESCRIPTION_OF);
   return typeof value2 === "string" ? value2 : null;
@@ -72007,24 +72171,31 @@ function summarise2(before, after) {
   if (added > 0 || removed > 0) {
     return `+${added} \u2212${removed} ${added + removed === 1 ? "line" : "lines"}`;
   }
-  const title = was.title !== now2.title;
-  const tags = was.tags !== now2.tags;
-  if (title && tags) return "Title and tags changed";
-  if (title) return "Title changed";
-  if (tags) return "Tags changed";
-  return "No text changes";
+  const parts2 = ["title", "description", "tags", "properties"].filter(
+    (part) => was[part] !== now2[part]
+  );
+  if (parts2.length === 0) return "No text changes";
+  const words = [parts2.slice(0, -1).join(", "), parts2.at(-1)].filter(Boolean).join(" and ");
+  return `${words[0].toUpperCase()}${words.slice(1)} changed`;
 }
 __name(summarise2, "summarise");
 function versionParts(markdown) {
   const { frontmatter: frontmatter2, body } = splitFrontmatter(markdown);
   const title = [];
   const tags = [];
+  const properties = [];
+  const description = [];
   for (const line of splitLines2(frontmatter2).slice(1).filter((each) => each !== "---" && each !== "")) {
-    (line.startsWith("title:") ? title : tags).push(line);
+    if (line.startsWith("title:")) title.push(line);
+    else if (line.startsWith("description:")) description.push(line);
+    else if (line.startsWith("tags:")) tags.push(line);
+    else properties.push(line);
   }
   return {
     title: title.join("\n"),
+    description: description.join("\n"),
     tags: tags.join("\n"),
+    properties: properties.join("\n"),
     body: splitLines2(body).filter((line) => line.trim() !== "")
   };
 }
@@ -72089,6 +72260,15 @@ __name(gist, "gist");
 
 // ../../packages/model/src/comments/item-places.ts
 var fileNode = itemFileNode;
+function itemAnchor(doc2, file, from4, to) {
+  const node2 = fileNode(doc2, file);
+  if (!node2 || from4 < 0 || to <= from4 || to > node2.length) return null;
+  const json2 = /* @__PURE__ */ __name((index3, assoc) => relativePositionToJSON(
+    createRelativePositionFromTypeIndex(node2, index3, assoc)
+  ), "json");
+  return { from: json2(from4, 0), to: json2(to, -1) };
+}
+__name(itemAnchor, "itemAnchor");
 function lineAt(text14, offset3) {
   let line = 1;
   for (let i = 0; i < offset3 && i < text14.length; i++) if (text14.charCodeAt(i) === 10) line++;
@@ -72887,6 +73067,27 @@ function createThread(doc2, thread, origin = null) {
   }, origin);
 }
 __name(createThread, "createThread");
+var SENT = /* @__PURE__ */ new Set(["target", "delivery"]);
+function cloneThread(doc2, id2, from4, anchor) {
+  const node2 = new YNode();
+  doc2.get(NOTE_COMMENTS).setAttr(id2, node2);
+  const plain = /* @__PURE__ */ __name((value2) => JSON.parse(JSON.stringify(value2 ?? null)), "plain");
+  for (const [name, value2] of from4.attrEntries()) {
+    if (String(name) !== "anchor" && !SENT.has(String(name))) {
+      node2.setAttr(String(name), plain(value2));
+    }
+  }
+  node2.setAttr("anchor", plain(anchor));
+  const comments = from4.toArray().filter((child2) => child2 instanceof YNode);
+  node2.push(
+    comments.map((comment) => {
+      const copy2 = new YNode();
+      for (const [name, value2] of comment.attrEntries()) copy2.setAttr(String(name), plain(value2));
+      return copy2;
+    })
+  );
+}
+__name(cloneThread, "cloneThread");
 function createNoteThread(doc2, thread, origin = null) {
   createThread(doc2, { ...thread, anchor: null, quote: "", scope: "note" }, origin);
 }
@@ -73092,13 +73293,18 @@ function deltaToJson(node2, type) {
   for (const [name, attr] of Object.entries(node2.attrs ?? {})) attrs[name] = attr.value ?? null;
   const content3 = [];
   for (const op of node2.children ?? []) {
+    const marks = Object.entries(op.format ?? {}).map(
+      ([mark, markAttrs]) => markAttrs && Object.keys(markAttrs).length > 0 ? { type: mark, attrs: { ...markAttrs } } : { type: mark }
+    );
     if (typeof op.insert === "string") {
-      const marks = Object.entries(op.format ?? {}).map(
-        ([mark, markAttrs]) => markAttrs && Object.keys(markAttrs).length > 0 ? { type: mark, attrs: { ...markAttrs } } : { type: mark }
-      );
       content3.push({ type: "text", text: op.insert, ...marks.length > 0 ? { marks } : {} });
     } else if (Array.isArray(op.insert)) {
-      for (const child2 of op.insert) content3.push(deltaToJson(child2, child2.name ?? "unknown"));
+      for (const child2 of op.insert) {
+        content3.push({
+          ...deltaToJson(child2, child2.name ?? "unknown"),
+          ...marks.length > 0 ? { marks } : {}
+        });
+      }
     }
   }
   return { type, attrs, content: content3 };
@@ -73144,6 +73350,7 @@ function restoreContent(doc2, version2, origin = null) {
       setTitle(doc2, readTitle(version2));
       setTagKeys(doc2, tagKeys(version2));
       replaceProperties(doc2, readProperties(version2));
+      if (handDescription(version2) !== null) takeDescription(doc2, version2);
       if (isBase(doc2) && isBase(version2)) writeBase(doc2, readBase(version2));
       if (isItem(doc2) && isItem(version2)) restoreItemFiles(doc2, version2, origin);
     }, origin);
@@ -73802,7 +74009,7 @@ function deleteFolder(doc2, id2, origin = null, options = {}) {
   if (!target) throw new WorkspaceError("No such folder");
   const doomed = snapshot.folders.filter((folder) => isWithin(snapshot.folders, folder.id, id2));
   const doomedIds = new Set(doomed.map((folder) => folder.id));
-  const destination = target.parentId !== null && !doomedIds.has(target.parentId) ? target.parentId : null;
+  const destination = target.parentId !== null && !doomedIds.has(target.parentId) && child(doc2, WORKSPACE_FOLDERS, target.parentId) ? target.parentId : null;
   const moving = [];
   const visit4 = /* @__PURE__ */ __name((folderId) => {
     moving.push(...snapshot.notes.filter((note) => note.folderId === folderId).sort(compareOrder));
@@ -74335,7 +74542,7 @@ function endPosition(doc2, parentId, kind) {
     if (!(value2 instanceof YNode)) continue;
     if (stringOrNull(value2.getAttr(parentAttr)) !== parentId) continue;
     const position2 = stringOrNull(value2.getAttr("position")) ?? "a0";
-    if (last4 === null || position2 > last4) last4 = position2;
+    if ((last4 === null || position2 > last4) && isOrderKey(position2)) last4 = position2;
   }
   return keyBetween(last4, null);
 }
@@ -74400,6 +74607,7 @@ function mergeFolder(doc2, sourceId, targetId, origin = null) {
       if (!dstByName.has(key)) dstByName.set(key, folder);
     }
     for (const sub of srcFolders) {
+      if (sub.id === dst) continue;
       const key = norm(sub.name);
       const twin = dstByName.get(key);
       if (twin) {
@@ -74483,6 +74691,49 @@ function raiseFolderKeyFloor(doc2, folderId, floor2, origin = null) {
   doc2.transact(() => node2.setAttr(KEY_FLOOR_ATTR, clamped), origin);
 }
 __name(raiseFolderKeyFloor, "raiseFolderKeyFloor");
+function raiseKeyFloors(doc2, key, origin = null) {
+  const parsed = parseNoteKey(key);
+  if (!parsed) return;
+  for (const folder of readFolders(doc2)) {
+    if (folder.keyPrefix === parsed.prefix) {
+      raiseFolderKeyFloor(doc2, folder.id, parsed.number, origin);
+    }
+  }
+}
+__name(raiseKeyFloors, "raiseKeyFloors");
+function keyFloor(folders, prefix) {
+  let floor2 = 0;
+  for (const folder of folders) {
+    if (folder.keyPrefix === prefix) floor2 = Math.max(floor2, folder.keyFloor ?? 0);
+  }
+  return floor2;
+}
+__name(keyFloor, "keyFloor");
+function carryFolder(doc2, id2, from4, options, origin = null) {
+  doc2.transact(() => {
+    if (from4.sortMode !== "manual") setSortMode(doc2, id2, from4.sortMode, origin);
+    if (from4.together) setTogether(doc2, id2, origin);
+    if (from4.aiDescription) setFolderAiDescription(doc2, id2, from4.aiDescription, origin);
+    if (options.moved && from4.keyPrefix) {
+      setFolderKeys(
+        doc2,
+        id2,
+        {
+          prefix: from4.keyPrefix,
+          floor: from4.keyFloor ?? 0,
+          inherit: from4.keyInherit !== false
+        },
+        origin
+      );
+    }
+  }, origin);
+}
+__name(carryFolder, "carryFolder");
+function setTogether(doc2, folderId, origin = null) {
+  const node2 = folderId === null ? doc2.get(WORKSPACE_ROOT) : requireFolder(doc2, folderId);
+  doc2.transact(() => node2.setAttr("together", true), origin);
+}
+__name(setTogether, "setTogether");
 function registerNote(doc2, note, origin = null) {
   if (child(doc2, WORKSPACE_NOTES, note.id)) return;
   const ends = note.position === void 0 ? lastPositions(doc2) : null;
@@ -74515,7 +74766,9 @@ function lastPositions(doc2) {
     const folderId = stringOrNull(value2.getAttr("folder"));
     const position2 = stringOrNull(value2.getAttr("position")) ?? "a0";
     const last4 = kept.last.get(folderId);
-    if (last4 === void 0 || position2 > last4) kept.last.set(folderId, position2);
+    if ((last4 === void 0 || position2 > last4) && isOrderKey(position2)) {
+      kept.last.set(folderId, position2);
+    }
   }
   kept.at = kept.updates;
   return kept;
@@ -74941,6 +75194,10 @@ var fail = /* @__PURE__ */ __name((failure2) => {
 }, "fail");
 var NOTE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 var MAX_BASES = 8;
+var shownPlaces = /* @__PURE__ */ __name((snapshot) => ({
+  ...snapshot,
+  ...effectivePlaces(snapshot.folders, snapshot.notes)
+}), "shownPlaces");
 var NoteCatalog = class {
   constructor(ops) {
     this.ops = ops;
@@ -74974,9 +75231,13 @@ var NoteCatalog = class {
       this.workspaceSnapshot = null;
       this.purgedSnapshot = null;
     }
-    this.workspaceSnapshot ??= readWorkspace(doc2);
+    this.workspaceSnapshot ??= shownPlaces(readWorkspace(doc2));
     this.purgedSnapshot ??= purgedIds(doc2);
     return { workspace: this.workspaceSnapshot, purged: this.purgedSnapshot };
+  }
+  /** The folder a note shows in: the top level when its own is gone. */
+  shownFolder(folderId) {
+    return folderId !== null && hasFolder(this.workspace, folderId) ? folderId : null;
   }
   /** A note as listings see it, cached by revision and folder. */
   info(id2, folderId) {
@@ -75064,7 +75325,7 @@ var NoteCatalog = class {
   require(id2) {
     if (!NOTE_ID.test(id2)) throw new LocalError(400, "invalid_request", "Invalid note id");
     const entry2 = isPurged(this.workspace, id2) ? null : noteEntry(this.workspace, id2);
-    const info = entry2 && this.info(id2, entry2.folderId);
+    const info = entry2 && this.info(id2, this.shownFolder(entry2.folderId));
     if (!info) throw new LocalError(404, "not_found", "No such note");
     return { doc: this.ops.note(id2), info };
   }
@@ -75106,6 +75367,10 @@ var NoteCatalog = class {
   }
   folders() {
     return this.snapshot().workspace.folders;
+  }
+  /** The tree with each folder and note where the apps show it (`effectivePlaces`). */
+  tree() {
+    return this.snapshot().workspace;
   }
   folder(id2) {
     return this.folders().find((folder) => folder.id === id2);
@@ -75193,7 +75458,7 @@ var NoteCatalog = class {
   notesByKey(key) {
     return (this.idsByKey().get(key) ?? []).flatMap((id2) => {
       const entry2 = isPurged(this.workspace, id2) ? null : noteEntry(this.workspace, id2);
-      const note = entry2 && this.info(id2, entry2.folderId);
+      const note = entry2 && this.info(id2, this.shownFolder(entry2.folderId));
       return note?.key === key && !note.deleted ? [{ id: note.id, title: note.title, updatedAt: note.updatedAt }] : [];
     });
   }
@@ -75308,7 +75573,7 @@ var NoteCatalog = class {
   describe(id2, folderId) {
     if (isPurged(this.ops.workspace, id2)) return null;
     const filed = folderId !== void 0 ? folderId : noteFolderOf(this.ops.workspace, id2);
-    return this.info(id2, filed);
+    return this.info(id2, this.shownFolder(filed));
   }
   /**
    * Runs `edit` for an agent session (PEN-152), and records the notes it changed and whether it
@@ -75361,7 +75626,19 @@ var ATTACHMENT_EXTS = [
   "pdf",
   "bin",
   "heic",
-  "avif"
+  "avif",
+  "excalidraw",
+  "docx",
+  "xlsx",
+  "pptx",
+  "csv",
+  "txt",
+  "zip",
+  "mp3",
+  "m4a",
+  "wav",
+  "mp4",
+  "mov"
 ];
 var SHA256_HEX2 = /^[0-9a-f]{64}$/;
 var EXT_RE = /^[a-z0-9]{1,10}$/;
@@ -75420,6 +75697,8 @@ var LocalAttachments = class {
     const markdown = isImageType(contentType) ? `![${label}](${path})` : `[${label || path}](${path})`;
     const file = { id: input.id, sha256: sha2562, path, contentType, bytes: bytes2.length, markdown };
     if (versionMarkdown(doc2).includes(`(${path})`)) {
+      await this.ops.keepAttachment(bytes2, path.slice(path.lastIndexOf(".") + 1));
+      this.ops.engine.replica.markDirty(input.id);
       return { ...file, added: false, baseVersion: this.notes.remember(input.id, doc2) };
     }
     const op = {
@@ -75463,8 +75742,11 @@ var LocalAttachments = class {
     }
     return { path: canonical, contentType: sniffFileType(bytes2.subarray(0, 64)), bytes: bytes2 };
   }
-  /** Stores attachment bytes verified against their expected SHA-256 hash (A828). */
-  async keepAttachment(sha2562, bytes2, ext) {
+  /**
+   * Stores attachment bytes verified against their expected SHA-256 hash (A828). `noteId`: the note
+   * that shows it, which may have synced already, so the next sync looks at it again.
+   */
+  async keepAttachment(sha2562, bytes2, ext, noteId) {
     if (!SHA256_HEX2.test(sha2562)) {
       throw new LocalError(400, "invalid_request", "Not an attachment");
     }
@@ -75476,6 +75758,7 @@ var LocalAttachments = class {
     if (kept.sha256 !== sha2562) {
       throw new LocalError(400, "hash_mismatch", "The file does not have that SHA-256");
     }
+    if (noteId) this.ops.engine.replica.markDirty(noteId);
     return { sha256: sha2562, path: kept.path };
   }
   /**
@@ -75960,6 +76243,13 @@ function assignNames(input) {
     const file = stem(named3.slice(named3.lastIndexOf("/") + 1));
     committed.set(id2, [...committed.get(id2) ?? [], file]);
   }
+  const folderPathKeys = new Set([...dirs.values()].map(nameKey));
+  const onFolder = /* @__PURE__ */ __name((entry2, held, key) => {
+    const ext = held.base ? BASE_EXT : held.ext ? `.${held.ext}` : null;
+    if (ext === null) return false;
+    const dir = entry2.folderId === null ? "" : dirs.get(entry2.folderId) ?? "";
+    return folderPathKeys.has(`${dir ? `${nameKey(dir)}/` : ""}${key}${ext}`);
+  }, "onFolder");
   const names = /* @__PURE__ */ new Map();
   const later = [];
   for (const entry2 of live) {
@@ -75971,17 +76261,18 @@ function assignNames(input) {
     );
     const claim = storedNoteName(registry.getAttr(entry2.id)) ?? (kept === void 0 ? null : { base, name: kept });
     const key = claim ? nameKey(claim.name) : null;
-    if (claim && claim.base === base && key !== null && !taken.has(key)) {
+    if (claim && claim.base === base && key !== null && !taken.has(key) && !onFolder(entry2, held, key)) {
       taken.add(key);
       names.set(entry2.id, { base, name: claim.name, title });
     } else {
-      later.push([entry2.id, base, title]);
+      later.push([entry2, base, title]);
     }
   }
-  for (const [id2, base, title] of later) {
-    const name = uniqueName(base, id2, (key) => taken.has(key));
+  for (const [entry2, base, title] of later) {
+    const held = summaries.get(entry2.id);
+    const name = uniqueName(base, entry2.id, (key) => taken.has(key) || onFolder(entry2, held, key));
     taken.add(nameKey(name));
-    names.set(id2, { base, name, title });
+    names.set(entry2.id, { base, name, title });
   }
   const paths = /* @__PURE__ */ new Map();
   for (const entry2 of live) {
@@ -77077,6 +77368,47 @@ var LocalComments = class {
   }
 };
 
+// ../../packages/git-notebook/src/local/sibling-place.ts
+function siblingPlace(tree, kind, id2, parentId, place) {
+  const together = parentId === null ? tree.rootTogether === true : tree.folders.find((folder) => folder.id === parentId)?.together === true;
+  const siblings = [];
+  if (together || kind === "folder") {
+    for (const each of tree.folders) {
+      if (each.parentId === parentId) {
+        siblings.push({ kind: "folder", id: each.id, position: each.position });
+      }
+    }
+  }
+  if (together || kind === "note") {
+    for (const each of tree.notes) {
+      if (each.folderId === parentId) {
+        siblings.push({ kind: "note", id: each.id, position: each.position });
+      }
+    }
+  }
+  const others = siblings.filter((each) => each.kind !== kind || each.id !== id2).sort(compareOrder);
+  const anchor = place?.before ?? place?.after;
+  let index3 = others.length;
+  if (anchor !== void 0) {
+    const at = others.findIndex((each) => each.id === anchor);
+    if (at < 0) return null;
+    index3 = place?.before !== void 0 ? at : at + 1;
+  }
+  const { position: position2, respace } = orderAt(others, index3);
+  return {
+    position: position2,
+    respace: respace.map((each) => ({ ...others[each.index], position: each.position }))
+  };
+}
+__name(siblingPlace, "siblingPlace");
+function respaceSiblings(workspace, parentId, place) {
+  for (const { kind, id: id2, position: position2 } of place.respace) {
+    if (kind === "folder") moveFolder(workspace, id2, parentId, position2);
+    else moveNote(workspace, id2, parentId, position2);
+  }
+}
+__name(respaceSiblings, "respaceSiblings");
+
 // ../../packages/git-notebook/src/local/folders.ts
 var MAX_LISTED = 200;
 var folderReply = /* @__PURE__ */ __name((folder) => ({
@@ -77122,19 +77454,20 @@ var LocalFolders = class {
         throw new LocalError(404, "folder_not_found", `No folder \u201C${input.path.trim()}\u201D`);
     }
     const parentId = folder?.id ?? null;
-    const sortMode2 = folder ? folder.sortMode : readWorkspace(this.workspace).rootSortMode;
+    const sortMode2 = folder ? folder.sortMode : this.notes.tree().rootSortMode;
     const children3 = folders.filter((each) => each.parentId === parentId);
     const notes = this.notes.live({ bases: true, items: true }).filter((note) => note.folderId === parentId);
-    const positions = new Map(
-      readWorkspace(this.workspace).notes.map((note) => [note.id, note.position])
-    );
-    const byName = /* @__PURE__ */ __name((a, b) => a.name.localeCompare(b.name), "byName");
-    children3.sort(
-      sortMode2 === "alpha" ? byName : (a, b) => a.position < b.position ? -1 : a.position > b.position ? 1 : 0
-    );
-    notes.sort(
-      sortMode2 === "alpha" ? (a, b) => a.title.localeCompare(b.title) : sortMode2 === "modified" ? (a, b) => b.updatedAt - a.updatedAt : (a, b) => (positions.get(a.id) ?? "") < (positions.get(b.id) ?? "") ? -1 : 1
-    );
+    const positions = new Map(this.notes.tree().notes.map((note) => [note.id, note.position]));
+    children3.sort(compareFolders(sortMode2));
+    const byMode = compareNotes(sortMode2);
+    const placed2 = notes.map((note) => ({
+      id: note.id,
+      title: note.title,
+      updatedAt: note.updatedAt,
+      position: positions.get(note.id) ?? "a0",
+      note
+    }));
+    notes.splice(0, notes.length, ...placed2.sort(byMode).map((each) => each.note));
     const shown = limit > 0 ? notes.slice(0, limit) : [];
     return {
       folder: folder ? {
@@ -77211,24 +77544,15 @@ var LocalFolders = class {
         );
       }
     }
-    let position2;
-    const sibling = patch.place?.before ?? patch.place?.after;
-    if (sibling !== void 0) {
-      const siblings = this.notes.folders().filter((each) => each.parentId === parentId && each.id !== id2).sort((a, b) => a.position < b.position ? -1 : 1);
-      const at = siblings.findIndex((each) => each.id === sibling);
-      if (at < 0) throw new LocalError(422, "folder_not_found", "The sibling folder is not there");
-      position2 = patch.place?.before !== void 0 ? keyBetween(siblings[at - 1]?.position ?? null, siblings[at].position) : keyBetween(siblings[at].position, siblings[at + 1]?.position ?? null);
-    }
-    const ops = this.notes.ops;
-    if (name !== void 0 && name !== folder.name) ops.renameFolder(id2, name);
-    if (patch.changeParent || position2 !== void 0) {
-      if (patch.changeParent && position2 === void 0 && parentId !== folder.parentId) {
-        const last4 = this.notes.folders().filter((each) => each.parentId === parentId).map((each) => each.position).sort().at(-1);
-        position2 = keyBetween(last4 ?? null, null);
-      }
-      if (position2 !== void 0 || parentId !== folder.parentId) {
-        ops.moveFolder(id2, parentId, position2 ?? folder.position);
-      }
+    const beside = patch.place?.before !== void 0 || patch.place?.after !== void 0 ? patch.place : void 0;
+    const place = siblingPlace(this.notes.tree(), "folder", id2, parentId, beside);
+    if (!place) throw new LocalError(422, "folder_not_found", "The sibling folder is not there");
+    if (name !== void 0 && name !== folder.name) this.notes.ops.renameFolder(id2, name);
+    if (beside || parentId !== folder.parentId) {
+      this.workspace.transact(() => {
+        this.notes.ops.moveFolder(id2, parentId, place.position);
+        respaceSiblings(this.workspace, parentId, place);
+      });
     }
     if (patch.sortMode !== void 0) setSortMode(this.workspace, id2, patch.sortMode);
     return folderReply(this.notes.folder(id2));
@@ -77289,6 +77613,9 @@ function itemWrite(change) {
   try {
     change();
   } catch (error) {
+    if (error instanceof PageDataError) {
+      throw new LocalError(400, "invalid_request", error.message);
+    }
     if (!(error instanceof ItemFileError)) throw error;
     const status = error.code === "not_found" ? 404 : error.code === "exists" ? 409 : 400;
     const code3 = error.code === "not_found" ? "file_not_found" : error.code === "exists" ? "file_exists" : error.code;
@@ -77296,6 +77623,29 @@ function itemWrite(change) {
   }
 }
 __name(itemWrite, "itemWrite");
+function fileText(doc2, path) {
+  return (path === PAGE_DATA_FILE ? serializePageData(doc2) : null) ?? readItemText(doc2, path);
+}
+__name(fileText, "fileText");
+function writeFileText(doc2, path, text14) {
+  if (path === PAGE_DATA_FILE) {
+    if (!importPageDataJson(doc2, text14)) {
+      throw new LocalError(400, "invalid_request", `${PAGE_DATA_FILE} must be JSON`);
+    }
+    return;
+  }
+  checkItemPlace(doc2, path);
+  writeItemText(doc2, path, text14);
+}
+__name(writeFileText, "writeFileText");
+function deleteFile(doc2, path) {
+  if (path === PAGE_DATA_FILE && hasPageData(doc2)) {
+    clearPageData(doc2);
+    return true;
+  }
+  return deleteItemFile(doc2, path);
+}
+__name(deleteFile, "deleteFile");
 var LocalItems = class {
   constructor(notes, ops, clock2) {
     this.notes = notes;
@@ -77434,7 +77784,10 @@ var LocalItems = class {
     const base = new Doc();
     try {
       applyUpdate(base, kept);
-      const state = /* @__PURE__ */ __name((of2) => new Map(readItemFiles(of2).map((file) => [file.path, JSON.stringify(file)])), "state");
+      const state = /* @__PURE__ */ __name((of2) => new Map([
+        ...readItemFiles(of2).map((file) => [file.path, JSON.stringify(file)]),
+        [PAGE_DATA_FILE, serializePageData(of2)]
+      ]), "state");
       const then = state(base);
       const now2 = state(doc2);
       const changed = paths.filter((path) => then.get(path) !== now2.get(path));
@@ -77453,11 +77806,7 @@ var LocalItems = class {
   /** One text file of an item, or `file_not_found`. */
   readItemFile(id2, kind, path) {
     const { doc: doc2 } = this.itemOf(id2, kind, false);
-    if (path === PAGE_DATA_FILE) {
-      const serialized = serializePageData(doc2);
-      if (serialized !== null) return serialized;
-    }
-    const text14 = readItemText(doc2, path);
+    const text14 = fileText(doc2, path);
     if (text14 === null) {
       throw new LocalError(404, "file_not_found", `The item has no text file \u201C${path}\u201D`);
     }
@@ -77528,10 +77877,10 @@ var LocalItems = class {
   /** Makes an item's file hold `text` (creating it), with the smallest edit. */
   writeItemFile(id2, kind, path, text14, baseVersion = null) {
     const { doc: doc2 } = this.itemOf(id2, kind, true);
-    const before = readItemText(doc2, path);
+    const before = fileText(doc2, path);
     checkPath(path);
     this.checkItemBase(id2, doc2, [path], baseVersion);
-    itemWrite(() => writeItemText(doc2, path, text14));
+    itemWrite(() => writeFileText(doc2, path, text14));
     return before === null ? "created" : before === text14 ? "same" : "changed";
   }
   /**
@@ -77544,6 +77893,7 @@ var LocalItems = class {
     if (paths.length === 0) throw new LocalError(400, "invalid_request", "files names no file");
     for (const path of paths) checkPath(path);
     const have = new Set(readItemFiles(doc2).map((file) => file.path));
+    if (hasPageData(doc2)) have.add(PAGE_DATA_FILE);
     const gone = paths.filter((path) => files[path] === null && !have.has(path));
     if (gone.length > 0) {
       throw new LocalError(
@@ -77553,33 +77903,32 @@ var LocalItems = class {
       );
     }
     this.checkItemBase(id2, doc2, paths, baseVersion);
-    const out = {
-      created: [],
-      changed: [],
-      removed: [],
-      same: []
-    };
-    itemWrite(
-      () => doc2.transact(() => {
-        for (const path of paths) {
-          const text14 = files[path];
-          if (text14 === null) {
-            deleteItemFile(doc2, path);
-            out.removed.push(path);
-            continue;
-          }
-          const before = readItemText(doc2, path);
-          writeItemText(doc2, path, text14);
-          (before === null ? out.created : before === text14 ? out.same : out.changed).push(path);
-        }
-      })
-    );
-    return out;
+    const removed = paths.filter((path) => files[path] === null);
+    const written = paths.filter((path) => files[path] !== null);
+    const apply = /* @__PURE__ */ __name((target) => {
+      const out = { created: [], changed: [], same: [] };
+      for (const path of removed) deleteFile(target, path);
+      for (const path of written) {
+        const text14 = files[path];
+        const before = fileText(target, path);
+        writeFileText(target, path, text14);
+        (before === null ? out.created : before === text14 ? out.same : out.changed).push(path);
+      }
+      return { ...out, removed };
+    }, "apply");
+    const trial = new Doc();
+    try {
+      applyUpdate(trial, encodeStateAsUpdate(doc2));
+      itemWrite(() => void apply(trial));
+    } finally {
+      trial.destroy();
+    }
+    return doc2.transact(() => apply(doc2));
   }
   /** Replaces `find`, which must occur once (or every occurrence with `all`), in a text file. */
   editItemFile(id2, kind, path, edit2, baseVersion = null) {
     const { doc: doc2 } = this.itemOf(id2, kind, true);
-    const text14 = readItemText(doc2, path);
+    const text14 = fileText(doc2, path);
     if (text14 === null) {
       throw new LocalError(404, "file_not_found", `The item has no text file \u201C${path}\u201D`);
     }
@@ -77591,14 +77940,14 @@ var LocalItems = class {
       throw new LocalError(422, "text_ambiguous", `The text occurs ${count2} times in \u201C${path}\u201D`);
     }
     const next = edit2.all ? text14.split(edit2.find).join(edit2.replace) : text14.replace(edit2.find, () => edit2.replace);
-    itemWrite(() => writeItemText(doc2, path, next));
+    itemWrite(() => writeFileText(doc2, path, next));
     return edit2.all ? count2 : 1;
   }
   /** Removes an item's file, or `file_not_found`. */
   deleteItemFile(id2, kind, path, baseVersion = null) {
     const { doc: doc2 } = this.itemOf(id2, kind, true);
     this.checkItemBase(id2, doc2, [path], baseVersion);
-    if (!deleteItemFile(doc2, path)) {
+    if (!deleteFile(doc2, path)) {
       throw new LocalError(404, "file_not_found", `The item has no file \u201C${path}\u201D`);
     }
   }
@@ -77606,7 +77955,13 @@ var LocalItems = class {
   renameItemFile(id2, kind, from4, to, baseVersion = null) {
     const { doc: doc2 } = this.itemOf(id2, kind, true);
     this.checkItemBase(id2, doc2, [from4, to], baseVersion);
-    itemWrite(() => renameItemFile(doc2, from4, to));
+    itemWrite(() => {
+      if (to === PAGE_DATA_FILE && hasPageData(doc2)) {
+        throw new ItemFileError(`There is a file \u201C${to}\u201D already.`, "exists");
+      }
+      checkItemPlace(doc2, to, from4);
+      renameItemFile(doc2, from4, to);
+    });
   }
   /** Renames a plugin's item (PEN-296): a note's title is its editor's, an item's is this. */
   renameItem(id2, title) {
@@ -77790,8 +78145,9 @@ function importedBefore(sources, parentOf) {
   const notes = /* @__PURE__ */ new Map();
   const folders = /* @__PURE__ */ new Map();
   for (const source2 of sources) {
-    notes.set(source2.path, source2.id);
-    let path = dirname(source2.path);
+    const at = spelled(source2.path);
+    notes.set(at, source2.id);
+    let path = dirname(at);
     for (let folder = source2.folder; folder !== null; folder = parentOf(folder)) {
       if (!folders.has(path)) folders.set(path, folder);
       if (path === "") break;
@@ -77821,6 +78177,14 @@ var dirname = /* @__PURE__ */ __name((path) => path.includes("/") ? path.slice(0
 var basename = /* @__PURE__ */ __name((path) => path.slice(path.lastIndexOf("/") + 1), "basename");
 var withoutMd = /* @__PURE__ */ __name((path) => path.replace(/\.md$/i, ""), "withoutMd");
 var extension2 = /* @__PURE__ */ __name((path) => /\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? null, "extension");
+var spelled = /* @__PURE__ */ __name((path) => path.normalize("NFC"), "spelled");
+var decoded = /* @__PURE__ */ __name((part) => {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}, "decoded");
 function normalisePath(path) {
   const out = [];
   for (const part of path.split("/")) {
@@ -77844,7 +78208,7 @@ var PathIndex = class {
   keys = /* @__PURE__ */ new Map();
   constructor(paths) {
     for (const [key, path] of paths) {
-      const lower = key.toLowerCase();
+      const lower = spelled(key).toLowerCase();
       if (!this.exact.has(lower)) this.exact.set(lower, path);
       this.keys.set(path, lower);
       const name = basename(lower);
@@ -77855,9 +78219,9 @@ var PathIndex = class {
     }
   }
   find(target, from4) {
-    const clean3 = target.trim().replace(/^\/+/, "");
+    const clean3 = spelled(target).trim().replace(/^\/+/, "");
     if (!clean3) return null;
-    const relative = normalisePath(`${dirname(from4)}/${clean3}`);
+    const relative = normalisePath(`${dirname(spelled(from4))}/${clean3}`);
     if (relative !== null) {
       const found3 = this.exact.get(relative.toLowerCase());
       if (found3) return found3;
@@ -77878,12 +78242,7 @@ function localTarget(url) {
   if (!url || url.startsWith("#") || /^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith("//")) {
     return null;
   }
-  const path = url.split(/[?#]/)[0] ?? "";
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return path;
-  }
+  return decoded(url.split(/[?#]/)[0] ?? "");
 }
 __name(localTarget, "localTarget");
 function embedSize(alias) {
@@ -78027,6 +78386,11 @@ function importedBase(base, root2, newId) {
 }
 __name(importedBase, "importedBase");
 var decoder4 = new TextDecoder();
+function createdAt(text14) {
+  const at = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(text14.trim()) ? `${text14.trim()}T00:00` : text14);
+  return Number.isFinite(at) ? at : null;
+}
+__name(createdAt, "createdAt");
 async function planObsidianImport(vault, options) {
   const before = options.before ?? { notes: /* @__PURE__ */ new Map(), folders: /* @__PURE__ */ new Map() };
   const leftOut = [];
@@ -78060,7 +78424,7 @@ async function planObsidianImport(vault, options) {
   const fresh = [];
   let skipped = 0;
   for (const entry2 of noteEntries) {
-    const old = before.notes.get(entry2.path);
+    const old = before.notes.get(spelled(entry2.path));
     if (old) {
       ids.set(entry2.path, old);
       skipped++;
@@ -78111,6 +78475,7 @@ async function planObsidianImport(vault, options) {
     } else if (frontmatter2) {
       meta = readNoteMeta(frontmatter2);
       const kept = /* @__PURE__ */ new Set(["title", "tags", "created", "description"]);
+      if (meta.created && createdAt(meta.created) === null) kept.delete("created");
       for (const key of frontmatterKeys(frontmatter2) ?? []) {
         if (!kept.has(key) && propertyNameProblem(key) !== null) {
           leftOut.push({ path: entry2.path, reason: "field", detail: key });
@@ -78155,22 +78520,33 @@ async function planObsidianImport(vault, options) {
     out.set(href, bytes2);
     stored3.set(path, { href, image: isImageType(type) });
   }
-  for (const [path, entry2] of fileEntries) {
-    if (used.has(path)) continue;
+  const others = new Set([...fileEntries.keys()].filter((path) => !used.has(path)));
+  if (skipped > 0 && others.size > 0) {
+    for (const entry2 of noteEntries) {
+      if (!before.notes.has(spelled(entry2.path))) continue;
+      const markdown = spelled(decoder4.decode(await vault.read(entry2.path)));
+      for (const path of others) {
+        const name = spelled(basename(path));
+        if (markdown.includes(name) || markdown.includes(encodeURI(name))) others.delete(path);
+      }
+    }
+  }
+  for (const path of others) {
+    const entry2 = fileEntries.get(path);
     leftOut.push({ path, reason: entry2.size > MAX_ATTACHMENT_BYTES ? "large" : "unused" });
   }
   const folders = [];
   const placed2 = /* @__PURE__ */ new Map();
   const place = /* @__PURE__ */ __name((path) => {
     if (placed2.has(path)) return placed2.get(path);
-    const existing = before.folders.get(path);
+    const existing = before.folders.get(spelled(path));
     if (existing) {
       placed2.set(path, existing);
       return existing;
     }
     const parent = path === "" ? null : place(dirname(path));
     const key = folderKey(path);
-    folders.push({ key, name: path === "" ? vault.name : basename(path), parent });
+    folders.push({ key, name: path === "" ? vault.name : spelled(basename(path)), parent });
     placed2.set(path, key);
     return key;
   }, "place");
@@ -78184,13 +78560,12 @@ async function planObsidianImport(vault, options) {
         if (ext === null || ext === "md") unresolved++;
       }
     });
-    const created = meta.created ? Date.parse(meta.created) : NaN;
     planned.push({
       id: ids.get(entry2.path),
       path: entry2.path,
       folder: place(dirname(entry2.path)),
-      title: (meta.title ?? withoutMd(basename(entry2.path))).replace(/[\r\n]+/g, " ").trim(),
-      created: Number.isFinite(created) ? created : entry2.created ?? null,
+      title: (meta.title ?? spelled(withoutMd(basename(entry2.path)))).replace(/[\r\n]+/g, " ").trim(),
+      created: (meta.created ? createdAt(meta.created) : null) ?? entry2.created ?? null,
       body: schema.nodeFromJSON(body),
       tags: vaultTags(meta.tags),
       properties,
@@ -78200,7 +78575,7 @@ async function planObsidianImport(vault, options) {
   const root2 = options.rootPath ?? vault.name;
   const bases = [];
   for (const entry2 of baseEntries) {
-    if (before.notes.has(entry2.path)) continue;
+    if (before.notes.has(spelled(entry2.path))) continue;
     const { definition: definition3, problems } = parseBaseYaml(
       decoder4.decode(await vault.read(entry2.path)),
       options.newId
@@ -78214,7 +78589,7 @@ async function planObsidianImport(vault, options) {
       id: options.newId(),
       path: entry2.path,
       folder: place(dirname(entry2.path)),
-      title: basename(entry2.path).replace(/\.base$/i, ""),
+      title: spelled(basename(entry2.path)).replace(/\.base$/i, ""),
       created: entry2.created ?? null,
       definition: base,
       notShown: base.views.filter((view) => !isShownLayout(view.type) && !SHIPPED_LAYOUTS.includes(view.type)).map((view) => view.name)
@@ -78268,19 +78643,29 @@ async function planObsidianImport(vault, options) {
     }
     if (node2.type === "image") {
       const file = storedFor(text7(attrs, "src"), from4);
-      return file ? [{ ...node2, attrs: { ...attrs, src: file.href } }] : [node2];
+      const linked = marks?.map((mark) => {
+        const to = mark.type === "link" ? storedFor(text7(mark.attrs, "href"), from4) : null;
+        return to ? { ...mark, attrs: { ...mark.attrs, href: to.href } } : mark;
+      });
+      return [
+        {
+          ...node2,
+          attrs: { ...attrs, ...file ? { src: file.href } : {} },
+          ...linked ? { marks: linked } : {}
+        }
+      ];
     }
     if (node2.type === "text" && marks?.some((mark) => mark.type === "link")) {
       const link2 = marks.find((mark) => mark.type === "link");
       const href = text7(link2.attrs, "href");
-      const others = marks.filter((mark) => mark !== link2);
-      const rest = /* @__PURE__ */ __name((each) => others.length ? { ...each, marks: others } : each, "rest");
+      const others2 = marks.filter((mark) => mark !== link2);
+      const rest = /* @__PURE__ */ __name((each) => others2.length ? { ...each, marks: others2 } : each, "rest");
       const target = localTarget(href);
       if (target === null) return [node2];
       if (extension2(target) === "md" || extension2(target) === null) {
         const noteId = noteFor(target, from4);
         if (!noteId) return [node2];
-        const heading2 = href.includes("#") ? decodeURIComponent(href.split("#")[1]) : null;
+        const heading2 = href.includes("#") ? decoded(href.split("#")[1]) : null;
         return [
           rest({
             type: "wikilink",
@@ -78322,18 +78707,19 @@ function fileTargets(node2) {
     case "wikilink":
       return attrs["noteId"] ? [] : [text7(attrs, "target")];
     case "image":
-      return [text7(attrs, "src")];
+      return [text7(attrs, "src"), ...linkTargets(node2)];
     case "rawInline": {
       const match = /^!\[\[([^\]]+)\]\]$/.exec(text7(attrs, "markdown"));
       return match ? [parseWikiReference(match[1]).target] : [];
     }
     case "text":
-      return (node2.marks ?? []).filter((mark) => mark.type === "link").map((mark) => text7(mark.attrs, "href"));
+      return linkTargets(node2);
     default:
       return [];
   }
 }
 __name(fileTargets, "fileTargets");
+var linkTargets = /* @__PURE__ */ __name((node2) => (node2.marks ?? []).filter((mark) => mark.type === "link").map((mark) => text7(mark.attrs, "href")), "linkTargets");
 function text7(attrs, name) {
   const value2 = attrs?.[name];
   return typeof value2 === "string" ? value2 : "";
@@ -78438,16 +78824,6 @@ var MAX_MARKDOWN_BYTES = MAX_NOTE_MARKDOWN_BYTES;
 var CREATE_RETRY_WINDOW_MS = 10 * 6e4;
 var encoder7 = new TextEncoder();
 var utf8 = /* @__PURE__ */ __name((text14) => encoder7.encode(text14).byteLength, "utf8");
-function orderKey(siblings, place) {
-  const anchor = place?.before ?? place?.after ?? null;
-  const at = anchor === null ? -1 : siblings.findIndex((sibling) => sibling.id === anchor);
-  if (at < 0) return keyBetween(siblings.at(-1)?.position ?? null, null);
-  if (place?.before !== void 0) {
-    return keyBetween(at > 0 ? siblings[at - 1].position : null, siblings[at].position);
-  }
-  return keyBetween(siblings[at].position, siblings[at + 1]?.position ?? null);
-}
-__name(orderKey, "orderKey");
 var LocalNoteWrites = class {
   constructor(notes, ops, reader, clock2) {
     this.notes = notes;
@@ -78662,15 +79038,16 @@ var LocalNoteWrites = class {
       if (!options.fallback || entry2) {
         throw new LocalError(422, "folder_not_found", "No such folder");
       }
-      const place = fallbackFolder(this.workspace, folderId);
-      if (!("folderId" in place)) {
+      const place2 = fallbackFolder(this.workspace, folderId);
+      if (!("folderId" in place2)) {
         throw new LocalError(422, "folder_not_found", "No such folder");
       }
-      folderId = place.folderId;
+      folderId = place2.folderId;
     }
     if ("fromFolderId" in options && entry2) {
       const from4 = options.fromFolderId ?? null;
-      if (entry2.folderId !== folderId && entry2.folderId !== from4) {
+      const shown = this.notes.shownFolder(entry2.folderId);
+      if (entry2.folderId !== folderId && entry2.folderId !== from4 && shown !== from4) {
         throw new LocalError(
           409,
           "note_moved",
@@ -78678,12 +79055,14 @@ var LocalNoteWrites = class {
         );
       }
     }
-    const siblings = snapshot.notes.filter((note) => note.folderId === folderId && note.id !== id2).sort(compareOrder);
-    const position2 = orderKey(siblings, options.place);
-    if (!entry2) registerNote(this.workspace, { id: id2, folderId, position: position2 });
-    else if (entry2.folderId !== folderId || options.place !== void 0) {
-      moveNote(this.workspace, id2, folderId, position2);
-    }
+    const place = siblingPlace(this.notes.tree(), "note", id2, folderId, options.place) ?? siblingPlace(this.notes.tree(), "note", id2, folderId, void 0);
+    this.workspace.transact(() => {
+      if (!entry2) registerNote(this.workspace, { id: id2, folderId, position: place.position });
+      else if (entry2.folderId !== folderId || options.place !== void 0) {
+        moveNote(this.workspace, id2, folderId, place.position);
+      } else return;
+      respaceSiblings(this.workspace, folderId, place);
+    });
     return { id: id2, folderId };
   }
   /** `POST /api/notes/:id/trash` (T42, A566). */
@@ -80314,7 +80693,7 @@ ${note.text}` : note.text,
         throw new LocalError(422, "folder_not_found", "No such folder");
       const folders2 = folderSubtree(this.notes.folders(), input.folderId);
       inFolder = new Set(
-        this.notes.live().filter((note) => note.folderId !== null && folders2.has(note.folderId)).map((note) => note.id)
+        this.notes.live({ items: true }).filter((note) => note.folderId !== null && folders2.has(note.folderId)).map((note) => note.id)
       );
     }
     const tag = input.tag ?? null;
@@ -80366,7 +80745,7 @@ ${note.text}` : note.text,
       sources: ["full-text"]
     }), "brief");
     if (!query) {
-      const results2 = this.notes.live().filter((note) => accepts(note.id, note.tags, note.updatedAt)).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1)).slice(0, limit).map((note) => {
+      const results2 = this.notes.live({ items: true }).filter((note) => accepts(note.id, note.tags, note.updatedAt)).sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1)).slice(0, limit).map((note) => {
         const line = operatorSnippet(parsed.operators, target(note), { matchCase });
         return brief(note, line ?? note.excerpt);
       });
@@ -80985,7 +81364,7 @@ var LocalTags = class {
     const to = normaliseTag(input.to);
     if (!from4 || !to) throw new LocalError(400, "invalid_request", "Not a valid tag");
     if (from4 === to) throw new LocalError(400, "invalid_request", "The tag already has that name");
-    const all3 = this.notes.all();
+    const all3 = this.taggable();
     const has = /* @__PURE__ */ __name((name) => all3.some((note) => note.tags.some((tag) => tagMatches(tag, name))), "has");
     if (has(to) && !input.merge) {
       throw new LocalError(409, "tag_exists", `#${to} exists already; pass merge to merge the two`);
@@ -80998,7 +81377,7 @@ var LocalTags = class {
   deleteTag(input) {
     const tag = normaliseTag(input.tag);
     if (!tag) throw new LocalError(400, "invalid_request", "Not a valid tag");
-    const notes = this.notes.all().filter((note) => note.tags.some((each) => tagMatches(each, tag))).map((n) => n.id);
+    const notes = this.taggable().filter((note) => note.tags.some((each) => tagMatches(each, tag))).map((n) => n.id);
     for (const id2 of notes) this.writes.edit(id2, { op: "delete-tag", tag }, null);
     this.moveDescriptions([{ from: tag, to: null }]);
     return { tag, notes };
@@ -81026,7 +81405,7 @@ var LocalTags = class {
     const before = readTagDescriptions(workspace);
     const logs = /* @__PURE__ */ new Map();
     for (const change of valid) {
-      for (const note of this.notes.all()) {
+      for (const note of this.taggable()) {
         if (!note.tags.some((tag) => tagMatches(tag, change.from))) continue;
         const { doc: doc2 } = this.notes.require(note.id);
         const log = changeTagInDoc(doc2, change);
@@ -81101,6 +81480,10 @@ var LocalTags = class {
     const workspace = this.notes.workspace;
     setTagDescription(workspace, norm, description);
     return { tag: norm, description: readTagDescriptions(workspace)[norm] ?? null };
+  }
+  /** Everything that may have a tag, in Trash or not: bases and pages too, as on the Mac. */
+  taggable() {
+    return this.notes.all({ bases: true, items: true });
   }
   /** A note's document, or null when it is gone (deleted for good since). */
   notesDoc(id2) {
@@ -81760,16 +82143,38 @@ function linksField(links, picture2, keyRefs, extras) {
   };
 }
 __name(linksField, "linksField");
-function valuesField(properties, kind, createdAt, key) {
+function valuesField(properties, kind, createdAt2, key) {
   return {
     ...Object.keys(properties).length > 0 ? { properties } : {},
     kind,
     ...key ? { key } : {},
-    ...createdAt !== void 0 && Number.isFinite(createdAt) ? { createdAt } : {},
+    ...createdAt2 !== void 0 && Number.isFinite(createdAt2) ? { createdAt: createdAt2 } : {},
     valuesVersion: VALUES_VERSION
   };
 }
 __name(valuesField, "valuesField");
+
+// ../../packages/model/src/comments/copy.ts
+function anchorIn(source2, copy2, thread) {
+  if (thread.place) {
+    const now3 = resolveItemPlace(source2, thread);
+    return now3 && !now3.lost ? itemAnchor(copy2, now3.file, now3.from, now3.to) : null;
+  }
+  const now2 = resolveAnchor(source2, thread.anchor);
+  return now2.orphaned ? null : anchorBetween(copy2, now2.from, now2.to);
+}
+__name(anchorIn, "anchorIn");
+function copyThreads(source2, copy2) {
+  const threads = readThreads(source2);
+  if (threads.length === 0) return;
+  copy2.transact(() => {
+    for (const thread of threads) {
+      const node2 = threadNode(source2, thread.id);
+      cloneThread(copy2, thread.id, node2, anchorIn(source2, copy2, thread));
+    }
+  });
+}
+__name(copyThreads, "copyThreads");
 
 // ../../packages/model/src/records.ts
 function kindOf(doc2) {
@@ -81835,6 +82240,12 @@ function copyTitle(title, titles) {
   return highest === 0 ? `${base} (copy)` : `${base} (copy ${highest + 1})`;
 }
 __name(copyTitle, "copyTitle");
+var DESCRIPTION_ATTRS = /* @__PURE__ */ new Set([
+  META_DESCRIPTION,
+  META_DESCRIPTION_OF,
+  META_DESCRIPTION_ASK,
+  AI_DESCRIPTION_ATTR
+]);
 var LINK_NODES2 = /* @__PURE__ */ new Set(["wikilink", "embed"]);
 function remapLinks(root2, links) {
   const visit4 = /* @__PURE__ */ __name((node2) => {
@@ -81872,20 +82283,31 @@ function copyNote(state, options) {
     copy2.transact(() => {
       const sourceKind = readIdentity(source2).kind;
       const kind = sourceKind === "base" || isPluginKind(sourceKind) ? sourceKind : "note";
-      initNote(copy2, { id: id2, created: isoWithOffset(now2), kind }, options.title);
+      const { created, key } = readIdentity(source2);
+      initNote(
+        copy2,
+        {
+          id: id2,
+          created: options.moved && created || isoWithOffset(now2),
+          kind,
+          ...key && options.moved?.keepKey(key) ? { key } : {}
+        },
+        options.title
+      );
       const meta = copy2.get(NOTE_META);
       if (options.tags !== false) {
-        for (const [key, value2] of source2.get(NOTE_META).attrEntries()) {
-          if (String(key).startsWith(META_TAG_PREFIX)) meta.setAttr(String(key), value2);
+        for (const [key2, value2] of source2.get(NOTE_META).attrEntries()) {
+          if (String(key2).startsWith(META_TAG_PREFIX)) meta.setAttr(String(key2), value2);
         }
       }
-      for (const [key, value2] of source2.get(NOTE_META).attrEntries()) {
-        if (isPropertyAttr(String(key)) || isBaseAttr(String(key))) {
-          meta.setAttr(String(key), value2);
+      for (const [key2, value2] of source2.get(NOTE_META).attrEntries()) {
+        if (isPropertyAttr(String(key2)) || isBaseAttr(String(key2)) || DESCRIPTION_ATTRS.has(String(key2))) {
+          meta.setAttr(String(key2), value2);
         }
       }
       copy2.get(NOTE_ROOT).applyDelta(source2.get(NOTE_ROOT).toDeltaDeep());
       if (isPluginKind(kind)) copyItemFiles(source2, copy2);
+      if (options.moved) copyThreads(source2, copy2);
       if (options.links && options.links.size > 0) remapLinks(copy2.get(NOTE_ROOT), options.links);
     });
     return recordFromDoc(id2, copy2, { unsynced: true, updatedAt: now2.getTime() });
@@ -81902,8 +82324,10 @@ function noteAttachmentPaths(state) {
     for (const file of readItemFiles(doc2))
       if (file.kind === "attachment") found2.add(file.attachment);
     walkDoc(bodyJson(doc2), (node2) => {
-      for (const value2 of Object.values(node2.attrs ?? {})) {
-        if (typeof value2 === "string" && parseAttachmentPath(value2)) found2.add(value2);
+      for (const { attrs } of [node2, ...node2.marks ?? []]) {
+        for (const value2 of Object.values(attrs ?? {})) {
+          if (typeof value2 === "string" && parseAttachmentPath(value2)) found2.add(value2);
+        }
       }
     });
     return [...found2];
@@ -82759,7 +83183,7 @@ var LocalTransfer = class {
    * Trash stay behind. Refused when a named note or folder is not here, or a note is in Trash.
    */
   async bundle(items) {
-    const snapshot = readWorkspace(this.workspace);
+    const snapshot = this.notes.tree();
     const live = new Map(
       this.notes.live({ bases: true, items: true }).map((note) => [note.id, note])
     );
@@ -82778,21 +83202,34 @@ var LocalTransfer = class {
       }
       return false;
     }, "inside");
-    const ordered = /* @__PURE__ */ __name((list4) => list4.sort((a, b) => a.position < b.position ? -1 : a.position > b.position ? 1 : 0), "ordered");
+    const ordered = /* @__PURE__ */ __name((list4) => list4.sort(compareOrder), "ordered");
     const folders = [];
     const notes = [];
+    const positions = new Map(snapshot.notes.map((note) => [note.id, note.position]));
     const addNote = /* @__PURE__ */ __name((id2, parent) => {
       const { doc: doc2 } = this.notes.require(id2);
       notes.push({
         id: id2,
         title: live.get(id2)?.title ?? "",
         parent,
-        state: encodeStateAsUpdate(doc2)
+        state: encodeStateAsUpdate(doc2),
+        ...parent === null ? {} : { position: positions.get(id2) ?? "a0" }
       });
     }, "addNote");
     const addFolder = /* @__PURE__ */ __name((id2, parent) => {
       const folder = byId.get(id2);
-      folders.push({ id: id2, name: folder.name, parent, sortMode: folder.sortMode });
+      folders.push({
+        id: id2,
+        name: folder.name,
+        parent,
+        sortMode: folder.sortMode,
+        ...parent === null ? {} : { position: folder.position },
+        ...folder.together ? { together: true } : {},
+        ...folder.aiDescription ? { aiDescription: folder.aiDescription } : {},
+        ...folder.keyPrefix ? { keyPrefix: folder.keyPrefix } : {},
+        ...folder.keyFloor ? { keyFloor: folder.keyFloor } : {},
+        ...folder.keyInherit === false ? { keyInherit: false } : {}
+      });
       for (const child2 of ordered(snapshot.folders.filter((each) => each.parentId === id2))) {
         addFolder(child2.id, id2);
       }
@@ -82830,7 +83267,8 @@ var LocalTransfer = class {
    * order: folders first, parents before children, then the files, then each note under a new
    * id, links between them pointed at the copies. `tags` false leaves the notes' frontmatter
    * tags behind (A1353: Copy Tags); a move always keeps them. A `fresh` note (an import's) goes
-   * in as it is, under its own id; a parent that isn't in the bundle is a folder here.
+   * in as it is, under its own id; a parent that isn't in the bundle is a folder here. What a
+   * folder that crosses holds keeps its order there.
    */
   async take(bundle, folderId, options = {}) {
     this.ops.requireFolder(folderId);
@@ -82842,7 +83280,10 @@ var LocalTransfer = class {
     const folders = {};
     for (const folder of bundle.folders) {
       const id2 = this.ops.createFolder({ name: folder.name, parentId: place(folder.parent) });
-      if (folder.sortMode !== "manual") setSortMode(this.workspace, id2, folder.sortMode);
+      carryFolder(this.workspace, id2, folder, { moved: options.moved === true });
+      if (folder.position && isOrderKey(folder.position) && placed2.has(folder.parent)) {
+        moveFolder(this.workspace, id2, place(folder.parent), folder.position);
+      }
       placed2.set(folder.id, id2);
       folders[folder.id] = id2;
     }
@@ -82854,6 +83295,9 @@ var LocalTransfer = class {
     }
     const links = new Map(
       bundle.notes.filter((note) => !note.fresh).map((note) => [note.id, this.newId()])
+    );
+    const keys3 = new Set(
+      options.moved ? this.notes.all({ bases: true, items: true }).map((note) => note.key) : []
     );
     const notes = {};
     for (const note of bundle.notes) {
@@ -82869,10 +83313,20 @@ var LocalTransfer = class {
         title: note.title,
         now: new Date(this.clock()),
         links,
-        tags: options.tags !== false
+        tags: options.tags !== false,
+        ...options.moved ? { moved: { keepKey: /* @__PURE__ */ __name((key) => !keys3.has(key), "keepKey") } } : {}
       });
       this.ops.engine.replica.adopt(copyId, record3.update);
-      registerNote(this.workspace, { id: copyId, folderId: place(note.parent) });
+      const kept = note.parent !== null && placed2.has(note.parent) ? note.position : void 0;
+      registerNote(this.workspace, {
+        id: copyId,
+        folderId: place(note.parent),
+        ...kept && isOrderKey(kept) ? { position: kept } : {}
+      });
+      if (record3.key) {
+        keys3.add(record3.key);
+        raiseKeyFloors(this.workspace, record3.key);
+      }
       notes[note.id] = copyId;
     }
     return { notes, folders, missingFiles };
@@ -82948,8 +83402,8 @@ function revertItemFiles(live, before, after) {
       conflicts.push(
         ...merged.conflicts.map((conflict) => ({ ...conflict, part: "body" }))
       );
-      writeItemText(live, path, merged.lines.length > 0 ? `${merged.lines.join("\n")}
-` : "");
+      const end = l.text === "" || l.text.endsWith("\n") ? "\n" : "";
+      writeItemText(live, path, merged.lines.length > 0 ? `${merged.lines.join("\n")}${end}` : "");
       continue;
     }
     conflicts.push({
@@ -82963,6 +83417,54 @@ function revertItemFiles(live, before, after) {
   return conflicts;
 }
 __name(revertItemFiles, "revertItemFiles");
+function partOf(attr) {
+  if (attr === void 0 || attr === null) return { value: null, order: null };
+  const { o, ...rest } = attr;
+  return typeof o === "string" ? { value: rest, order: o } : { value: attr, order: null };
+}
+__name(partOf, "partOf");
+var sameJson = /* @__PURE__ */ __name((a, b) => JSON.stringify(a) === JSON.stringify(b), "sameJson");
+function partLine(name, value2) {
+  if (value2 === null) return [];
+  const kept = typeof value2 === "object" && "v" in value2 ? value2.v : value2;
+  return [`${name}: ${typeof kept === "string" ? kept : JSON.stringify(kept)}`];
+}
+__name(partLine, "partLine");
+function revertParts(live, before, after) {
+  const conflicts = [];
+  const meta = live.get(NOTE_META);
+  const [was, became] = [before.get(NOTE_META).getAttrs(), after.get(NOTE_META).getAttrs()];
+  const bases = isBase(live);
+  for (const attr of /* @__PURE__ */ new Set([...Object.keys(was), ...Object.keys(became)])) {
+    if (!isPropertyAttr(attr) && !(bases && isBaseAttr(attr))) continue;
+    const [b, a, l] = [partOf(was[attr]), partOf(became[attr]), partOf(meta.getAttr(attr))];
+    let { value: value2, order } = l;
+    if (!sameJson(b.value, a.value)) {
+      if (sameJson(l.value, a.value)) value2 = b.value;
+      else if (!sameJson(l.value, b.value)) {
+        const name = attr.slice(attr.indexOf("/") + 1);
+        conflicts.push({
+          part: isPropertyAttr(attr) ? "property" : "base",
+          at: 0,
+          base: partLine(name, a.value),
+          ours: partLine(name, l.value),
+          theirs: partLine(name, b.value)
+        });
+        continue;
+      }
+    }
+    if (order === null || b.order !== null && order === a.order) order = b.order;
+    if (sameJson(value2, l.value) && order === l.order) continue;
+    if (value2 === null) {
+      if (meta.hasAttr(attr)) meta.deleteAttr(attr);
+    } else {
+      const next = order === null ? value2 : { ...value2, o: order };
+      meta.setAttr(attr, JSON.parse(JSON.stringify(next)));
+    }
+  }
+  return conflicts;
+}
+__name(revertParts, "revertParts");
 function revertChange(live, before, after) {
   const conflicts = [];
   if (isItem(live)) conflicts.push(...revertItemFiles(live, before, after));
@@ -82981,6 +83483,20 @@ function revertChange(live, before, after) {
       conflicts.push({ part: "title", at: 0, base: [became], ours: [now2], theirs: [was] });
     }
   }
+  const [said, says] = [handDescription(before), handDescription(after)];
+  if (said !== says) {
+    const now3 = readDescription(live);
+    if (now3 === readDescription(after)) takeDescription(live, before);
+    else if (now3 !== readDescription(before)) {
+      conflicts.push({
+        part: "property",
+        at: 0,
+        base: partLine("description", readDescription(after)),
+        ours: partLine("description", now3),
+        theirs: partLine("description", readDescription(before))
+      });
+    }
+  }
   const tagsBefore = frontmatterTagKeys(before);
   const tagsAfter = frontmatterTagKeys(after);
   const tags = new Set(frontmatterTagKeys(live));
@@ -82992,6 +83508,7 @@ function revertChange(live, before, after) {
     }
   }
   setTagKeys(live, tags);
+  conflicts.push(...revertParts(live, before, after));
   return { conflicts };
 }
 __name(revertChange, "revertChange");
@@ -83344,6 +83861,12 @@ var NotebookHistory = class {
   summaryOf = new Lru(5e3);
   /** The commit of the version before each one (null: the first), by note and commit. */
   previousOf = new Lru(5e3);
+  /**
+   * The newest version numbered, by note: its commit and number. Past MAX_VERSIONS the list
+   * starts later with every new version, so numbers are counted from this one: a number given
+   * keeps naming its version for the reader's life.
+   */
+  numbered = new Lru(500);
   /** Each listed version's commit, by note and commit (a version named by its commit). */
   listed = new Lru(5e3);
   /**
@@ -83364,6 +83887,15 @@ var NotebookHistory = class {
       else if (whole || max2 === MAX_VERSIONS) this.previousOf.set(`${noteId}:${commit.id}`, null);
     }
     return commits;
+  }
+  /** How many versions come before the oldest of `commits`, the whole list (`numbered`). */
+  before(noteId, commits) {
+    const known = this.numbered.get(noteId);
+    const at = known ? commits.findIndex((commit) => commit.id === known.commit) : -1;
+    const before = known && at >= 0 ? Math.max(0, known.id - 1 - at) : 0;
+    const newest = commits.at(-1);
+    if (newest) this.numbered.set(noteId, { commit: newest.id, id: before + commits.length });
+    return before;
   }
   /** The note as every writer's files had it at each of `commits`, read together. */
   async statesAt(noteId, commits) {
@@ -83429,13 +83961,14 @@ var NotebookHistory = class {
       noteId,
       options.window ? Math.min(limit + 1, MAX_VERSIONS) : MAX_VERSIONS
     );
+    const before = options.window ? 0 : this.before(noteId, commits);
     const versions = [];
     for (let index3 = commits.length - 1; index3 >= 0 && versions.length < limit; index3--) {
       const commit = commits[index3];
       const author = this.author(commit);
       const authors = noteAuthors(commit, noteId);
       versions.push({
-        id: index3 + 1,
+        id: before + index3 + 1,
         commit: commit.id,
         createdAt: commit.at,
         reason: author.kind === "agent" ? "edit" : "auto",
@@ -83543,9 +84076,10 @@ var NotebookHistory = class {
     if (!Number.isSafeInteger(id2) || id2 < 1) return null;
     if (commit !== void 0) return this.versionAt(noteId, commit);
     const commits = await this.commits(noteId);
-    const found2 = commits[id2 - 1];
+    const at = id2 - 1 - this.before(noteId, commits);
+    const found2 = commits[at];
     if (!found2) return null;
-    return { commit: found2, previous: id2 > 1 ? commits[id2 - 2] : null };
+    return { commit: found2, previous: commits[at - 1] ?? null };
   }
   /** The version `commit` made and the one before it; null when it made none of the note's. */
   async versionAt(noteId, commit) {
@@ -84427,14 +84961,19 @@ var LocalVersions = class {
       );
     }
   }
-  async restoreVersion(id2, version2, commit) {
-    this.notes.writable(id2);
-    await this.saveCurrentFirst(id2);
-    const { doc: doc2 } = this.notes.writable(id2);
+  /** The version's commit, found before anything is saved: saving makes a newer version. */
+  async commitNamed(id2, version2, commit) {
     const found2 = await this.history.commitOf(id2, version2, commit);
     if (!found2) throw new LocalError(404, "version_not_found", "No such version");
-    const old = await this.history.docAt(id2, found2.commit.id);
+    return found2.commit.id;
+  }
+  async restoreVersion(id2, version2, commit) {
+    this.notes.writable(id2);
+    const named3 = await this.commitNamed(id2, version2, commit);
+    const old = await this.history.docAt(id2, named3);
     try {
+      await this.saveCurrentFirst(id2);
+      const { doc: doc2 } = this.notes.writable(id2);
       const changed = restoreContent(doc2, old);
       if (changed) this.notes.remember(id2, doc2);
       return { id: id2, version: null, changed };
@@ -84444,11 +84983,12 @@ var LocalVersions = class {
   }
   async revertVersion(id2, version2, commit) {
     this.notes.writable(id2);
-    await this.saveCurrentFirst(id2);
-    const { doc: doc2 } = this.notes.writable(id2);
-    const pair2 = await this.history.revertPair(id2, version2, commit);
+    const named3 = await this.commitNamed(id2, version2, commit);
+    const pair2 = await this.history.revertPair(id2, version2, named3);
     if (!pair2) throw new LocalError(404, "version_not_found", "No such version");
     try {
+      await this.saveCurrentFirst(id2);
+      const { doc: doc2 } = this.notes.writable(id2);
       const rev = this.engine.replica.rev(id2);
       let conflicts = [];
       try {
@@ -84671,8 +85211,8 @@ var LocalNotebook = class {
   attach(input) {
     return this.files.attach(input);
   }
-  keepAttachment(sha2562, bytes2, ext) {
-    return this.files.keepAttachment(sha2562, bytes2, ext);
+  keepAttachment(sha2562, bytes2, ext, noteId) {
+    return this.files.keepAttachment(sha2562, bytes2, ext, noteId);
   }
   attachmentBySha(sha2562) {
     return this.files.attachmentBySha(sha2562);
@@ -90407,7 +90947,7 @@ var WRITING_TOOLS = [
     name: "move_note",
     title: "Move a note",
     description: "Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links.",
-    several: "Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links. A folder of another notebook, or toNotebook, moves it there: it becomes a new note with a new id (returned, with movedFrom), its pictures and files go too, and the original goes to Trash.",
+    several: "Move a note into a folder (folderId from list_folder), or to the top level with folderId null. The note keeps its id and links. A folder of another notebook, or toNotebook, moves it there: it becomes a new note with a new id (returned, with movedFrom), its key, comments, pictures and files go too, and the original goes to Trash.",
     inputSchema: object(
       {
         id: ID3,
@@ -92063,7 +92603,7 @@ var STEP_TAKE = step(TRANSFER_TAKE, true, async (notebook, args2) => {
   const taken = await notebook.takeBundle(
     args2["bundle"],
     args2["folderId"] ?? null,
-    { tags: args2["tags"] !== false }
+    { tags: args2["tags"] !== false, moved: args2["moved"] === true }
   );
   const refName = notebook.refNamer();
   return {
@@ -92329,7 +92869,7 @@ var NotebookRouter = class {
     const taken = await this.one(
       to,
       STEP_TAKE,
-      { bundle, folderId: place, tags: spec.move || args2["tags"] !== false },
+      { bundle, folderId: place, tags: spec.move || args2["tags"] !== false, moved: spec.move },
       session,
       false
     );
@@ -101492,11 +102032,14 @@ var Build = class {
     if (!this.head || !this.files.has(at)) return null;
     return (await this.git.read(this.head, [at])).get(at) ?? null;
   }
-  /** Attachments the notes use that the branch lacks, from this device's store. */
+  /**
+   * Attachments the notes use that the branch lacks, from this device's store: the notes this
+   * commit changes, and those marked for a file that came after them (`markDirty`).
+   */
   async attachmentChanges() {
     const { files, changes } = this;
-    for (const id2 of this.touchedNotes) {
-      const doc2 = this.replica.note(id2);
+    for (const id2 of /* @__PURE__ */ new Set([...this.touchedNotes, ...Object.keys(this.replica.state.dirty)])) {
+      const doc2 = this.purged.has(id2) ? null : this.replica.note(id2);
       if (!doc2) continue;
       const used = attachmentFiles(noteBodyForDisplay(doc2));
       for (const file of readItemFiles(doc2)) {
@@ -101509,7 +102052,9 @@ var Build = class {
         const path = this.layout.attachment(`${file.sha256}.${file.ext}`);
         if (files.has(path) || changes.has(path)) continue;
         const bytes2 = await this.options.storage.readAttachment(`${file.sha256}.${file.ext}`);
-        if (bytes2) changes.set(path, bytes2);
+        if (!bytes2) continue;
+        changes.set(path, bytes2);
+        this.touchedNotes.add(id2);
       }
     }
   }
@@ -102007,8 +102552,8 @@ var NotebookReplica = class {
     const doc2 = this.docs.get(id2);
     if (doc2) return hasPendingStructs(doc2);
     if (!this.summary(id2)?.pending) return false;
-    const decoded = this.note(id2);
-    return decoded ? hasPendingStructs(decoded) : false;
+    const decoded2 = this.note(id2);
+    return decoded2 ? hasPendingStructs(decoded2) : false;
   }
   /** Decodes a stored note's doc (A1792); undefined when this device has none. */
   decode(id2) {
@@ -102110,6 +102655,19 @@ var NotebookReplica = class {
     this.revs.delete(id2);
     if (this.dirtyMarks.delete(id2)) this.dirtyStale = true;
     this.metaUnsaved = true;
+  }
+  /**
+   * The next sync looks at this note though nothing in it changed: a file it shows has only just
+   * reached this device's store (a large one that waited for Wi-Fi), and the branch lacks it.
+   */
+  markDirty(id2) {
+    if (!this.has(id2)) return;
+    this.touch(id2);
+    this.metaUnsaved = true;
+  }
+  touch(id2) {
+    this.dirtyMarks.set(id2, Math.max(this.clock(), (this.dirtyMarks.get(id2) ?? 0) + 1));
+    this.dirtyStale = true;
   }
   /** The note's local `baseVersion` (A821): its change counter on this device. */
   rev(id2) {
@@ -102221,8 +102779,22 @@ var NotebookReplica = class {
       }
     });
   }
-  /** Writes what changed since the last save. */
+  /** The save under way, if any: it never rejects. */
+  saving = null;
+  /**
+   * Writes what changed since the last save, one save at a time, so an older one never lands over
+   * a newer one. What a refused save (a full disk) did not write is written by the next.
+   */
   async save(storage) {
+    while (this.saving) await this.saving;
+    const run2 = this.write(storage);
+    const settled = bestEffort(run2).then(() => {
+      if (this.saving === settled) this.saving = null;
+    });
+    this.saving = settled;
+    await run2;
+  }
+  async write(storage) {
     const undelivered = this.undelivered();
     if (JSON.stringify(undelivered) !== JSON.stringify(this.meta.undelivered)) {
       this.update({ undelivered });
@@ -102264,7 +102836,7 @@ var NotebookReplica = class {
       this.wholeStored = null;
       if (workspace.workspace || workspace.workspaceLater) this.workspaceUnsaved = true;
       for (const [id2, doc2] of unsaved) if (!this.unsaved.has(id2)) this.unsaved.set(id2, doc2);
-      for (const id2 of summariesUnsaved) this.summariesUnsaved.add(id2);
+      for (const id2 of summariesUnsaved) if (this.has(id2)) this.summariesUnsaved.add(id2);
       this.metaUnsaved = true;
       throw error;
     }
@@ -102328,8 +102900,7 @@ var NotebookReplica = class {
       this.metaUnsaved = true;
       if (origin === GIT_ORIGIN) this.fromGit.add(id2);
       if (local) {
-        this.dirtyMarks.set(id2, Math.max(this.clock(), (this.dirtyMarks.get(id2) ?? 0) + 1));
-        this.dirtyStale = true;
+        this.touch(id2);
         const ownClients = withIds(this.meta.ownClients, authors);
         if (ownClients !== this.meta.ownClients) this.update({ ownClients });
       } else if (authors.some((each) => !this.meta.ownClients.includes(each))) {
@@ -103070,7 +103641,7 @@ var NotebookOps = class {
     const counter = this.folderKeyCounter(folderId);
     const prefix = explicitPrefix ? normaliseKeyPrefix(explicitPrefix) : counter?.config.prefix ?? null;
     if (!prefix) return null;
-    const floor2 = counter && counter.config.prefix === prefix ? counter.config.floor : 0;
+    const floor2 = keyFloor(readFolders(this.workspace), prefix);
     const existing = [];
     for (const noteId of this.engine.replica.noteIds()) {
       if (isPurged(this.workspace, noteId)) continue;
@@ -103096,11 +103667,7 @@ var NotebookOps = class {
       throw new LocalError(400, "invalid_request", noteKeyProblem(key) ?? "Invalid note key");
     }
     setKey(doc2, parsed.key);
-    for (const folder of readFolders(this.workspace)) {
-      if (folder.keyPrefix === parsed.prefix) {
-        raiseFolderKeyFloor(this.workspace, folder.id, parsed.number);
-      }
-    }
+    raiseKeyFloors(this.workspace, parsed.key);
     return parsed.key;
   }
   /** Configures or clears a folder's auto-incrementing key counter. */
@@ -103274,7 +103841,7 @@ var NotebookOps = class {
     if (!isDeleted(doc2)) return { restored: false, folderId: entry2.folderId };
     setDeleted(doc2, false);
     if (entry2.folderId !== null && !hasFolder(this.workspace, entry2.folderId)) {
-      moveNote(this.workspace, id2, null, keyBetween(null, null));
+      moveNote(this.workspace, id2, null, endPosition(this.workspace, null, "notes"));
       return { restored: true, folderId: null };
     }
     return { restored: true, folderId: entry2.folderId };
@@ -103282,8 +103849,7 @@ var NotebookOps = class {
   move(id2, folderId) {
     this.requireNote(id2);
     this.requireFolder(folderId);
-    const siblings = readWorkspace(this.workspace).notes.filter((note) => note.folderId === folderId && note.id !== id2).map((note) => note.position).sort();
-    moveNote(this.workspace, id2, folderId, keyBetween(siblings.at(-1) ?? null, null));
+    moveNote(this.workspace, id2, folderId, endPosition(this.workspace, folderId, "notes"));
   }
   createFolder(input) {
     const id2 = input.id ?? this.newId();
@@ -103294,8 +103860,10 @@ var NotebookOps = class {
   renameFolder(id2, name) {
     renameFolder(this.workspace, id2, name);
   }
+  /** Into `parentId` (null: the top level), at its end without a `position`. */
   moveFolder(id2, parentId, position2) {
-    moveFolder(this.workspace, id2, parentId, position2 ?? keyBetween(null, null));
+    const place = position2 ?? endPosition(this.workspace, parentId, "folders");
+    moveFolder(this.workspace, id2, parentId, place);
   }
   /**
    * Deletes a folder to Trash. `trashNotes` (Move to Trash, PEN-311 item 5) go to Trash first,
@@ -105980,27 +106548,28 @@ var BrowserWriters = class {
   write(key, value2) {
     this.blobs.put(key, encoder14.encode(JSON.stringify(value2)));
   }
-  /** The pool's slot this session has, lending it a free one (or a new one) if it has none. */
+  /** The place in the pool of this session's slot, a free or new one lent if it has none; or -1. */
   async lease(notebook, session) {
     const key = `${POOL}${notebook}`;
+    const ended = /* @__PURE__ */ new Set();
+    if (!(this.read(key) ?? []).some((slot) => slot.session === session)) {
+      for (const slot of this.read(key) ?? []) {
+        if (slot.session !== null && !await this.live(slot.session)) ended.add(slot.session);
+      }
+    }
     const slots = this.read(key) ?? [];
     let at = slots.findIndex((slot) => slot.session === session);
     if (at === -1) {
-      for (const [index3, slot] of slots.entries()) {
-        if (slot.session === null || !await this.live(slot.session)) {
-          at = index3;
-          break;
-        }
-      }
+      at = slots.findIndex((slot) => slot.session === null || ended.has(slot.session));
       if (at === -1) {
-        if (slots.length >= POOL_MAX) return { slots, at: -1 };
+        if (slots.length >= POOL_MAX) return -1;
         slots.push({ secret: null, record: null, session });
         at = slots.length - 1;
       }
       slots[at] = { ...slots[at], session };
       this.write(key, slots);
     }
-    return { slots, at };
+    return at;
   }
   async call(notebook, who, request) {
     if (who.kind === "kept") {
@@ -106019,8 +106588,9 @@ var BrowserWriters = class {
           return { ok: true, value: null };
       }
     }
-    const { slots, at } = await this.lease(notebook, who.session);
+    const at = await this.lease(notebook, who.session);
     if (at === -1) return { ok: true, value: null };
+    const slots = this.read(`${POOL}${notebook}`) ?? [];
     const slot = slots[at];
     switch (request.action) {
       case "get":
@@ -107438,11 +108008,11 @@ async function listExtensionTokens(kv, now2 = Date.now()) {
   if (alive.length !== index3.length) {
     await writeIndex(kv, alive);
   }
-  return alive.sort((a, b) => b.lastUsedAt - a.lastUsedAt).map(({ id: id2, extensionId, label, createdAt, lastUsedAt }) => ({
+  return alive.sort((a, b) => b.lastUsedAt - a.lastUsedAt).map(({ id: id2, extensionId, label, createdAt: createdAt2, lastUsedAt }) => ({
     id: id2,
     extensionId,
     label,
-    createdAt,
+    createdAt: createdAt2,
     lastUsedAt
   }));
 }
@@ -107674,10 +108244,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "8ad3a1a7 (23 Dec 2026)" ? "8ad3a1a7 (23 Dec 2026)" : "development";
+var relayVersion = "f8106721 (23 Dec 2026)" ? "f8106721 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:53bb4c5993a796f8670ba3c76d1221753d65e733ebcb7357f38cac7954420242".startsWith("penmoss-app:") ? "penmoss-app:53bb4c5993a796f8670ba3c76d1221753d65e733ebcb7357f38cac7954420242".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2390") ? "0.2.1-alpha.2390" : "0.0.0";
+var appBuild = "penmoss-app:82856803e0b5f5cfd8906fbfc378c6066ab5ed7a02d9ac4582e150f8513ce90d".startsWith("penmoss-app:") ? "penmoss-app:82856803e0b5f5cfd8906fbfc378c6066ab5ed7a02d9ac4582e150f8513ce90d".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2399") ? "0.2.1-alpha.2399" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
@@ -108728,7 +109298,9 @@ async function counted2(kv, subjectId, url, limit = CLIPS_AN_HOUR) {
   const id2 = await digest(url);
   if (pages.includes(id2)) return true;
   if (pages.length >= limit) return false;
-  await kv.put(key, JSON.stringify({ hour, pages: [...pages, id2] }), { expirationTtl: 7200 });
+  await bestEffort(
+    kv.put(key, JSON.stringify({ hour, pages: [...pages, id2] }), { expirationTtl: 7200 })
+  );
   return true;
 }
 __name(counted2, "counted");
