@@ -49072,7 +49072,8 @@ var MdastToDoc = class {
   /**
    * The markdown for a node the schema does not model. Top-level and
    * single-line nodes are sliced from the source verbatim; nested multi-line
-   * nodes would carry their containers' prefixes, so they are re-serialised.
+   * nodes would carry their containers' prefixes, so they are re-serialised
+   * (an unclosed comment is its opening line and its text).
    */
   raw(node2, topLevel) {
     const start = node2.position?.start.offset;
@@ -49081,6 +49082,8 @@ var MdastToDoc = class {
       const slice2 = this.source.slice(start, end);
       if (topLevel || !slice2.includes("\n")) return slice2;
     }
+    if (node2.type === "commentBlock") return `%%
+${node2.value}`.replace(/\n+$/, "");
     const root2 = { type: "root", children: [node2] };
     return toMarkdown(root2, toMarkdownOptions).replace(/\n+$/, "");
   }
@@ -71461,6 +71464,88 @@ function needsDescription(doc2) {
 }
 __name(needsDescription, "needsDescription");
 
+// ../../packages/core/src/task-due.ts
+var DUE_GLYPH = "\u{1F4C5}";
+var DUE = /(?:📅|📆|🗓)️?\s*((?:\d{4}-\d{2}-\d{2})+)(?!\d)|([[(])due::\s*((?:\d{4}-\d{2}-\d{2})+)\s*[\])]/gu;
+var MAYBE = /📅|📆|🗓|due::/u;
+var ISO_LENGTH = 10;
+function duesIn(text14) {
+  if (!MAYBE.test(text14)) return [];
+  const found2 = [];
+  for (const match of text14.matchAll(DUE)) {
+    const written = match[1] ?? match[3];
+    const date2 = written.slice(-ISO_LENGTH);
+    if (!parsePlainDate(date2)) continue;
+    const dateFrom = match.index + match[0].lastIndexOf(written);
+    found2.push({
+      date: date2,
+      from: match.index,
+      to: match.index + match[0].length,
+      dateFrom,
+      dateTo: dateFrom + written.length
+    });
+  }
+  return found2;
+}
+__name(duesIn, "duesIn");
+function dueIn(text14) {
+  return duesIn(text14).at(-1) ?? null;
+}
+__name(dueIn, "dueIn");
+function taskDue(task) {
+  return task.codeDate ? null : dueIn(task.text)?.date ?? null;
+}
+__name(taskDue, "taskDue");
+var LINE_TAIL = /(?:\s+\^[A-Za-z0-9-]+)?\s*$/;
+function dueEdits(text14, due) {
+  const dues = duesIn(text14);
+  const last4 = dues.at(-1);
+  if (due === null) {
+    return dues.reverse().map(({ from: from4, to }) => {
+      const before = /[^\S\n]*$/.exec(text14.slice(0, from4))[0].length;
+      const after = before === from4 ? /^[^\S\n]*/.exec(text14.slice(to))[0].length : 0;
+      return { from: from4 - before, to: to + after, insert: "" };
+    });
+  }
+  if (last4) {
+    return last4.date === due && last4.dateTo - last4.dateFrom === ISO_LENGTH ? [] : [{ from: last4.dateFrom, to: last4.dateTo, insert: due }];
+  }
+  const line = text14.split("\n", 1)[0];
+  const at = LINE_TAIL.exec(line).index;
+  return [{ from: at, to: at, insert: `${at > 0 ? " " : ""}${DUE_GLYPH} ${due}` }];
+}
+__name(dueEdits, "dueEdits");
+function placedDueEdits(pieces, due) {
+  let line = "";
+  let place = 0;
+  const spans = pieces.map(({ text: text14, size: size2, code: code3 }) => {
+    const shown = code3 ? "x".repeat(text14.length) : text14 || "\uFFFC";
+    const span2 = {
+      at: line.length,
+      length: shown.length,
+      place,
+      size: size2,
+      node: shown.length !== size2
+    };
+    line += shown;
+    place += size2;
+    return span2;
+  });
+  const start = /* @__PURE__ */ __name((at) => {
+    const span2 = spans.find((each) => at < each.at + each.length);
+    return span2 ? span2.place + (span2.node ? 0 : at - span2.at) : place;
+  }, "start");
+  const end = /* @__PURE__ */ __name((at) => {
+    const span2 = spans.find((each) => at <= each.at + each.length && at > each.at);
+    return span2 ? span2.place + (span2.node ? span2.size : at - span2.at) : 0;
+  }, "end");
+  return dueEdits(line, due).map(({ from: from4, to, insert }) => {
+    if (from4 === to) return { from: end(from4), to: end(from4), insert };
+    return { from: start(from4), to: end(to), insert };
+  });
+}
+__name(placedDueEdits, "placedDueEdits");
+
 // ../../packages/core/src/tasks.ts
 var CHECKBOX_GLYPH = "\u2610";
 var CHECKED_GLYPH = "\u2611";
@@ -71495,6 +71580,14 @@ function inlineText3(node2) {
   return docInlineText(node2, { hardBreak: " ", recurse: true });
 }
 __name(inlineText3, "inlineText");
+function codeDateOf(block, text14) {
+  if (!dueIn(text14)) return {};
+  const prose = (block.content ?? []).filter(
+    (child2) => !child2.marks?.some((mark) => mark.type === "code")
+  );
+  return dueIn(inlineText3({ ...block, content: prose })) ? {} : { codeDate: true };
+}
+__name(codeDateOf, "codeDateOf");
 var TEXT_BLOCKS = /* @__PURE__ */ new Set(["paragraph", "heading"]);
 var SKIP_BLOCKS = /* @__PURE__ */ new Set(["codeBlock"]);
 function cleanTaskText(raw) {
@@ -71519,6 +71612,7 @@ function extractTasks(doc2) {
         kind: "taskItem",
         checked,
         text: text14,
+        ...firstBlock ? codeDateOf(firstBlock, text14) : {},
         ...currentHeading ? { heading: currentHeading } : {}
       });
       for (const child2 of children3) {
@@ -71535,6 +71629,7 @@ function extractTasks(doc2) {
           kind: "symbol",
           checked: match.checked,
           text: cleanTaskText(raw),
+          ...codeDateOf(node2, raw),
           ...currentHeading ? { heading: currentHeading } : {}
         });
       }
@@ -71552,6 +71647,7 @@ function extractTasks(doc2) {
             kind: "symbol",
             checked: match.checked,
             text: cleanTaskText(raw),
+            ...codeDateOf(node2, raw),
             ...currentHeading ? { heading: currentHeading } : {}
           });
         }
@@ -81028,8 +81124,18 @@ var LocalTags = class {
 // ../../packages/model/src/tasks.ts
 var TEXT_BLOCKS3 = /* @__PURE__ */ new Set(["paragraph", "heading"]);
 var SKIP_BLOCKS2 = /* @__PURE__ */ new Set(["codeBlock"]);
+var lineRuns = /* @__PURE__ */ __name((line) => line.toDeltaDeep().toJSON().children ?? [], "lineRuns");
+function wikilinkText(node2) {
+  if (node2.name !== "wikilink") return "";
+  const attr = /* @__PURE__ */ __name((name) => {
+    const value2 = deltaAttr(node2, name);
+    return typeof value2 === "string" ? value2 : "";
+  }, "attr");
+  return attr("alias") || attr("title") || attr("target");
+}
+__name(wikilinkText, "wikilinkText");
 function readBlockText(node2) {
-  const ops = nodeDeltaJson(node2).children ?? [];
+  const ops = lineRuns(node2);
   let plain = "";
   let nodeOffset = 0;
   const leadingRuns = [];
@@ -81045,14 +81151,7 @@ function readBlockText(node2) {
       nodeOffset += op.insert.length;
     } else if (Array.isArray(op.insert)) {
       for (const child2 of op.insert) {
-        if (child2.name === "hardBreak") {
-          plain += " ";
-        } else if (child2.name === "wikilink") {
-          const alias = typeof child2.attrs?.["alias"]?.value === "string" ? child2.attrs["alias"].value : "";
-          const title = typeof child2.attrs?.["title"]?.value === "string" ? child2.attrs["title"].value : "";
-          const target = typeof child2.attrs?.["target"]?.value === "string" ? child2.attrs["target"].value : "";
-          plain += alias || title || target;
-        }
+        plain += child2.name === "hardBreak" ? " " : wikilinkText(child2);
         nodeOffset += 1;
       }
     } else {
@@ -81086,7 +81185,8 @@ function collectCandidates(root2) {
         kind: "taskItem",
         checked,
         text: text14,
-        node: node2
+        node: node2,
+        line: firstBlock
       });
       for (const child2 of children3) {
         visit4(child2, child2 === firstBlock);
@@ -81109,6 +81209,7 @@ function collectCandidates(root2) {
               checked: match.checked,
               text: cleanTaskText2(plain),
               node: node2,
+              line: node2,
               glyphFrom: run2.nodeOffset + delta,
               glyphTo: run2.nodeOffset + delta + (match.to - match.from),
               format: run2.format
@@ -81126,13 +81227,16 @@ function collectCandidates(root2) {
   return candidates2;
 }
 __name(collectCandidates, "collectCandidates");
-function toggleTaskInDoc(doc2, target, origin = null) {
+function findTask(doc2, target) {
   const candidates2 = collectCandidates(doc2.get(NOTE_ROOT));
-  let chosen = candidates2[target.index];
-  if (target.expectedText !== void 0 && (!chosen || chosen.text !== target.expectedText)) {
-    const matches2 = candidates2.filter((candidate) => candidate.text === target.expectedText);
-    chosen = matches2.length === 1 ? matches2[0] : void 0;
-  }
+  const chosen = candidates2[target.index];
+  if (target.expectedText === void 0 || chosen?.text === target.expectedText) return chosen;
+  const matches2 = candidates2.filter((candidate) => candidate.text === target.expectedText);
+  return matches2.length === 1 ? matches2[0] : void 0;
+}
+__name(findTask, "findTask");
+function toggleTaskInDoc(doc2, target, origin = null) {
+  const chosen = findTask(doc2, target);
   if (!chosen) {
     return {
       toggled: false,
@@ -81168,8 +81272,78 @@ function toggleTaskInDoc(doc2, target, origin = null) {
   };
 }
 __name(toggleTaskInDoc, "toggleTaskInDoc");
+function piecesOf(line) {
+  return lineRuns(line).flatMap((op) => {
+    if (typeof op.insert === "string") {
+      const format = op.format ?? {};
+      return [{ text: op.insert, size: op.insert.length, code: Boolean(format["code"]), format }];
+    }
+    if (!Array.isArray(op.insert)) return [{ text: "", size: 1 }];
+    return op.insert.map((child2) => ({
+      text: child2.name === "hardBreak" ? "\n" : wikilinkText(child2),
+      size: 1
+    }));
+  });
+}
+__name(piecesOf, "piecesOf");
+var dueOfPieces = /* @__PURE__ */ __name((pieces) => dueIn(pieces.map((piece) => piece.code ? "" : piece.text).join(""))?.date ?? null, "dueOfPieces");
+function setTaskDueInDoc(doc2, target, origin = null) {
+  const chosen = findTask(doc2, target);
+  const line = chosen?.line;
+  if (!chosen || !line) {
+    return {
+      changed: false,
+      index: target.index,
+      checked: false,
+      text: target.expectedText ?? "",
+      due: null,
+      previous: null
+    };
+  }
+  const pieces = piecesOf(line);
+  const previous3 = dueOfPieces(pieces);
+  const edits = placedDueEdits(pieces, target.due);
+  if (edits.length > 0) {
+    doc2.transact(() => {
+      for (const { from: from4, to, insert } of edits) {
+        let format = {};
+        let at = 0;
+        for (const piece of pieces) {
+          if (from4 < to && from4 >= at && from4 < at + piece.size) format = piece.format ?? {};
+          at += piece.size;
+        }
+        if (to > from4) line.delete(from4, to - from4);
+        if (insert) line.insert(from4, insert, format);
+      }
+    }, origin);
+  }
+  return {
+    changed: edits.length > 0,
+    index: chosen.index,
+    kind: chosen.kind,
+    checked: chosen.checked,
+    text: cleanTaskText2(readBlockText(line).plain),
+    due: target.due,
+    previous: previous3
+  };
+}
+__name(setTaskDueInDoc, "setTaskDueInDoc");
 
 // ../../packages/git-notebook/src/local/tasks.ts
+function compareDue(a, b) {
+  if (a.due === b.due) return 0;
+  if (a.due === void 0) return 1;
+  if (b.due === void 0) return -1;
+  return a.due < b.due ? -1 : 1;
+}
+__name(compareDue, "compareDue");
+function dayGiven(value2, name) {
+  if (!parsePlainDate(value2)) {
+    throw new LocalError(400, "invalid_request", `${name} must be a day as YYYY-MM-DD`);
+  }
+  return value2;
+}
+__name(dayGiven, "dayGiven");
 var LocalTasks = class {
   constructor(notes) {
     this.notes = notes;
@@ -81181,6 +81355,7 @@ var LocalTasks = class {
   /** Lists tasks across live notes in this notebook (`list_tasks`, PEN-214). */
   listTasks(input = {}) {
     const status = input.status ?? "open";
+    const dueBy = input.dueBy === void 0 ? null : dayGiven(input.dueBy, "dueBy");
     let allowedFolders = null;
     if (input.folderId !== void 0 && input.folderId !== null) {
       if (!this.notes.folder(input.folderId)) {
@@ -81200,6 +81375,8 @@ var LocalTasks = class {
         if (!matchesTaskFilter({ ...task, noteTitle: note.title }, { status, query: input.query })) {
           continue;
         }
+        const due = taskDue(task);
+        if (dueBy !== null && (due === null || due > dueBy)) continue;
         all3.push({
           noteId: note.id,
           shortId: namer(note.id),
@@ -81211,20 +81388,20 @@ var LocalTasks = class {
           kind: task.kind,
           checked: task.checked,
           text: task.text,
+          ...due ? { due } : {},
+          ...task.codeDate ? { codeDate: task.codeDate } : {},
           ...task.heading ? { heading: task.heading } : {}
         });
       }
     }
-    const limit = input.limit !== void 0 ? Math.max(1, Math.min(500, Math.floor(input.limit))) : 200;
+    if (input.sort === "due") all3.sort(compareDue);
+    const limit = input.limit !== void 0 ? Math.max(1, Math.floor(input.limit)) : 200;
     const tasks = all3.slice(0, limit);
     return { tasks, total: all3.length, truncated: all3.length > limit };
   }
   /** Conflict-safe inline toggle of a task in one note (`toggle_task`, PEN-214). */
   toggleTask(id2, input) {
-    const { doc: doc2 } = this.notes.requireNote(id2);
-    if (!Number.isInteger(input.index) || input.index < 0) {
-      throw new LocalError(400, "invalid_request", "Task index must be a non-negative integer");
-    }
+    const doc2 = this.docOf(id2, input.index);
     const result2 = toggleTaskInDoc(doc2, {
       index: input.index,
       ...input.checked !== void 0 ? { checked: input.checked } : {},
@@ -81241,6 +81418,27 @@ var LocalTasks = class {
       checked: result2.checked,
       text: result2.text
     };
+  }
+  /** Sets, changes or removes (null) one task's due date (`set_task_due`, PEN-434). */
+  setTaskDue(id2, input) {
+    const doc2 = this.docOf(id2, input.index);
+    const { kind, ...result2 } = setTaskDueInDoc(doc2, {
+      index: input.index,
+      due: input.due === null ? null : dayGiven(input.due, "due"),
+      ...input.expectedText !== void 0 ? { expectedText: input.expectedText } : {}
+    });
+    if (kind === void 0) {
+      throw new LocalError(404, "not_found", "No matching task at that index");
+    }
+    return { id: id2, shortId: this.notes.refNamer()(id2), ...result2 };
+  }
+  /** The note a change to its task `index` is made in. */
+  docOf(id2, index3) {
+    const { doc: doc2 } = this.notes.requireNote(id2);
+    if (!Number.isInteger(index3) || index3 < 0) {
+      throw new LocalError(400, "invalid_request", "Task index must be a non-negative integer");
+    }
+    return doc2;
   }
 };
 
@@ -84686,6 +84884,9 @@ var LocalNotebook = class {
   toggleTask(id2, input) {
     return this.tasker.toggleTask(id2, input);
   }
+  setTaskDue(id2, input) {
+    return this.tasker.setTaskDue(id2, input);
+  }
   // --- folders & settings ---
   listFolder(input, limit) {
     return this.folderer.listFolder(input, limit);
@@ -85041,6 +85242,7 @@ var CLI_FLAGS = [
   "csv",
   "date",
   "dir",
+  "due-by",
   "duplicate",
   "file",
   "find",
@@ -85085,6 +85287,7 @@ var CLI_FLAGS = [
   "section",
   "shared",
   "sign",
+  "sort",
   "start",
   "state",
   "tag",
@@ -85278,6 +85481,13 @@ var EDITOR_CLICKS = [
   "drawing.cancel",
   "drawing.done",
   "drawing.forward",
+  "due.cancel",
+  "due.choice",
+  "due.day",
+  "due.next-month",
+  "due.pick",
+  "due.previous-month",
+  "due.remove",
   "editor.attachment.download",
   "editor.attachment.open",
   "editor.attachment.preview",
@@ -85302,6 +85512,7 @@ var EDITOR_CLICKS = [
   "editor.comment.open",
   "editor.drawing.delete",
   "editor.drawing.edit",
+  "editor.due.open",
   "editor.embed.open",
   "editor.find.close",
   "editor.find.match-case",
@@ -86385,12 +86596,15 @@ var WORKSPACE_CLICKS = [
   "tags.sort.notes",
   "tags.sort.tag",
   "tags.toast.undo",
+  "tasks.due",
   "tasks.filter.clear",
   "tasks.filter.notebook",
   "tasks.filter.query",
   "tasks.filter.status",
   "tasks.open",
   "tasks.open-note",
+  "tasks.sort",
+  "tasks.sort.choose",
   "tasks.toast.dismiss",
   "tasks.toast.undo",
   "tasks.toggle",
@@ -86610,6 +86824,7 @@ var COMMAND_NAMES = [
   "editor.bulletList",
   "editor.orderedList",
   "editor.taskList",
+  "editor.dueDate",
   "editor.blockquote",
   "editor.codeBlock",
   "editor.hiddenComment",
@@ -86759,6 +86974,9 @@ var DIALOG_NAMES = [
   // Select and Multi-select (PEN-267): choosing a property's options, and Edit Options….
   "propertyChoose",
   "propertyOptions",
+  // A task's due date on the Tasks page (PEN-434): its days, and Pick a Date….
+  "taskDue",
+  "taskDueDate",
   // Workspaces… (PEN-374).
   "workspaces",
   "workspaceReplace",
@@ -87202,6 +87420,7 @@ var TOOL_NAMES = [
   "tag_note",
   "list_tasks",
   "toggle_task",
+  "set_task_due",
   "list_comment_threads",
   "read_comment_thread",
   "create_comment_thread",
@@ -89649,8 +89868,8 @@ var TASK_TOOLS = [
   {
     name: "list_tasks",
     title: "List tasks",
-    description: 'List checklist items (- [ ] / - [x]) and checkbox line symbols (\u2610 / \u2611) across notes. Defaults to open tasks only; pass status "completed" or "all" to see checked items. Each item returns its note id, title, 0-based index (for toggle_task), text and heading.',
-    several: 'List checklist items (- [ ] / - [x]) and checkbox line symbols (\u2610 / \u2611) across every notebook (or one named notebook). Defaults to open tasks only; pass status "completed" or "all" to see checked items. Each item names its notebook, note id, title, 0-based index (for toggle_task), text and heading.',
+    description: 'List checklist items (- [ ] / - [x]) and checkbox line symbols (\u2610 / \u2611) across notes. Defaults to open tasks only; pass status "completed" or "all" to see checked items. Each item returns its note id, title, 0-based index (for toggle_task and set_task_due), text, heading and due date (due, when it has one: \u{1F4C5} 2026-12-24 in its text). For what is due or late, pass sort "due" and dueBy.',
+    several: 'List checklist items (- [ ] / - [x]) and checkbox line symbols (\u2610 / \u2611) across every notebook (or one named notebook). Defaults to open tasks only; pass status "completed" or "all" to see checked items. Each item names its notebook, note id, title, 0-based index (for toggle_task and set_task_due), text, heading and due date (due, when it has one: \u{1F4C5} 2026-12-24 in its text). For what is due or late, pass sort "due" and dueBy.',
     inputSchema: object({
       folderId: INTO_FOLDER("whose tasks to list (including subfolders)"),
       status: {
@@ -89662,6 +89881,16 @@ var TASK_TOOLS = [
         type: "string",
         maxLength: 200,
         description: "Optional substring filter matched against task text, heading and note title."
+      },
+      sort: {
+        type: "string",
+        enum: ["recent", "due"],
+        description: "recent (default): by note, the last edited first. due: the soonest due first, then tasks with no date."
+      },
+      dueBy: {
+        type: "string",
+        maxLength: 10,
+        description: "Only tasks due on this day (YYYY-MM-DD) or before it, late ones among them."
       },
       limit: {
         type: "integer",
@@ -89679,12 +89908,16 @@ var TASK_TOOLS = [
         ...args2["folderId"] !== void 0 ? { folderId: args2["folderId"] } : {},
         ...args2["status"] !== void 0 ? { status: args2["status"] } : {},
         ...args2["query"] !== void 0 ? { query: args2["query"] } : {},
+        ...args2["sort"] !== void 0 ? { sort: args2["sort"] } : {},
+        ...args2["dueBy"] !== void 0 ? { dueBy: args2["dueBy"] } : {},
         ...args2["limit"] !== void 0 ? { limit: args2["limit"] } : {}
       })
     }), "handler"),
     merge: /* @__PURE__ */ __name(({ args: args2, ok: ok4, skipped }) => {
       const limit = args2["limit"] ?? 200;
       const all3 = ok4.flatMap((answer3) => named(answerList(answer3, "tasks"), answer3.notebook.name)).sort((a, b) => {
+        const byDay = args2["sort"] === "due" ? compareDue(a, b) : 0;
+        if (byDay !== 0) return byDay;
         const byTime = Number(b["updatedAt"] ?? 0) - Number(a["updatedAt"] ?? 0);
         if (byTime !== 0) return byTime;
         const noteA = typeof a["noteId"] === "string" ? a["noteId"] : "";
@@ -89732,6 +89965,41 @@ var TASK_TOOLS = [
       data: notebook.toggleTask(args2["id"], {
         index: args2["index"],
         ...args2["checked"] !== void 0 ? { checked: args2["checked"] } : {},
+        ...args2["expectedText"] !== void 0 ? { expectedText: args2["expectedText"] } : {}
+      })
+    }), "handler")
+  },
+  {
+    name: "set_task_due",
+    title: "Set a task\u2019s due date",
+    description: "Set, change or remove the due date of one checklist item or checkbox line symbol in a note in place, without rewriting the rest of the note. It is kept in the task\u2019s own text as \u{1F4C5} 2026-12-24. Pass index from list_tasks (and optionally expectedText to guard against index shifts).",
+    inputSchema: object(
+      {
+        id: ID3,
+        index: {
+          type: "integer",
+          minimum: 0,
+          description: "0-based task index within the note, from list_tasks."
+        },
+        due: {
+          type: ["string", "null"],
+          description: "The day it is due, as YYYY-MM-DD; null removes its date."
+        },
+        expectedText: {
+          type: "string",
+          maxLength: 500,
+          description: "Optional task text guard; recovers if another task was inserted above."
+        }
+      },
+      ["id", "index", "due"]
+    ),
+    write: true,
+    annotations: { ...WRITE, idempotentHint: true, title: "Set a task\u2019s due date" },
+    route: { note: true },
+    handler: /* @__PURE__ */ __name((notebook, args2) => ({
+      data: notebook.setTaskDue(args2["id"], {
+        index: args2["index"],
+        due: args2["due"],
         ...args2["expectedText"] !== void 0 ? { expectedText: args2["expectedText"] } : {}
       })
     }), "handler")
@@ -91739,7 +92007,8 @@ var TOOL_ORDER = [
   "delete_property",
   "tag_note",
   "list_tasks",
-  "toggle_task"
+  "toggle_task",
+  "set_task_due"
 ];
 function toolDefinitions(meaning = false) {
   const all3 = [
@@ -107405,10 +107674,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "9f4c9cac (23 Dec 2026)" ? "9f4c9cac (23 Dec 2026)" : "development";
+var relayVersion = "8ad3a1a7 (23 Dec 2026)" ? "8ad3a1a7 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:a46dcdd0f3969ecf507042975027ce1020995449ae3e960402905c6040628099".startsWith("penmoss-app:") ? "penmoss-app:a46dcdd0f3969ecf507042975027ce1020995449ae3e960402905c6040628099".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2386") ? "0.2.1-alpha.2386" : "0.0.0";
+var appBuild = "penmoss-app:53bb4c5993a796f8670ba3c76d1221753d65e733ebcb7357f38cac7954420242".startsWith("penmoss-app:") ? "penmoss-app:53bb4c5993a796f8670ba3c76d1221753d65e733ebcb7357f38cac7954420242".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2390") ? "0.2.1-alpha.2390" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
