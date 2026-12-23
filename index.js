@@ -80582,6 +80582,7 @@ var LocalSearchIndex = class _LocalSearchIndex {
 };
 
 // ../../packages/git-notebook/src/local/search.ts
+var BROWSE_LIMIT = 200;
 var WORDS_ONLY_NOTICE = "A git notebook searches words only: these are keyword results.";
 var described = /* @__PURE__ */ __name((description) => description ? { description } : {}, "described");
 var WARM_SLICE_MS = 12;
@@ -80682,7 +80683,8 @@ ${note.text}` : note.text,
     const matchCase = input.matchCase === true;
     const query = parsed.words.trim();
     const operated = parsed.operators.length > 0 || matchCase;
-    if (!query && !operated) {
+    const browsing = input.typing === true && !query && Boolean(input.tag || input.folderId || input.after);
+    if (!query && !operated && !browsing) {
       throw new LocalError(400, "invalid_request", parsed.problems[0] ?? "q must not be empty");
     }
     const problem2 = parsed.problems.length > 0 ? { notice: parsed.problems.join(" ") } : {};
@@ -80724,7 +80726,7 @@ ${note.text}` : note.text,
       return matchesOperators(parsed.operators, read, { matchCase }) && (!matchCase || matchesCase(query, read));
     }, "operatorsPass");
     const accepts = /* @__PURE__ */ __name((id2, tags, updatedAt) => (!inFolder || inFolder.has(id2)) && (!tag || tags.some((each) => tagMatches(each, tag))) && (input.after == null || updatedAt > input.after) && (input.before == null || updatedAt < input.before) && operatorsPass(id2), "accepts");
-    const limit = input.every ? Infinity : Math.min(Math.max(input.limit ?? 10, 1), 50);
+    const limit = input.every ? Infinity : Math.min(Math.max(input.limit ?? 10, 1), browsing ? BROWSE_LIMIT : 50);
     const shownLine = /* @__PURE__ */ __name((id2) => {
       if (parsed.operators.length === 0) return {};
       const note = this.notes.cached(id2);
@@ -108244,10 +108246,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "f8106721 (23 Dec 2026)" ? "f8106721 (23 Dec 2026)" : "development";
+var relayVersion = "2427c1e6 (23 Dec 2026)" ? "2427c1e6 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:82856803e0b5f5cfd8906fbfc378c6066ab5ed7a02d9ac4582e150f8513ce90d".startsWith("penmoss-app:") ? "penmoss-app:82856803e0b5f5cfd8906fbfc378c6066ab5ed7a02d9ac4582e150f8513ce90d".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2399") ? "0.2.1-alpha.2399" : "0.0.0";
+var appBuild = "penmoss-app:1c2cc6eba96117f2e42f1edb03b3df9189cb9a54fc9a5e7cbc4391c4269585c2".startsWith("penmoss-app:") ? "penmoss-app:1c2cc6eba96117f2e42f1edb03b3df9189cb9a54fc9a5e7cbc4391c4269585c2".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2404") ? "0.2.1-alpha.2404" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(

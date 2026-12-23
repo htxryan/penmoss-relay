@@ -1,1 +1,0 @@
-export{t as CURSOR_MARK,n as applyTemplateToNote,r as mergeTemplateMeta,i as readTemplate,a as takeCursorMark,o as templateBody,s as writeBody}from"./templates-CvkpqqDo.js";
