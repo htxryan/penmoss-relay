@@ -74955,6 +74955,10 @@ var NoteCatalog = class {
   live(options = {}) {
     return this.all(options).filter((note) => !note.deleted);
   }
+  /** Every registered note's id and folder, as the workspace has them now. */
+  entries() {
+    return this.snapshot().workspace.notes;
+  }
   /** The ids of the notes this notebook holds (in Trash or not), which short references name. */
   heldIds() {
     const { workspace, purged } = this.snapshot();
@@ -80105,6 +80109,7 @@ var LocalSearchIndex = class _LocalSearchIndex {
 // ../../packages/git-notebook/src/local/search.ts
 var WORDS_ONLY_NOTICE = "A git notebook searches words only: these are keyword results.";
 var described = /* @__PURE__ */ __name((description) => description ? { description } : {}, "described");
+var WARM_SLICE_MS = 12;
 var LocalSearch = class {
   constructor(notes) {
     this.notes = notes;
@@ -80122,27 +80127,8 @@ var LocalSearch = class {
     const liveList = this.notes.live({ items: true });
     let matched = 0;
     for (const note of liveList) {
-      const prev = this.indexed.get(note.id);
-      if (prev !== void 0) {
-        matched += 1;
-        if (prev === note.rev) continue;
-        this.index.remove(note.id);
-      }
-      const doc2 = {
-        id: note.id,
-        title: note.title,
-        body: note.key ? `${note.key}
-${note.text}` : note.text,
-        tags: note.tags,
-        headings: note.headings,
-        ...note.tasks.length ? { tasks: note.tasks } : {},
-        updatedAt: note.updatedAt
-      };
-      this.index.add(doc2);
-      this.indexed.set(note.id, note.rev);
-      const otherNames = isPluginKind(note.kind) ? [] : aliasesOf(note.properties);
-      if (otherNames.length > 0) this.aliases.set(note.id, otherNames);
-      else this.aliases.delete(note.id);
+      if (this.indexed.has(note.id)) matched += 1;
+      this.take(note);
     }
     if (matched < this.indexed.size) {
       const liveIds = new Set(liveList.map((note) => note.id));
@@ -80154,6 +80140,44 @@ ${note.text}` : note.text,
         }
       }
     }
+  }
+  /** Indexes a note as it is now, unless it is already. */
+  take(note) {
+    if (this.indexed.get(note.id) === note.rev) return;
+    const doc2 = {
+      id: note.id,
+      title: note.title,
+      body: note.key ? `${note.key}
+${note.text}` : note.text,
+      tags: note.tags,
+      headings: note.headings,
+      ...note.tasks.length ? { tasks: note.tasks } : {},
+      updatedAt: note.updatedAt
+    };
+    this.index.add(doc2);
+    this.indexed.set(note.id, note.rev);
+    const otherNames = isPluginKind(note.kind) ? [] : aliasesOf(note.properties);
+    if (otherNames.length > 0) this.aliases.set(note.id, otherNames);
+    else this.aliases.delete(note.id);
+  }
+  /**
+   * Reads and indexes the notes ahead of the first search, awaiting `pause` between slices, until
+   * it is done (true) or `stopped`. A search meanwhile does the rest itself, and puts right what
+   * changed or went since (`refresh`).
+   */
+  async warm(options) {
+    const now2 = options.now ?? (() => performance.now());
+    let began = now2();
+    for (const { id: id2, folderId } of this.notes.entries()) {
+      if (now2() - began >= WARM_SLICE_MS) {
+        await options.pause();
+        if (options.stopped()) return false;
+        began = now2();
+      }
+      const note = this.notes.describe(id2, folderId);
+      if (note && !note.deleted && note.kind !== "base") this.take(note);
+    }
+    return true;
   }
   useMeaning(meaning) {
     this.meaning = meaning;
@@ -82831,9 +82855,11 @@ function newDoc(clientID) {
   return doc2;
 }
 __name(newDoc, "newDoc");
-function forkDoc(doc2, clientID) {
+async function forkDoc(doc2, clientID, breathe) {
+  const update = encodeStateAsUpdate(doc2);
+  await breathe();
   const fork = newDoc(clientID);
-  applyKeepingId(fork, encodeStateAsUpdate(doc2), null);
+  applyKeepingId(fork, update, null);
   return fork;
 }
 __name(forkDoc, "forkDoc");
@@ -84481,6 +84507,10 @@ var LocalNotebook = class {
   }
   search(input) {
     return this.searcher.search(input);
+  }
+  /** Gets search ready before it is asked (`LocalSearch.warm`). */
+  warmSearch(options) {
+    return this.searcher.warm(options);
   }
   backlinks(id2) {
     return this.searcher.backlinks(id2);
@@ -101027,14 +101057,17 @@ var Build = class {
         replica.summary(id2);
       }
     }
+    await this.breathe();
     const named3 = fresh ? namesAt(replica, layout, this.purged, foreign) : knownNames.named;
     namesOf.set(replica, { key: namesKey, foreign, named: named3 });
+    await this.breathe();
     const writes = this.options.mutation === "no-claims" ? [] : claimWrites(named3, replica.workspace, layout.root);
     if (writes.length > 0) {
-      this.claimsDoc = forkDoc(replica.workspace, claimsId);
+      this.claimsDoc = await forkDoc(replica.workspace, claimsId, () => this.breathe());
       applyClaims(this.claimsDoc, writes, ENGINE_ORIGIN);
     }
     this.claims = writes.length;
+    await this.breathe();
     const headPath = headPaths(foreign);
     const touched = /* @__PURE__ */ new Set();
     for (const path of this.changed) {
@@ -107372,10 +107405,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "e666e208 (23 Dec 2026)" ? "e666e208 (23 Dec 2026)" : "development";
+var relayVersion = "9f4c9cac (23 Dec 2026)" ? "9f4c9cac (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:5cf3f09d4caf0524c2a0b47751f62500788cff65996d38f976ac369f57eec11b".startsWith("penmoss-app:") ? "penmoss-app:5cf3f09d4caf0524c2a0b47751f62500788cff65996d38f976ac369f57eec11b".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2380") ? "0.2.1-alpha.2380" : "0.0.0";
+var appBuild = "penmoss-app:a46dcdd0f3969ecf507042975027ce1020995449ae3e960402905c6040628099".startsWith("penmoss-app:") ? "penmoss-app:a46dcdd0f3969ecf507042975027ce1020995449ae3e960402905c6040628099".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2386") ? "0.2.1-alpha.2386" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
