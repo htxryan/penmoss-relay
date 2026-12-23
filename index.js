@@ -45017,14 +45017,17 @@ __name(safeBound, "safeBound");
 
 // ../../packages/core/src/markdown/callout-syntax.ts
 var CALLOUT_HEADER = /^\[!([^\]\s]+)\]([+-]?)(?:[ \t]+(.*?))?[ \t]*$/;
+var isUnderlined = /* @__PURE__ */ __name((node2) => node2.depth < 3 && holdsBreak(node2), "isUnderlined");
+var holdsBreak = /* @__PURE__ */ __name((node2) => node2.type === "break" || "value" in node2 && /[\r\n]/.test(node2.value) || "children" in node2 && node2.children.some(holdsBreak), "holdsBreak");
 function interruptsParagraph(node2) {
   if (!node2) return false;
   switch (node2.type) {
     case "code":
     case "math":
-    case "heading":
     case "callout":
       return true;
+    case "heading":
+      return !isUnderlined(node2);
     case "blockquote": {
       const first2 = node2.children[0];
       return first2?.type === "list" || first2?.type === "blockquote" ? interruptsParagraph(first2) : true;
@@ -48766,7 +48769,7 @@ var parseWith = /* @__PURE__ */ __name((source2) => fromMarkdown(source2, {
   mdastExtensions: fromMarkdownExtensions
 }).children, "parseWith");
 var MISSING_DEFINITION = "penmoss-missing-footnote-\u2063";
-var REFERENCE_LABEL = /\[\^([^\]\s^]+)\](?![([:])/g;
+var REFERENCE_LABEL = /\[\^([^\]\s^]+)\](?![(:]|\[(?!\^))/g;
 var DEFINITION_LABEL = /^ {0,3}\[\^([^\]\s^]+)\]:/gm;
 function parseTree(source2) {
   if (!source2.includes("[^")) return parseWith(source2);
@@ -48944,6 +48947,7 @@ var MdastToDoc = class {
         )
       ];
     }
+    for (const item of node2.children) this.readEmptyTask(item);
     const isTask = /* @__PURE__ */ __name((item) => typeof item.checked === "boolean", "isTask");
     const runs = [];
     for (const item of node2.children) {
@@ -48959,6 +48963,17 @@ var MdastToDoc = class {
         items.map((item) => this.listItem(item, task ? "taskItem" : "listItem"))
       );
     });
+  }
+  readEmptyTask(item) {
+    const first2 = item.children[0];
+    if (typeof item.checked === "boolean" || first2?.type !== "paragraph") return;
+    const only = first2.children[0];
+    if (first2.children.length !== 1 || only?.type !== "text") return;
+    const box = /^\[([ xX])\]$/.exec(only.value);
+    const at = only.position?.start.offset;
+    if (!box || at === void 0 || this.source[at] !== "[") return;
+    item.checked = box[1] !== " ";
+    first2.children = [];
   }
   /**
    * Tightness comes from the source, not mdast's `spread` flags: those report a
@@ -49292,12 +49307,19 @@ var DocToMdast = class {
   list(node2) {
     const items = [];
     node2.forEach((item) => {
-      items.push({
-        type: "listItem",
-        spread: false,
-        checked: item.type.name === "taskItem" ? item.attrs["checked"] : null,
-        children: this.blocks(item)
+      const checked = item.type.name === "taskItem" ? item.attrs["checked"] : null;
+      const children3 = [];
+      let bare4 = false;
+      item.forEach((child2, _offset, index3) => {
+        const blocks2 = this.block(child2);
+        if (index3 === 0) bare4 = checked !== null && blocks2.length === 0;
+        children3.push(...blocks2);
       });
+      if (bare4) {
+        const box = { type: "html", value: checked ? "[x] " : "[ ] " };
+        children3.unshift({ type: "paragraph", children: [box] });
+      }
+      items.push({ type: "listItem", spread: false, checked: bare4 ? null : checked, children: children3 });
     });
     const tight2 = node2.attrs["tight"] && items.every(isTightSafe);
     for (const item of items) item.spread = !tight2;
@@ -49409,7 +49431,6 @@ var DocToMdast = class {
       }
       case "inlineMath": {
         const latex = node2.attrs["latex"];
-        if (!latex) return [];
         return [{ type: "inlineMath", value: where2 === "cell" ? toTableCell(latex) : latex }];
       }
       case "wikilink":
@@ -49431,11 +49452,11 @@ var DocToMdast = class {
       }
       case "inlineFootnote": {
         const value2 = node2.attrs["markdown"];
-        return value2.trim() ? [{ type: "inlineFootnote", value: value2 }] : [];
+        return [{ type: "inlineFootnote", value: value2 }];
       }
       case "hiddenComment": {
         const value2 = node2.attrs["text"];
-        return value2 ? [{ type: "hiddenComment", value: value2 }] : [];
+        return [{ type: "hiddenComment", value: value2 }];
       }
       default:
         throw new Error(`No markdown form for inline node ${node2.type.name}`);
@@ -49465,11 +49486,24 @@ function markNode(mark, url) {
 }
 __name(markNode, "markNode");
 var isCode = /* @__PURE__ */ __name((marks) => marks.some((mark) => mark.type.name === "code"), "isCode");
+function isUnwritten({ type, attrs }) {
+  switch (type.name) {
+    case "inlineMath":
+      return !attrs["latex"];
+    case "hiddenComment":
+      return !attrs["text"];
+    case "inlineFootnote":
+      return !attrs["markdown"].trim();
+    default:
+      return false;
+  }
+}
+__name(isUnwritten, "isUnwritten");
 function splitEdgeWhitespace(parent) {
   const children3 = [];
-  parent.forEach((child2) => children3.push(child2));
-  while (children3[0]?.type.name === "hardBreak") children3.shift();
-  while (children3[children3.length - 1]?.type.name === "hardBreak") children3.pop();
+  parent.forEach((child2) => {
+    if (!isUnwritten(child2)) children3.push(child2);
+  });
   const pieces = [];
   for (const node2 of children3) {
     const text14 = node2.text ?? "";
@@ -49530,6 +49564,7 @@ __name(splitEdgeWhitespace, "splitEdgeWhitespace");
 function trimBlockEdges(pieces) {
   const trim = /* @__PURE__ */ __name((index3, pattern) => {
     const piece = pieces[index3];
+    if (piece?.node.type.name === "hardBreak") return pieces.splice(index3, 1).length > 0;
     if (!piece?.node.isText || isCode(piece.marks)) return false;
     const text14 = (piece.node.text ?? "").replace(pattern, "");
     if (text14)
@@ -108246,10 +108281,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "2427c1e6 (23 Dec 2026)" ? "2427c1e6 (23 Dec 2026)" : "development";
+var relayVersion = "601e68a7 (23 Dec 2026)" ? "601e68a7 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:1c2cc6eba96117f2e42f1edb03b3df9189cb9a54fc9a5e7cbc4391c4269585c2".startsWith("penmoss-app:") ? "penmoss-app:1c2cc6eba96117f2e42f1edb03b3df9189cb9a54fc9a5e7cbc4391c4269585c2".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2404") ? "0.2.1-alpha.2404" : "0.0.0";
+var appBuild = "penmoss-app:12917856526717c7bce62e68ad71b4f8c5d9c5d6739ff9a79e79d5385a5bb4df".startsWith("penmoss-app:") ? "penmoss-app:12917856526717c7bce62e68ad71b4f8c5d9c5d6739ff9a79e79d5385a5bb4df".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2409") ? "0.2.1-alpha.2409" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
