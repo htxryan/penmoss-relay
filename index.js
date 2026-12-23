@@ -66613,6 +66613,7 @@ function baseFilesOf(notes) {
     const name = path.slice(slash + 1);
     const dot2 = name.lastIndexOf(".");
     const target = /* @__PURE__ */ __name((link2) => link2.noteId && paths.get(link2.noteId) || link2.target, "target");
+    const from4 = backlinks.get(note.id);
     const links = [];
     const embeds = [];
     for (const link2 of note.links ?? []) (link2.embed ? embeds : links).push(target(link2));
@@ -66626,10 +66627,10 @@ function baseFilesOf(notes) {
       size: note.size,
       ctime: ctimeOf(note),
       mtime: note.updatedAt,
-      tags: note.tags.map((tag) => tag.replace(/^#/, "")),
-      links: [...new Set(links)],
+      tags: note.tags.some((tag) => tag.startsWith("#")) ? note.tags.map((tag) => tag.replace(/^#/, "")) : note.tags,
+      links: links.length > 1 ? [...new Set(links)] : links,
       embeds,
-      backlinks: [...backlinks.get(note.id) ?? []],
+      backlinks: from4 ? [...from4] : [],
       properties: note.properties ?? {},
       ...note.propertyTypes ? { propertyTypes: note.propertyTypes } : {},
       ...note.picture ? { picture: note.picture } : {}
@@ -75968,9 +75969,8 @@ __name(applyBaseChange, "applyBaseChange");
 var TOP_LEVEL = "/";
 function folderByPath(snapshot, path) {
   const wanted2 = path.replace(/^\/+|\/+$/g, "").toLowerCase();
-  return snapshot.folders.find(
-    (folder) => (folderPath(snapshot.folders, folder.id) ?? "").toLowerCase() === wanted2
-  )?.id;
+  const pathOf3 = folderPaths(snapshot.folders);
+  return snapshot.folders.find((folder) => (pathOf3(folder.id) ?? "").toLowerCase() === wanted2)?.id;
 }
 __name(folderByPath, "folderByPath");
 var nameOf = /* @__PURE__ */ __name((snapshot, folderId) => folderId === null ? "the top level" : snapshot.folders.find((folder) => folder.id === folderId)?.name ?? "the top level", "nameOf");
@@ -102925,9 +102925,16 @@ var NotebookReplica = class {
     this.summariesUnsaved.clear();
     this.workspaceUnsaved = false;
     this.metaUnsaved = false;
-    this.meta = { ...this.state, revs: Object.fromEntries(this.revs) };
+    const own8 = storage.keepsLater === true;
+    this.meta = { ...this.state, revs: own8 ? {} : Object.fromEntries(this.revs) };
     try {
-      await storage.save({ ...workspace, notes, meta: this.meta, summaries });
+      await storage.save({
+        ...workspace,
+        notes,
+        meta: this.meta,
+        summaries,
+        ...own8 ? { revs: this.revs } : {}
+      });
     } catch (error) {
       this.wholeStored = null;
       if (workspace.workspace || workspace.workspaceLater) this.workspaceUnsaved = true;
@@ -108340,10 +108347,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "58da45cc (23 Dec 2026)" ? "58da45cc (23 Dec 2026)" : "development";
+var relayVersion = "0d5e4849 (23 Dec 2026)" ? "0d5e4849 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:50a9a72f7ecdbc0a9830e51a8975e4d3f48064879d04293264d752b783eb4c6a".startsWith("penmoss-app:") ? "penmoss-app:50a9a72f7ecdbc0a9830e51a8975e4d3f48064879d04293264d752b783eb4c6a".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2409") ? "0.2.1-alpha.2409" : "0.0.0";
+var appBuild = "penmoss-app:6ad399adb38fd3a28a8e28dd561d2b1e17b063ff159cf0f45db7211cd14f4165".startsWith("penmoss-app:") ? "penmoss-app:6ad399adb38fd3a28a8e28dd561d2b1e17b063ff159cf0f45db7211cd14f4165".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2413") ? "0.2.1-alpha.2413" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
