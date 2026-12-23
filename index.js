@@ -5129,8 +5129,8 @@ async function getReadableFromProtocolStream(client, handle2) {
             return m.codePointAt(0);
           });
         }
-        const encoder15 = new TextEncoder();
-        return encoder15.encode(data2);
+        const encoder16 = new TextEncoder();
+        return encoder16.encode(data2);
       }
       __name(getUnit8Array, "getUnit8Array");
       const { data, base64Encoded, eof } = await client.send("IO.read", {
@@ -49777,91 +49777,91 @@ var Encoder = class {
 };
 var createEncoder = /* @__PURE__ */ __name(() => new Encoder(), "createEncoder");
 var encode2 = /* @__PURE__ */ __name((f) => {
-  const encoder15 = createEncoder();
-  f(encoder15);
-  return toUint8Array(encoder15);
+  const encoder16 = createEncoder();
+  f(encoder16);
+  return toUint8Array(encoder16);
 }, "encode");
-var length = /* @__PURE__ */ __name((encoder15) => {
-  let len = encoder15.cpos;
-  for (let i = 0; i < encoder15.bufs.length; i++) {
-    len += encoder15.bufs[i].length;
+var length = /* @__PURE__ */ __name((encoder16) => {
+  let len = encoder16.cpos;
+  for (let i = 0; i < encoder16.bufs.length; i++) {
+    len += encoder16.bufs[i].length;
   }
   return len;
 }, "length");
-var toUint8Array = /* @__PURE__ */ __name((encoder15) => {
-  const uint8arr = new Uint8Array(length(encoder15));
+var toUint8Array = /* @__PURE__ */ __name((encoder16) => {
+  const uint8arr = new Uint8Array(length(encoder16));
   let curPos = 0;
-  for (let i = 0; i < encoder15.bufs.length; i++) {
-    const d = encoder15.bufs[i];
+  for (let i = 0; i < encoder16.bufs.length; i++) {
+    const d = encoder16.bufs[i];
     uint8arr.set(d, curPos);
     curPos += d.length;
   }
-  uint8arr.set(new Uint8Array(encoder15.cbuf.buffer, 0, encoder15.cpos), curPos);
+  uint8arr.set(new Uint8Array(encoder16.cbuf.buffer, 0, encoder16.cpos), curPos);
   return uint8arr;
 }, "toUint8Array");
-var verifyLen = /* @__PURE__ */ __name((encoder15, len) => {
-  const bufferLen = encoder15.cbuf.length;
-  if (bufferLen - encoder15.cpos < len) {
-    encoder15.bufs.push(new Uint8Array(encoder15.cbuf.buffer, 0, encoder15.cpos));
-    encoder15.cbuf = new Uint8Array(max(bufferLen, len) * 2);
-    encoder15.cpos = 0;
+var verifyLen = /* @__PURE__ */ __name((encoder16, len) => {
+  const bufferLen = encoder16.cbuf.length;
+  if (bufferLen - encoder16.cpos < len) {
+    encoder16.bufs.push(new Uint8Array(encoder16.cbuf.buffer, 0, encoder16.cpos));
+    encoder16.cbuf = new Uint8Array(max(bufferLen, len) * 2);
+    encoder16.cpos = 0;
   }
 }, "verifyLen");
-var write = /* @__PURE__ */ __name((encoder15, num3) => {
-  const bufferLen = encoder15.cbuf.length;
-  if (encoder15.cpos === bufferLen) {
-    encoder15.bufs.push(encoder15.cbuf);
-    encoder15.cbuf = new Uint8Array(bufferLen * 2);
-    encoder15.cpos = 0;
+var write = /* @__PURE__ */ __name((encoder16, num3) => {
+  const bufferLen = encoder16.cbuf.length;
+  if (encoder16.cpos === bufferLen) {
+    encoder16.bufs.push(encoder16.cbuf);
+    encoder16.cbuf = new Uint8Array(bufferLen * 2);
+    encoder16.cpos = 0;
   }
-  encoder15.cbuf[encoder15.cpos++] = num3;
+  encoder16.cbuf[encoder16.cpos++] = num3;
 }, "write");
 var writeUint8 = write;
-var writeUint32 = /* @__PURE__ */ __name((encoder15, num3) => {
+var writeUint32 = /* @__PURE__ */ __name((encoder16, num3) => {
   for (let i = 0; i < 4; i++) {
-    write(encoder15, num3 & BITS8);
+    write(encoder16, num3 & BITS8);
     num3 >>>= 8;
   }
 }, "writeUint32");
-var writeVarUint = /* @__PURE__ */ __name((encoder15, num3) => {
+var writeVarUint = /* @__PURE__ */ __name((encoder16, num3) => {
   while (num3 > BITS7) {
-    write(encoder15, BIT8 | BITS7 & num3);
+    write(encoder16, BIT8 | BITS7 & num3);
     num3 = floor(num3 / 128);
   }
-  write(encoder15, BITS7 & num3);
+  write(encoder16, BITS7 & num3);
 }, "writeVarUint");
-var writeVarInt = /* @__PURE__ */ __name((encoder15, num3) => {
+var writeVarInt = /* @__PURE__ */ __name((encoder16, num3) => {
   const isNegative = isNegativeZero(num3);
   if (isNegative) {
     num3 = -num3;
   }
-  write(encoder15, (num3 > BITS6 ? BIT8 : 0) | (isNegative ? BIT7 : 0) | BITS6 & num3);
+  write(encoder16, (num3 > BITS6 ? BIT8 : 0) | (isNegative ? BIT7 : 0) | BITS6 & num3);
   num3 = floor(num3 / 64);
   while (num3 > 0) {
-    write(encoder15, (num3 > BITS7 ? BIT8 : 0) | BITS7 & num3);
+    write(encoder16, (num3 > BITS7 ? BIT8 : 0) | BITS7 & num3);
     num3 = floor(num3 / 128);
   }
 }, "writeVarInt");
 var _strBuffer = new Uint8Array(3e4);
 var _maxStrBSize = _strBuffer.length / 3;
-var _writeVarStringNative = /* @__PURE__ */ __name((encoder15, str) => {
+var _writeVarStringNative = /* @__PURE__ */ __name((encoder16, str) => {
   if (str.length < _maxStrBSize) {
     const written = utf8TextEncoder.encodeInto(str, _strBuffer).written || 0;
-    writeVarUint(encoder15, written);
+    writeVarUint(encoder16, written);
     for (let i = 0; i < written; i++) {
-      write(encoder15, _strBuffer[i]);
+      write(encoder16, _strBuffer[i]);
     }
   } else {
-    writeVarUint8Array(encoder15, encodeUtf8(str));
+    writeVarUint8Array(encoder16, encodeUtf8(str));
   }
 }, "_writeVarStringNative");
-var _writeVarStringPolyfill = /* @__PURE__ */ __name((encoder15, str) => {
+var _writeVarStringPolyfill = /* @__PURE__ */ __name((encoder16, str) => {
   const encodedString = unescape(encodeURIComponent(str));
   const len = encodedString.length;
-  writeVarUint(encoder15, len);
+  writeVarUint(encoder16, len);
   for (let i = 0; i < len; i++) {
     write(
-      encoder15,
+      encoder16,
       /** @type {number} */
       encodedString.codePointAt(i)
     );
@@ -49869,92 +49869,92 @@ var _writeVarStringPolyfill = /* @__PURE__ */ __name((encoder15, str) => {
 }, "_writeVarStringPolyfill");
 var writeVarString = /* @__PURE__ */ (() => utf8TextEncoder && /** @type {any} */
 utf8TextEncoder.encodeInto ? _writeVarStringNative : _writeVarStringPolyfill)();
-var writeBinaryEncoder = /* @__PURE__ */ __name((encoder15, append2) => writeUint8Array(encoder15, toUint8Array(append2)), "writeBinaryEncoder");
-var writeUint8Array = /* @__PURE__ */ __name((encoder15, uint8Array) => {
-  const bufferLen = encoder15.cbuf.length;
-  const cpos = encoder15.cpos;
+var writeBinaryEncoder = /* @__PURE__ */ __name((encoder16, append2) => writeUint8Array(encoder16, toUint8Array(append2)), "writeBinaryEncoder");
+var writeUint8Array = /* @__PURE__ */ __name((encoder16, uint8Array) => {
+  const bufferLen = encoder16.cbuf.length;
+  const cpos = encoder16.cpos;
   const leftCopyLen = min(bufferLen - cpos, uint8Array.length);
   const rightCopyLen = uint8Array.length - leftCopyLen;
-  encoder15.cbuf.set(uint8Array.subarray(0, leftCopyLen), cpos);
-  encoder15.cpos += leftCopyLen;
+  encoder16.cbuf.set(uint8Array.subarray(0, leftCopyLen), cpos);
+  encoder16.cpos += leftCopyLen;
   if (rightCopyLen > 0) {
-    encoder15.bufs.push(encoder15.cbuf);
-    encoder15.cbuf = new Uint8Array(max(bufferLen * 2, rightCopyLen));
-    encoder15.cbuf.set(uint8Array.subarray(leftCopyLen));
-    encoder15.cpos = rightCopyLen;
+    encoder16.bufs.push(encoder16.cbuf);
+    encoder16.cbuf = new Uint8Array(max(bufferLen * 2, rightCopyLen));
+    encoder16.cbuf.set(uint8Array.subarray(leftCopyLen));
+    encoder16.cpos = rightCopyLen;
   }
 }, "writeUint8Array");
-var writeVarUint8Array = /* @__PURE__ */ __name((encoder15, uint8Array) => {
-  writeVarUint(encoder15, uint8Array.byteLength);
-  writeUint8Array(encoder15, uint8Array);
+var writeVarUint8Array = /* @__PURE__ */ __name((encoder16, uint8Array) => {
+  writeVarUint(encoder16, uint8Array.byteLength);
+  writeUint8Array(encoder16, uint8Array);
 }, "writeVarUint8Array");
-var writeOnDataView = /* @__PURE__ */ __name((encoder15, len) => {
-  verifyLen(encoder15, len);
-  const dview = new DataView(encoder15.cbuf.buffer, encoder15.cpos, len);
-  encoder15.cpos += len;
+var writeOnDataView = /* @__PURE__ */ __name((encoder16, len) => {
+  verifyLen(encoder16, len);
+  const dview = new DataView(encoder16.cbuf.buffer, encoder16.cpos, len);
+  encoder16.cpos += len;
   return dview;
 }, "writeOnDataView");
-var writeFloat32 = /* @__PURE__ */ __name((encoder15, num3) => writeOnDataView(encoder15, 4).setFloat32(0, num3, false), "writeFloat32");
-var writeFloat64 = /* @__PURE__ */ __name((encoder15, num3) => writeOnDataView(encoder15, 8).setFloat64(0, num3, false), "writeFloat64");
-var writeBigInt64 = /* @__PURE__ */ __name((encoder15, num3) => (
+var writeFloat32 = /* @__PURE__ */ __name((encoder16, num3) => writeOnDataView(encoder16, 4).setFloat32(0, num3, false), "writeFloat32");
+var writeFloat64 = /* @__PURE__ */ __name((encoder16, num3) => writeOnDataView(encoder16, 8).setFloat64(0, num3, false), "writeFloat64");
+var writeBigInt64 = /* @__PURE__ */ __name((encoder16, num3) => (
   /** @type {any} */
-  writeOnDataView(encoder15, 8).setBigInt64(0, num3, false)
+  writeOnDataView(encoder16, 8).setBigInt64(0, num3, false)
 ), "writeBigInt64");
 var floatTestBed = new DataView(new ArrayBuffer(4));
 var isFloat32 = /* @__PURE__ */ __name((num3) => {
   floatTestBed.setFloat32(0, num3);
   return floatTestBed.getFloat32(0) === num3;
 }, "isFloat32");
-var writeAny = /* @__PURE__ */ __name((encoder15, data) => {
+var writeAny = /* @__PURE__ */ __name((encoder16, data) => {
   switch (typeof data) {
     case "string":
-      write(encoder15, 119);
-      writeVarString(encoder15, data);
+      write(encoder16, 119);
+      writeVarString(encoder16, data);
       break;
     case "number":
       if (isInteger(data) && abs(data) <= BITS31) {
-        write(encoder15, 125);
-        writeVarInt(encoder15, data);
+        write(encoder16, 125);
+        writeVarInt(encoder16, data);
       } else if (isFloat32(data)) {
-        write(encoder15, 124);
-        writeFloat32(encoder15, data);
+        write(encoder16, 124);
+        writeFloat32(encoder16, data);
       } else {
-        write(encoder15, 123);
-        writeFloat64(encoder15, data);
+        write(encoder16, 123);
+        writeFloat64(encoder16, data);
       }
       break;
     case "bigint":
-      write(encoder15, 122);
-      writeBigInt64(encoder15, data);
+      write(encoder16, 122);
+      writeBigInt64(encoder16, data);
       break;
     case "object":
       if (data === null) {
-        write(encoder15, 126);
+        write(encoder16, 126);
       } else if (isArray(data)) {
-        write(encoder15, 117);
-        writeVarUint(encoder15, data.length);
+        write(encoder16, 117);
+        writeVarUint(encoder16, data.length);
         for (let i = 0; i < data.length; i++) {
-          writeAny(encoder15, data[i]);
+          writeAny(encoder16, data[i]);
         }
       } else if (data instanceof Uint8Array) {
-        write(encoder15, 116);
-        writeVarUint8Array(encoder15, data);
+        write(encoder16, 116);
+        writeVarUint8Array(encoder16, data);
       } else {
-        write(encoder15, 118);
+        write(encoder16, 118);
         const keys3 = Object.keys(data);
-        writeVarUint(encoder15, keys3.length);
+        writeVarUint(encoder16, keys3.length);
         for (let i = 0; i < keys3.length; i++) {
           const key = keys3[i];
-          writeVarString(encoder15, key);
-          writeAny(encoder15, data[key]);
+          writeVarString(encoder16, key);
+          writeAny(encoder16, data[key]);
         }
       }
       break;
     case "boolean":
-      write(encoder15, data ? 120 : 121);
+      write(encoder16, data ? 120 : 121);
       break;
     default:
-      write(encoder15, 127);
+      write(encoder16, 127);
   }
 }, "writeAny");
 var RleEncoder = class extends Encoder {
@@ -49986,11 +49986,11 @@ var RleEncoder = class extends Encoder {
     }
   }
 };
-var flushUintOptRleEncoder = /* @__PURE__ */ __name((encoder15) => {
-  if (encoder15.count > 0) {
-    writeVarInt(encoder15.encoder, encoder15.count === 1 ? encoder15.s : -encoder15.s);
-    if (encoder15.count > 1) {
-      writeVarUint(encoder15.encoder, encoder15.count - 2);
+var flushUintOptRleEncoder = /* @__PURE__ */ __name((encoder16) => {
+  if (encoder16.count > 0) {
+    writeVarInt(encoder16.encoder, encoder16.count === 1 ? encoder16.s : -encoder16.s);
+    if (encoder16.count > 1) {
+      writeVarUint(encoder16.encoder, encoder16.count - 2);
     }
   }
 }, "flushUintOptRleEncoder");
@@ -50025,12 +50025,12 @@ var UintOptRleEncoder = class {
     return toUint8Array(this.encoder);
   }
 };
-var flushIntDiffOptRleEncoder = /* @__PURE__ */ __name((encoder15) => {
-  if (encoder15.count > 0) {
-    const encodedDiff = encoder15.diff * 2 + (encoder15.count === 1 ? 0 : 1);
-    writeVarInt(encoder15.encoder, encodedDiff);
-    if (encoder15.count > 1) {
-      writeVarUint(encoder15.encoder, encoder15.count - 2);
+var flushIntDiffOptRleEncoder = /* @__PURE__ */ __name((encoder16) => {
+  if (encoder16.count > 0) {
+    const encodedDiff = encoder16.diff * 2 + (encoder16.count === 1 ? 0 : 1);
+    writeVarInt(encoder16.encoder, encodedDiff);
+    if (encoder16.count > 1) {
+      writeVarUint(encoder16.encoder, encoder16.count - 2);
     }
   }
 }, "flushIntDiffOptRleEncoder");
@@ -50089,12 +50089,12 @@ var StringEncoder = class {
     this.lensE.write(string4.length);
   }
   toUint8Array() {
-    const encoder15 = new Encoder();
+    const encoder16 = new Encoder();
     this.sarr.push(this.s);
     this.s = "";
-    writeVarString(encoder15, this.sarr.join(""));
-    writeUint8Array(encoder15, this.lensE.toUint8Array());
-    return toUint8Array(encoder15);
+    writeVarString(encoder16, this.sarr.join(""));
+    writeUint8Array(encoder16, this.lensE.toUint8Array());
+    return toUint8Array(encoder16);
   }
 };
 
@@ -50663,7 +50663,7 @@ var copyUint8Array = /* @__PURE__ */ __name((uint8Array) => {
   newBuf.set(uint8Array);
   return newBuf;
 }, "copyUint8Array");
-var encodeAny = /* @__PURE__ */ __name((data) => encode2((encoder15) => writeAny(encoder15, data)), "encodeAny");
+var encodeAny = /* @__PURE__ */ __name((data) => encode2((encoder16) => writeAny(encoder16, data)), "encodeAny");
 var shiftNBitsLeft = /* @__PURE__ */ __name((bs, N) => {
   if (N === 0) return bs;
   bs = new Uint8Array(bs);
@@ -50730,19 +50730,19 @@ var RabinEncoder = class {
   }
 };
 var fingerprint = /* @__PURE__ */ __name((irreducible, data) => {
-  const encoder15 = new RabinEncoder(irreducible);
+  const encoder16 = new RabinEncoder(irreducible);
   for (let i = 0; i < data.length; i++) {
-    encoder15.write(data[i]);
+    encoder16.write(data[i]);
   }
-  return encoder15.getFingerprint();
+  return encoder16.getFingerprint();
 }, "fingerprint");
 
 // ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/trait/fingerprint.js
 var FingerprintTraitSymbol = /* @__PURE__ */ Symbol.for("0:fingerprint");
 var fingerprint2 = /* @__PURE__ */ __name((a) => a != null && /** @type {any} */
-a[FingerprintTraitSymbol]?.() || toBase642(fingerprint(StandardIrreducible128, encode2((encoder15) => {
-  writeUint32(encoder15, 2380383349);
-  writeAny(encoder15, a);
+a[FingerprintTraitSymbol]?.() || toBase642(fingerprint(StandardIrreducible128, encode2((encoder16) => {
+  writeUint32(encoder16, 2380383349);
+  writeAny(encoder16, a);
 }))), "fingerprint");
 
 // ../../node_modules/.pnpm/lib0@1.0.0-rc.36/node_modules/lib0/src/schema.js
@@ -51670,19 +51670,19 @@ var UpdateEncoderV2 = class extends IdSetEncoderV2 {
     this.lenEncoder = new UintOptRleEncoder();
   }
   toUint8Array() {
-    const encoder15 = createEncoder();
-    writeVarUint(encoder15, 0);
-    writeVarUint8Array(encoder15, this.keyClockEncoder.toUint8Array());
-    writeVarUint8Array(encoder15, this.clientEncoder.toUint8Array());
-    writeVarUint8Array(encoder15, this.leftClockEncoder.toUint8Array());
-    writeVarUint8Array(encoder15, this.rightClockEncoder.toUint8Array());
-    writeVarUint8Array(encoder15, toUint8Array(this.infoEncoder));
-    writeVarUint8Array(encoder15, this.stringEncoder.toUint8Array());
-    writeVarUint8Array(encoder15, toUint8Array(this.parentInfoEncoder));
-    writeVarUint8Array(encoder15, this.typeRefEncoder.toUint8Array());
-    writeVarUint8Array(encoder15, this.lenEncoder.toUint8Array());
-    writeUint8Array(encoder15, toUint8Array(this.restEncoder));
-    return toUint8Array(encoder15);
+    const encoder16 = createEncoder();
+    writeVarUint(encoder16, 0);
+    writeVarUint8Array(encoder16, this.keyClockEncoder.toUint8Array());
+    writeVarUint8Array(encoder16, this.clientEncoder.toUint8Array());
+    writeVarUint8Array(encoder16, this.leftClockEncoder.toUint8Array());
+    writeVarUint8Array(encoder16, this.rightClockEncoder.toUint8Array());
+    writeVarUint8Array(encoder16, toUint8Array(this.infoEncoder));
+    writeVarUint8Array(encoder16, this.stringEncoder.toUint8Array());
+    writeVarUint8Array(encoder16, toUint8Array(this.parentInfoEncoder));
+    writeVarUint8Array(encoder16, this.typeRefEncoder.toUint8Array());
+    writeVarUint8Array(encoder16, this.lenEncoder.toUint8Array());
+    writeUint8Array(encoder16, toUint8Array(this.restEncoder));
+    return toUint8Array(encoder16);
   }
   /**
    * @param {ID} id
@@ -52600,18 +52600,18 @@ var createDeleteSetFromStructStore = /* @__PURE__ */ __name((ss) => {
   });
   return ds;
 }, "createDeleteSetFromStructStore");
-var writeIdSet = /* @__PURE__ */ __name((encoder15, idSet) => {
-  writeVarUint(encoder15.restEncoder, idSet.clients.size);
+var writeIdSet = /* @__PURE__ */ __name((encoder16, idSet) => {
+  writeVarUint(encoder16.restEncoder, idSet.clients.size);
   from2(idSet.clients.entries()).sort((a, b) => b[0] - a[0]).forEach(([client, _idRanges]) => {
     const idRanges = _idRanges.getIds();
-    encoder15.resetIdSetCurVal();
-    writeVarUint(encoder15.restEncoder, client);
+    encoder16.resetIdSetCurVal();
+    writeVarUint(encoder16.restEncoder, client);
     const len = idRanges.length;
-    writeVarUint(encoder15.restEncoder, len);
+    writeVarUint(encoder16.restEncoder, len);
     for (let i = 0; i < len; i++) {
       const item = idRanges[i];
-      encoder15.writeIdSetClock(item.clock);
-      encoder15.writeIdSetLen(item.len);
+      encoder16.writeIdSetClock(item.clock);
+      encoder16.writeIdSetLen(item.len);
     }
   });
 }, "writeIdSet");
@@ -53183,9 +53183,9 @@ var Skip = class _Skip extends AbstractStruct {
    * @param {UpdateEncoderV1 | UpdateEncoderV2} encoder
    * @param {number} offset
    */
-  write(encoder15, offset3) {
-    encoder15.writeInfo(structSkipRefNumber);
-    writeVarUint(encoder15.restEncoder, this.length - offset3);
+  write(encoder16, offset3) {
+    encoder16.writeInfo(structSkipRefNumber);
+    writeVarUint(encoder16.restEncoder, this.length - offset3);
   }
   /**
    * @param {number} diff
@@ -53502,9 +53502,9 @@ var GC = class _GC extends AbstractStruct {
    * @param {number} offset
    * @param {number} offsetEnd
    */
-  write(encoder15, offset3, offsetEnd) {
-    encoder15.writeInfo(structGCRefNumber);
-    encoder15.writeLen(this.length - offset3 - offsetEnd);
+  write(encoder16, offset3, offsetEnd) {
+    encoder16.writeInfo(structGCRefNumber);
+    encoder16.writeLen(this.length - offset3 - offsetEnd);
   }
   /**
    * gc structs can't be spliced.
@@ -53860,19 +53860,19 @@ var Item = class _Item extends AbstractStruct {
    * @param {number} offset
    * @param {number} offsetEnd
    */
-  write(encoder15, offset3, offsetEnd) {
+  write(encoder16, offset3, offsetEnd) {
     const origin = offset3 > 0 ? createID(this.id.client, this.id.clock + offset3 - 1) : this.origin;
     const rightOrigin = this.rightOrigin;
     const parentSub = this.parentSub;
     const info = this.content.getRef() & BITS5 | (origin === null ? 0 : BIT8) | // origin is defined
     (rightOrigin === null ? 0 : BIT7) | // right origin is defined
     (parentSub === null ? 0 : BIT6);
-    encoder15.writeInfo(info);
+    encoder16.writeInfo(info);
     if (origin !== null) {
-      encoder15.writeLeftID(origin);
+      encoder16.writeLeftID(origin);
     }
     if (rightOrigin !== null) {
-      encoder15.writeRightID(rightOrigin);
+      encoder16.writeRightID(rightOrigin);
     }
     if (origin === null && rightOrigin === null) {
       const parent = (
@@ -53883,26 +53883,26 @@ var Item = class _Item extends AbstractStruct {
         const parentItem = parent._item;
         if (parentItem === null) {
           const ykey = findRootTypeKey(parent);
-          encoder15.writeParentInfo(true);
-          encoder15.writeString(ykey);
+          encoder16.writeParentInfo(true);
+          encoder16.writeString(ykey);
         } else {
-          encoder15.writeParentInfo(false);
-          encoder15.writeLeftID(parentItem.id);
+          encoder16.writeParentInfo(false);
+          encoder16.writeLeftID(parentItem.id);
         }
       } else if (parent.constructor === String) {
-        encoder15.writeParentInfo(true);
-        encoder15.writeString(parent);
+        encoder16.writeParentInfo(true);
+        encoder16.writeString(parent);
       } else if (parent.constructor === ID) {
-        encoder15.writeParentInfo(false);
-        encoder15.writeLeftID(parent);
+        encoder16.writeParentInfo(false);
+        encoder16.writeLeftID(parent);
       } else {
         unexpectedCase();
       }
       if (parentSub !== null) {
-        encoder15.writeString(parentSub);
+        encoder16.writeString(parentSub);
       }
     }
-    this.content.write(encoder15, offset3, offsetEnd);
+    this.content.write(encoder16, offset3, offsetEnd);
   }
   get ref() {
     return this.content.getRef();
@@ -53982,12 +53982,12 @@ var ContentAny = class _ContentAny {
    * @param {number} offset
    * @param {number} offsetEnd
    */
-  write(encoder15, offset3, offsetEnd) {
+  write(encoder16, offset3, offsetEnd) {
     const end = this.arr.length - offsetEnd;
-    encoder15.writeLen(end - offset3);
+    encoder16.writeLen(end - offset3);
     for (let i = offset3; i < end; i++) {
       const c = this.arr[i];
-      encoder15.writeAny(c);
+      encoder16.writeAny(c);
     }
   }
   /**
@@ -54066,8 +54066,8 @@ var ContentBinary = class _ContentBinary {
    * @param {number} _offset
    * @param {number} _offsetEnd
    */
-  write(encoder15, _offset, _offsetEnd) {
-    encoder15.writeBuf(this.content);
+  write(encoder16, _offset, _offsetEnd) {
+    encoder16.writeBuf(this.content);
   }
   /**
    * @return {3}
@@ -54150,8 +54150,8 @@ var ContentDeleted = class _ContentDeleted {
    * @param {number} offset
    * @param {number} offsetEnd
    */
-  write(encoder15, offset3, offsetEnd) {
-    encoder15.writeLen(this.len - offset3 - offsetEnd);
+  write(encoder16, offset3, offsetEnd) {
+    encoder16.writeLen(this.len - offset3 - offsetEnd);
   }
   /**
    * @return {1}
@@ -54250,9 +54250,9 @@ var ContentDoc = class _ContentDoc {
    * @param {number} _offset
    * @param {number} _offsetEnd
    */
-  write(encoder15, _offset, _offsetEnd) {
-    encoder15.writeString(this.guid);
-    encoder15.writeAny(this.opts);
+  write(encoder16, _offset, _offsetEnd) {
+    encoder16.writeString(this.guid);
+    encoder16.writeAny(this.opts);
   }
   /**
    * @return {9}
@@ -54345,8 +54345,8 @@ var ContentEmbed = class _ContentEmbed {
    * @param {number} _offset
    * @param {number} _offsetEnd
    */
-  write(encoder15, _offset, _offsetEnd) {
-    encoder15.writeJSON(this.embed);
+  write(encoder16, _offset, _offsetEnd) {
+    encoder16.writeJSON(this.embed);
   }
   /**
    * @return {5}
@@ -54432,9 +54432,9 @@ var ContentFormat = class _ContentFormat {
    * @param {number} _offset
    * @param {number} _offsetEnd
    */
-  write(encoder15, _offset, _offsetEnd) {
-    encoder15.writeKey(this.key);
-    encoder15.writeJSON(this.value);
+  write(encoder16, _offset, _offsetEnd) {
+    encoder16.writeKey(this.key);
+    encoder16.writeJSON(this.value);
   }
   /**
    * @return {6}
@@ -54515,12 +54515,12 @@ var ContentJSON = class _ContentJSON {
    * @param {number} offset
    * @param {number} offsetEnd
    */
-  write(encoder15, offset3, offsetEnd) {
+  write(encoder16, offset3, offsetEnd) {
     const end = this.arr.length - offsetEnd;
-    encoder15.writeLen(end - offset3);
+    encoder16.writeLen(end - offset3);
     for (let i = offset3; i < end; i++) {
       const c = this.arr[i];
-      encoder15.writeString(c === void 0 ? "undefined" : JSON.stringify(c));
+      encoder16.writeString(c === void 0 ? "undefined" : JSON.stringify(c));
     }
   }
   /**
@@ -54607,8 +54607,8 @@ var ContentString = class _ContentString {
    * @param {number} offset
    * @param {number} offsetEnd
    */
-  write(encoder15, offset3, offsetEnd) {
-    encoder15.writeString(offset3 === 0 && offsetEnd === 0 ? this.str : this.str.slice(offset3, this.str.length - offsetEnd));
+  write(encoder16, offset3, offsetEnd) {
+    encoder16.writeString(offset3 === 0 && offsetEnd === 0 ? this.str : this.str.slice(offset3, this.str.length - offsetEnd));
   }
   /**
    * @return {4}
@@ -54722,8 +54722,8 @@ var ContentType = class _ContentType {
    * @param {number} _offset
    * @param {number} _offsetEnd
    */
-  write(encoder15, _offset, _offsetEnd) {
-    this.type._write(encoder15);
+  write(encoder16, _offset, _offsetEnd) {
+    this.type._write(encoder16);
   }
   /**
    * @return {7}
@@ -55115,7 +55115,7 @@ var getPathTo = /* @__PURE__ */ __name((parent, child2, renderer = null) => {
 }, "getPathTo");
 
 // ../../node_modules/.pnpm/@y+y@14.0.0-rc.29/node_modules/@y/y/src/utils/encoding-helpers.js
-var writeStructs = /* @__PURE__ */ __name((encoder15, structs, client, idranges) => {
+var writeStructs = /* @__PURE__ */ __name((encoder16, structs, client, idranges) => {
   let structsToWrite = 0;
   const indexRanges = [];
   const firstPossibleClock = structs[0].id.clock;
@@ -55137,42 +55137,42 @@ var writeStructs = /* @__PURE__ */ __name((encoder15, structs, client, idranges)
   });
   structsToWrite += idranges.length - 1;
   let clock2 = indexRanges[0].startClock;
-  writeVarUint(encoder15.restEncoder, structsToWrite);
-  encoder15.writeClient(client);
-  writeVarUint(encoder15.restEncoder, clock2);
+  writeVarUint(encoder16.restEncoder, structsToWrite);
+  encoder16.writeClient(client);
+  writeVarUint(encoder16.restEncoder, clock2);
   indexRanges.forEach((indexRange) => {
     const skipLen = indexRange.startClock - clock2;
     if (skipLen > 0) {
-      new Skip(createID(client, clock2), skipLen).write(encoder15, 0);
+      new Skip(createID(client, clock2), skipLen).write(encoder16, 0);
       clock2 += skipLen;
     }
     for (let i = indexRange.start; i < indexRange.end; i++) {
       const struct = structs[i];
       const structEnd = struct.id.clock + struct.length;
       const offsetEnd = max(structEnd - indexRange.endClock, 0);
-      struct.write(encoder15, clock2 - struct.id.clock, offsetEnd);
+      struct.write(encoder16, clock2 - struct.id.clock, offsetEnd);
       clock2 = structEnd - offsetEnd;
     }
   });
 }, "writeStructs");
-var writeStructsFromIdSet = /* @__PURE__ */ __name((encoder15, store, idset) => {
-  writeVarUint(encoder15.restEncoder, idset.clients.size);
+var writeStructsFromIdSet = /* @__PURE__ */ __name((encoder16, store, idset) => {
+  writeVarUint(encoder16.restEncoder, idset.clients.size);
   from2(idset.clients.entries()).sort((a, b) => b[0] - a[0]).forEach(([client, ids]) => {
     const idRanges = ids.getIds();
     const structs = (
       /** @type {Array<GC|Item>} */
       store.clients.get(client)
     );
-    writeStructs(encoder15, structs, client, idRanges);
+    writeStructs(encoder16, structs, client, idRanges);
   });
 }, "writeStructsFromIdSet");
-var writeStructsFromTransaction = /* @__PURE__ */ __name((encoder15, transaction) => writeStructsFromIdSet(encoder15, transaction.doc.store, transaction.insertSet), "writeStructsFromTransaction");
-var writeUpdateMessageFromTransaction = /* @__PURE__ */ __name((encoder15, transaction) => {
+var writeStructsFromTransaction = /* @__PURE__ */ __name((encoder16, transaction) => writeStructsFromIdSet(encoder16, transaction.doc.store, transaction.insertSet), "writeStructsFromTransaction");
+var writeUpdateMessageFromTransaction = /* @__PURE__ */ __name((encoder16, transaction) => {
   if (transaction.deleteSet.clients.size === 0 && transaction.insertSet.clients.size === 0) {
     return false;
   }
-  writeStructsFromTransaction(encoder15, transaction);
-  writeIdSet(encoder15, transaction.deleteSet);
+  writeStructsFromTransaction(encoder16, transaction);
+  writeIdSet(encoder16, transaction.deleteSet);
   return true;
 }, "writeUpdateMessageFromTransaction");
 
@@ -55361,17 +55361,17 @@ var cleanupTransactions = /* @__PURE__ */ __name((transactionCleanups, i) => {
       }
       doc2.emit("afterTransactionCleanup", [transaction, doc2]);
       if (doc2._observers.has("update")) {
-        const encoder15 = new UpdateEncoderV1();
-        const hasContent3 = writeUpdateMessageFromTransaction(encoder15, transaction);
+        const encoder16 = new UpdateEncoderV1();
+        const hasContent3 = writeUpdateMessageFromTransaction(encoder16, transaction);
         if (hasContent3) {
-          doc2.emit("update", [encoder15.toUint8Array(), transaction.origin, doc2, transaction]);
+          doc2.emit("update", [encoder16.toUint8Array(), transaction.origin, doc2, transaction]);
         }
       }
       if (doc2._observers.has("updateV2")) {
-        const encoder15 = new UpdateEncoderV2();
-        const hasContent3 = writeUpdateMessageFromTransaction(encoder15, transaction);
+        const encoder16 = new UpdateEncoderV2();
+        const hasContent3 = writeUpdateMessageFromTransaction(encoder16, transaction);
         if (hasContent3) {
-          doc2.emit("updateV2", [encoder15.toUint8Array(), transaction.origin, doc2, transaction]);
+          doc2.emit("updateV2", [encoder16.toUint8Array(), transaction.origin, doc2, transaction]);
         }
       }
       const { subdocsAdded, subdocsLoaded, subdocsRemoved } = transaction;
@@ -55829,11 +55829,11 @@ var TextOp = class _TextOp extends ListNode {
     return this.insert.length;
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder15) => {
-      writeVarUint(encoder15, 0);
-      writeVarString(encoder15, this.insert);
-      writeAny(encoder15, this.format);
-      writeAny(encoder15, this.attribution);
+    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder16) => {
+      writeVarUint(encoder16, 0);
+      writeVarString(encoder16, this.insert);
+      writeAny(encoder16, this.format);
+      writeAny(encoder16, this.attribution);
     })));
   }
   /**
@@ -55918,17 +55918,17 @@ var InsertOp = class _InsertOp extends ListNode {
     return d;
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder15) => {
-      writeVarUint(encoder15, 1);
-      writeVarUint(encoder15, this.insert.length);
+    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder16) => {
+      writeVarUint(encoder16, 1);
+      writeVarUint(encoder16, this.insert.length);
       this.insert.forEach((ins) => {
-        writeVarString(encoder15, fingerprint2(
+        writeVarString(encoder16, fingerprint2(
           /** @type {any} */
           ins
         ));
       });
-      writeAny(encoder15, this.format);
-      writeAny(encoder15, this.attribution);
+      writeAny(encoder16, this.format);
+      writeAny(encoder16, this.attribution);
     })));
   }
   /**
@@ -55996,9 +55996,9 @@ var DeleteOp = class _DeleteOp extends ListNode {
     return this.delete;
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder15) => {
-      writeVarUint(encoder15, 2);
-      writeVarUint(encoder15, this.delete);
+    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder16) => {
+      writeVarUint(encoder16, 2);
+      writeVarUint(encoder16, this.delete);
     })));
   }
   /**
@@ -56063,11 +56063,11 @@ var RetainOp = class _RetainOp extends ListNode {
     return this.retain;
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder15) => {
-      writeVarUint(encoder15, 3);
-      writeVarUint(encoder15, this.retain);
-      writeAny(encoder15, this.format);
-      writeAny(encoder15, this.attribution);
+    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder16) => {
+      writeVarUint(encoder16, 3);
+      writeVarUint(encoder16, this.retain);
+      writeAny(encoder16, this.format);
+      writeAny(encoder16, this.attribution);
     })));
   }
   /**
@@ -56142,11 +56142,11 @@ var ModifyOp = class _ModifyOp extends ListNode {
     return modValue(this);
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder15) => {
-      writeVarUint(encoder15, 4);
-      writeVarString(encoder15, this.value.fingerprint);
-      writeAny(encoder15, this.format);
-      writeAny(encoder15, this.attribution);
+    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder16) => {
+      writeVarUint(encoder16, 4);
+      writeVarString(encoder16, this.value.fingerprint);
+      writeAny(encoder16, this.format);
+      writeAny(encoder16, this.attribution);
     })));
   }
   /* c8 ignore start */
@@ -56228,21 +56228,21 @@ var SetAttrOp = class _SetAttrOp {
     return modValue(this);
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder15) => {
-      writeVarUint(encoder15, 5);
-      writeAny(encoder15, this.key);
+    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder16) => {
+      writeVarUint(encoder16, 5);
+      writeAny(encoder16, this.key);
       if ($deltaAny.check(this.value)) {
-        writeUint8(encoder15, 0);
-        writeVarString(encoder15, this.value.fingerprint);
+        writeUint8(encoder16, 0);
+        writeVarString(encoder16, this.value.fingerprint);
       } else {
-        writeUint8(encoder15, 1);
+        writeUint8(encoder16, 1);
         writeAny(
-          encoder15,
+          encoder16,
           /** @type {any} */
           this.value
         );
       }
-      writeAny(encoder15, this.attribution);
+      writeAny(encoder16, this.attribution);
     })));
   }
   toJSON() {
@@ -56306,10 +56306,10 @@ var DeleteAttrOp = class _DeleteAttrOp {
     return void 0;
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder15) => {
-      writeVarUint(encoder15, 6);
-      writeAny(encoder15, this.key);
-      writeAny(encoder15, this.attribution);
+    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder16) => {
+      writeVarUint(encoder16, 6);
+      writeAny(encoder16, this.key);
+      writeAny(encoder16, this.attribution);
     })));
   }
   /**
@@ -56372,11 +56372,11 @@ var ModifyAttrOp = class _ModifyAttrOp {
     return "modify";
   }
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder15) => {
-      writeVarUint(encoder15, 7);
-      writeAny(encoder15, this.key);
-      writeVarString(encoder15, this.value.fingerprint);
-      writeAny(encoder15, this.attribution);
+    return this._fingerprint || (this._fingerprint = toBase642(encode2((encoder16) => {
+      writeVarUint(encoder16, 7);
+      writeAny(encoder16, this.key);
+      writeVarString(encoder16, this.value.fingerprint);
+      writeAny(encoder16, this.attribution);
     })));
   }
   /**
@@ -56545,9 +56545,9 @@ var Delta = class extends DeltaData {
    * @type {string}
    */
   get fingerprint() {
-    return this._fingerprint || (this._fingerprint = toBase642(fingerprint(StandardIrreducible32, encode2((encoder15) => {
-      writeUint32(encoder15, 4071511680);
-      writeAny(encoder15, this.name);
+    return this._fingerprint || (this._fingerprint = toBase642(fingerprint(StandardIrreducible32, encode2((encoder16) => {
+      writeUint32(encoder16, 4071511680);
+      writeAny(encoder16, this.name);
       const keys3 = [];
       for (const attr of this.attrs) {
         keys3.push(attr.key);
@@ -56557,10 +56557,10 @@ var Delta = class extends DeltaData {
         const bIsString = $string.check(b);
         return aIsString && bIsString ? a.localeCompare(b) : aIsString ? 1 : bIsString ? -1 : a - b;
       });
-      writeVarUint(encoder15, keys3.length);
+      writeVarUint(encoder16, keys3.length);
       for (const key of keys3) {
         writeVarString(
-          encoder15,
+          encoder16,
           /** @type {any} */
           this.attrs[
             /** @type {keyof typeof this.attrs} */
@@ -56570,13 +56570,13 @@ var Delta = class extends DeltaData {
       }
       const cs = this.children;
       let n = _contentLen(cs);
-      writeVarUint(encoder15, n);
+      writeVarUint(encoder16, n);
       for (let child2 = (
         /** @type {ChildrenOpAny} */
         cs.start
       ); n > 0; n--, child2 = /** @type {ChildrenOpAny} */
       child2.next) {
-        writeVarString(encoder15, child2.fingerprint);
+        writeVarString(encoder16, child2.fingerprint);
       }
     }))));
   }
@@ -60094,12 +60094,12 @@ var YNode = class _YNode extends ObservableV2 {
    *
    * @param {UpdateEncoderV1 | UpdateEncoderV2} encoder The encoder to write data to.
    */
-  _write(encoder15) {
-    encoder15.writeTypeRef(this._legacyTypeRef);
+  _write(encoder16) {
+    encoder16.writeTypeRef(this._legacyTypeRef);
     switch (this._legacyTypeRef) {
       case YXmlElementRefID:
       case YXmlHookRefID: {
-        encoder15.writeKey(this.name);
+        encoder16.writeKey(this.name);
         break;
       }
     }
@@ -60663,16 +60663,16 @@ var LazyStructWriter = class {
   /**
    * @param {UpdateEncoderV1 | UpdateEncoderV2} encoder
    */
-  constructor(encoder15) {
+  constructor(encoder16) {
     this.currClient = 0;
     this.startClock = 0;
     this.written = 0;
-    this.encoder = encoder15;
+    this.encoder = encoder16;
     this.clientStructs = [];
   }
 };
 var encodeStateVectorFromUpdateV2 = /* @__PURE__ */ __name((update, YEncoder = IdSetEncoderV2, YDecoder = UpdateDecoderV2) => {
-  const encoder15 = new YEncoder();
+  const encoder16 = new YEncoder();
   const updateDecoder = new LazyStructReader(new YDecoder(createDecoder(update)), false);
   let curr = updateDecoder.curr;
   if (curr !== null) {
@@ -60684,8 +60684,8 @@ var encodeStateVectorFromUpdateV2 = /* @__PURE__ */ __name((update, YEncoder = I
       if (currClient !== curr.id.client) {
         if (currClock !== 0) {
           size2++;
-          writeVarUint(encoder15.restEncoder, currClient);
-          writeVarUint(encoder15.restEncoder, currClock);
+          writeVarUint(encoder16.restEncoder, currClient);
+          writeVarUint(encoder16.restEncoder, currClock);
         }
         currClient = curr.id.client;
         currClock = 0;
@@ -60700,17 +60700,17 @@ var encodeStateVectorFromUpdateV2 = /* @__PURE__ */ __name((update, YEncoder = I
     }
     if (currClock !== 0) {
       size2++;
-      writeVarUint(encoder15.restEncoder, currClient);
-      writeVarUint(encoder15.restEncoder, currClock);
+      writeVarUint(encoder16.restEncoder, currClient);
+      writeVarUint(encoder16.restEncoder, currClock);
     }
     const enc = createEncoder();
     writeVarUint(enc, size2);
-    writeBinaryEncoder(enc, encoder15.restEncoder);
-    encoder15.restEncoder = enc;
-    return encoder15.toUint8Array();
+    writeBinaryEncoder(enc, encoder16.restEncoder);
+    encoder16.restEncoder = enc;
+    return encoder16.toUint8Array();
   } else {
-    writeVarUint(encoder15.restEncoder, 0);
-    return encoder15.toUint8Array();
+    writeVarUint(encoder16.restEncoder, 0);
+    return encoder16.toUint8Array();
   }
 }, "encodeStateVectorFromUpdateV2");
 var encodeStateVectorFromUpdate = /* @__PURE__ */ __name((update) => encodeStateVectorFromUpdateV2(update, IdSetEncoderV1, UpdateDecoderV1), "encodeStateVectorFromUpdate");
@@ -60811,8 +60811,8 @@ var convertUpdateFormat = /* @__PURE__ */ __name((update, blockTransformer, YDec
 var convertUpdateFormatV2ToV1 = /* @__PURE__ */ __name((update) => convertUpdateFormat(update, id, UpdateDecoderV2, UpdateEncoderV1), "convertUpdateFormatV2ToV1");
 var intersectUpdateWithContentIdsV2 = /* @__PURE__ */ __name((update, contentIds2, YDecoder = UpdateDecoderV2, YEncoder = UpdateEncoderV2) => {
   const { inserts, deletes } = contentIds2;
-  const encoder15 = new YEncoder();
-  const lazyStructWriter = new LazyStructWriter(encoder15);
+  const encoder16 = new YEncoder();
+  const lazyStructWriter = new LazyStructWriter(encoder16);
   const decoder12 = new YDecoder(createDecoder(update));
   const reader = new LazyStructReader(decoder12, true);
   while (reader.curr) {
@@ -60838,8 +60838,8 @@ var intersectUpdateWithContentIdsV2 = /* @__PURE__ */ __name((update, contentIds
   finishLazyStructWriting(lazyStructWriter);
   const ds = readIdSet(decoder12);
   const filteredDs = intersectSets(ds, deletes);
-  writeIdSet(encoder15, filteredDs);
-  return encoder15.toUint8Array();
+  writeIdSet(encoder16, filteredDs);
+  return encoder16.toUint8Array();
 }, "intersectUpdateWithContentIdsV2");
 var intersectUpdateWithContentIds = /* @__PURE__ */ __name((update, contentIds2) => intersectUpdateWithContentIdsV2(update, contentIds2, UpdateDecoderV1, UpdateEncoderV1), "intersectUpdateWithContentIds");
 
@@ -60895,10 +60895,10 @@ var readBlockSet = /* @__PURE__ */ __name((decoder12) => {
   }
   return clientRefs;
 }, "readBlockSet");
-var writeBlockSet = /* @__PURE__ */ __name((encoder15, blocks2) => {
-  writeVarUint(encoder15.restEncoder, blocks2.clients.size);
+var writeBlockSet = /* @__PURE__ */ __name((encoder16, blocks2) => {
+  writeVarUint(encoder16.restEncoder, blocks2.clients.size);
   from2(blocks2.clients.entries()).sort((a, b) => b[0] - a[0]).forEach(([client, blockrange]) => {
-    writeStructs(encoder15, blockrange.refs, client, [new IdRange(0, MAX_SAFE_INTEGER)]);
+    writeStructs(encoder16, blockrange.refs, client, [new IdRange(0, MAX_SAFE_INTEGER)]);
   });
 }, "writeBlockSet");
 var BlockRange = class {
@@ -61064,7 +61064,7 @@ var BlockSet = class {
 };
 
 // ../../node_modules/.pnpm/@y+y@14.0.0-rc.29/node_modules/@y/y/src/utils/encoding.js
-var writeClientsStructs = /* @__PURE__ */ __name((encoder15, store, _sm) => {
+var writeClientsStructs = /* @__PURE__ */ __name((encoder16, store, _sm) => {
   const sm = /* @__PURE__ */ new Map();
   _sm.forEach((clock2, client) => {
     if (store.getClock(client) > clock2) {
@@ -61076,14 +61076,14 @@ var writeClientsStructs = /* @__PURE__ */ __name((encoder15, store, _sm) => {
       sm.set(client, 0);
     }
   });
-  writeVarUint(encoder15.restEncoder, sm.size);
+  writeVarUint(encoder16.restEncoder, sm.size);
   from2(sm.entries()).sort((a, b) => b[0] - a[0]).forEach(([client, clock2]) => {
     const structs = (
       /** @type {Array<GC|Item>} */
       store.clients.get(client)
     );
     const lastStruct = structs[structs.length - 1];
-    writeStructs(encoder15, structs, client, [new IdRange(clock2, lastStruct.id.clock + lastStruct.length - clock2)]);
+    writeStructs(encoder16, structs, client, [new IdRange(clock2, lastStruct.id.clock + lastStruct.length - clock2)]);
   });
 }, "writeClientsStructs");
 var integrateStructs = /* @__PURE__ */ __name((transaction, store, clientsStructRefs) => {
@@ -61201,10 +61201,10 @@ var integrateStructs = /* @__PURE__ */ __name((transaction, store, clientsStruct
     }
   }
   if (restStructs.clients.size > 0) {
-    const encoder15 = new UpdateEncoderV2();
-    writeClientsStructs(encoder15, restStructs, /* @__PURE__ */ new Map());
-    writeVarUint(encoder15.restEncoder, 0);
-    return { missing: missingSV, update: encoder15.toUint8Array() };
+    const encoder16 = new UpdateEncoderV2();
+    writeClientsStructs(encoder16, restStructs, /* @__PURE__ */ new Map());
+    writeVarUint(encoder16.restEncoder, 0);
+    return { missing: missingSV, update: encoder16.toUint8Array() };
   }
   return null;
 }, "integrateStructs");
@@ -61274,14 +61274,14 @@ var applyUpdateV2 = /* @__PURE__ */ __name((ydoc, update, transactionOrigin, YDe
   readUpdateV2(decoder12, ydoc, transactionOrigin, new YDecoder(decoder12));
 }, "applyUpdateV2");
 var applyUpdate = /* @__PURE__ */ __name((ydoc, update, transactionOrigin) => applyUpdateV2(ydoc, update, transactionOrigin, UpdateDecoderV1), "applyUpdate");
-var writeStateAsUpdate = /* @__PURE__ */ __name((encoder15, doc2, targetStateVector = /* @__PURE__ */ new Map()) => {
-  writeClientsStructs(encoder15, doc2.store, targetStateVector);
-  writeIdSet(encoder15, doc2.store.ds);
+var writeStateAsUpdate = /* @__PURE__ */ __name((encoder16, doc2, targetStateVector = /* @__PURE__ */ new Map()) => {
+  writeClientsStructs(encoder16, doc2.store, targetStateVector);
+  writeIdSet(encoder16, doc2.store.ds);
 }, "writeStateAsUpdate");
-var encodeStateAsUpdateV2 = /* @__PURE__ */ __name((doc2, encodedTargetStateVector = new Uint8Array([0]), encoder15 = new UpdateEncoderV2()) => {
+var encodeStateAsUpdateV2 = /* @__PURE__ */ __name((doc2, encodedTargetStateVector = new Uint8Array([0]), encoder16 = new UpdateEncoderV2()) => {
   const targetStateVector = decodeStateVector(encodedTargetStateVector);
-  writeStateAsUpdate(encoder15, doc2, targetStateVector);
-  const updates = [encoder15.toUint8Array()];
+  writeStateAsUpdate(encoder16, doc2, targetStateVector);
+  const updates = [encoder16.toUint8Array()];
   if (doc2.store.pendingDs) {
     updates.push(doc2.store.pendingDs);
   }
@@ -61289,9 +61289,9 @@ var encodeStateAsUpdateV2 = /* @__PURE__ */ __name((doc2, encodedTargetStateVect
     updates.push(diffUpdateV2(doc2.store.pendingStructs.update, encodedTargetStateVector));
   }
   if (updates.length > 1) {
-    if (encoder15.constructor === UpdateEncoderV1) {
+    if (encoder16.constructor === UpdateEncoderV1) {
       return mergeUpdates(updates.map((update, i) => i === 0 ? update : convertUpdateFormatV2ToV1(update)));
-    } else if (encoder15.constructor === UpdateEncoderV2) {
+    } else if (encoder16.constructor === UpdateEncoderV2) {
       return mergeUpdatesV2(updates);
     }
   }
@@ -61330,8 +61330,8 @@ var mergeUpdatesV2 = /* @__PURE__ */ __name((updates, YDecoder = UpdateDecoderV2
 var mergeUpdates = /* @__PURE__ */ __name((updates) => mergeUpdatesV2(updates, UpdateDecoderV1, UpdateEncoderV1), "mergeUpdates");
 var diffUpdateV2 = /* @__PURE__ */ __name((update, sv, YDecoder = UpdateDecoderV2, YEncoder = UpdateEncoderV2) => {
   const state = decodeStateVector(sv);
-  const encoder15 = new YEncoder();
-  const lazyStructWriter = new LazyStructWriter(encoder15);
+  const encoder16 = new YEncoder();
+  const lazyStructWriter = new LazyStructWriter(encoder16);
   const decoder12 = new YDecoder(createDecoder(update));
   const reader = new LazyStructReader(decoder12, false);
   while (reader.curr) {
@@ -61357,26 +61357,26 @@ var diffUpdateV2 = /* @__PURE__ */ __name((update, sv, YDecoder = UpdateDecoderV
   }
   finishLazyStructWriting(lazyStructWriter);
   const ds = readIdSet(decoder12);
-  writeIdSet(encoder15, ds);
-  return encoder15.toUint8Array();
+  writeIdSet(encoder16, ds);
+  return encoder16.toUint8Array();
 }, "diffUpdateV2");
 var decodeStateVector = /* @__PURE__ */ __name((decodedState) => readStateVector(new IdSetDecoderV1(createDecoder(decodedState))), "decodeStateVector");
-var writeStateVector = /* @__PURE__ */ __name((encoder15, sv) => {
-  writeVarUint(encoder15.restEncoder, sv.size);
+var writeStateVector = /* @__PURE__ */ __name((encoder16, sv) => {
+  writeVarUint(encoder16.restEncoder, sv.size);
   from2(sv.entries()).sort((a, b) => b[0] - a[0]).forEach(([client, clock2]) => {
-    writeVarUint(encoder15.restEncoder, client);
-    writeVarUint(encoder15.restEncoder, clock2);
+    writeVarUint(encoder16.restEncoder, client);
+    writeVarUint(encoder16.restEncoder, clock2);
   });
-  return encoder15;
+  return encoder16;
 }, "writeStateVector");
-var writeDocumentStateVector = /* @__PURE__ */ __name((encoder15, doc2) => writeStateVector(encoder15, getStateVector(doc2.store)), "writeDocumentStateVector");
-var encodeStateVectorV2 = /* @__PURE__ */ __name((doc2, encoder15 = new IdSetEncoderV2()) => {
+var writeDocumentStateVector = /* @__PURE__ */ __name((encoder16, doc2) => writeStateVector(encoder16, getStateVector(doc2.store)), "writeDocumentStateVector");
+var encodeStateVectorV2 = /* @__PURE__ */ __name((doc2, encoder16 = new IdSetEncoderV2()) => {
   if (doc2 instanceof Map) {
-    writeStateVector(encoder15, doc2);
+    writeStateVector(encoder16, doc2);
   } else {
-    writeDocumentStateVector(encoder15, doc2);
+    writeDocumentStateVector(encoder16, doc2);
   }
-  return encoder15.toUint8Array();
+  return encoder16.toUint8Array();
 }, "encodeStateVectorV2");
 var encodeStateVector = /* @__PURE__ */ __name((doc2) => encodeStateVectorV2(doc2, new IdSetEncoderV1()), "encodeStateVector");
 var getMissing = /* @__PURE__ */ __name((struct, transaction, store) => {
@@ -75954,7 +75954,7 @@ var LocalBases = class {
   /** The notes as a base's files, and the base's own file (`this`). */
   files(info, thisId) {
     const pathOf3 = folderPaths(readFolders(this.workspace));
-    const encoder15 = new TextEncoder();
+    const encoder16 = new TextEncoder();
     const asNote = /* @__PURE__ */ __name((note, path) => ({
       id: note.id,
       ...note.key ? { key: note.key } : {},
@@ -75964,7 +75964,7 @@ var LocalBases = class {
       path: path ?? storedNotePath(this.workspace, note.id),
       createdAt: note.createdAt,
       updatedAt: note.updatedAt,
-      size: encoder15.encode(note.text).byteLength,
+      size: encoder16.encode(note.text).byteLength,
       tags: note.tags,
       links: note.links,
       properties: note.properties,
@@ -81724,6 +81724,7 @@ __name(githubCall, "githubCall");
 // ../../packages/git-notebook/src/tarball.ts
 var BLOCK2 = 512;
 var decoder5 = /* @__PURE__ */ new TextDecoder();
+var encoder8 = /* @__PURE__ */ new TextEncoder();
 var Bytes = class {
   constructor(reader) {
     this.reader = reader;
@@ -81791,9 +81792,9 @@ function sizeOf(block) {
   return octal ? parseInt(octal, 8) : 0;
 }
 __name(sizeOf, "sizeOf");
-function paxPath(data) {
+function paxRecord(data, key) {
   let at = 0;
-  let path = null;
+  let value2 = null;
   while (at < data.length) {
     const space = data.indexOf(32, at);
     if (space === -1) break;
@@ -81801,60 +81802,76 @@ function paxPath(data) {
     if (!(length3 > 0) || at + length3 > data.length) break;
     const record3 = data.subarray(space + 1, at + length3 - 1);
     const equals2 = record3.indexOf(61);
-    if (equals2 !== -1 && decoder5.decode(record3.subarray(0, equals2)) === "path") {
-      path = decoder5.decode(record3.subarray(equals2 + 1));
+    if (equals2 !== -1 && decoder5.decode(record3.subarray(0, equals2)) === key) {
+      value2 = decoder5.decode(record3.subarray(equals2 + 1));
     }
     at += length3;
   }
-  return path;
+  return value2;
 }
-__name(paxPath, "paxPath");
+__name(paxRecord, "paxRecord");
 var MAX_LONG_NAME = 64 * 1024;
 async function readTar(stream, keep2, options = {}) {
+  const out = /* @__PURE__ */ new Map();
+  await eachTarFile(stream, keep2, ({ path }, bytes2) => void out.set(path, bytes2), options);
+  return out;
+}
+__name(readTar, "readTar");
+async function eachTarFile(stream, keep2, visit4, options = {}) {
   const reader = stream.getReader();
   const bytes2 = new Bytes(reader);
-  const out = /* @__PURE__ */ new Map();
   const strip = options.strip ?? 0;
   let longPath = null;
+  let longLink = null;
   try {
     for (; ; ) {
-      if (options.stop?.()) break;
+      if (options.stop?.()) return false;
       const header = await bytes2.take(BLOCK2);
-      if (!header || header.every((byte) => byte === 0)) break;
+      if (!header) return false;
+      if (header.every((byte) => byte === 0)) return true;
       const size2 = sizeOf(header);
       const padded = Math.ceil(size2 / BLOCK2) * BLOCK2;
       const type = String.fromCharCode(header[156]);
       if (type === "x" || type === "L") {
         if (size2 > MAX_LONG_NAME) {
-          if (!await bytes2.skip(padded)) break;
+          if (!await bytes2.skip(padded)) return false;
           continue;
         }
         const data = await bytes2.take(padded);
-        if (!data) break;
-        longPath = type === "x" ? paxPath(data.subarray(0, size2)) : text8(data, 0, size2);
+        if (!data) return false;
+        const record3 = data.subarray(0, size2);
+        longPath = type === "x" ? paxRecord(record3, "path") : text8(data, 0, size2);
+        longLink = type === "x" ? paxRecord(record3, "linkpath") : null;
         continue;
       }
       const ustar = text8(header, 257, 6) === "ustar";
       const prefix = ustar ? text8(header, 345, 155) : "";
       const name = text8(header, 0, 100);
       const full = longPath ?? (prefix ? `${prefix}/${name}` : name);
+      const target = longLink ?? text8(header, 157, 100);
       longPath = null;
+      longLink = null;
       const path = full.split("/").slice(strip).join("/");
+      if (type === "2" && options.links && path) {
+        const link2 = new Uint8Array(encoder8.encode(target));
+        const entry2 = { path, size: link2.byteLength };
+        if (keep2(entry2)) await visit4(entry2, link2);
+        continue;
+      }
       const regular = type === "0" || type === "\0";
       if (regular && path && keep2({ path, size: size2 })) {
         const data = await bytes2.take(padded);
-        if (!data) break;
-        out.set(path, data.slice(0, size2));
+        if (!data) return false;
+        await visit4({ path, size: size2 }, data.slice(0, size2));
       } else if (!await bytes2.skip(padded)) {
-        break;
+        return false;
       }
     }
   } finally {
     await bestEffort(reader.cancel());
   }
-  return out;
 }
-__name(readTar, "readTar");
+__name(eachTarFile, "eachTarFile");
 
 // ../../packages/git-notebook/src/identity-core.ts
 var IDENTITY_INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
@@ -81939,10 +81956,17 @@ var GitRefused = class extends Error {
   }
 };
 
+// ../../packages/git-notebook/src/archive-transport.ts
+var ARCHIVE_AT = 25;
+var ARCHIVE_ALWAYS = 500;
+var wantsArchive = /* @__PURE__ */ __name((wanted2, total) => wanted2 >= ARCHIVE_AT && wanted2 >= Math.min(ARCHIVE_ALWAYS, total / 50), "wantsArchive");
+var READ_AT_ONCE = ARCHIVE_AT - 1;
+var KEPT_FILE_BYTES = 1024 * 1024;
+var PIECE_BYTES = 8 * 1024 * 1024;
+
 // ../../packages/git-notebook/src/github.ts
 var RETRIED = /^(GET |POST \/git\/(blobs|trees|commits)$)/;
 var RETRY_MS = [500, 2e3];
-var TARBALL_AT = 25;
 var TARBALL_SPARE_FILE = 1024 * 1024;
 var TARBALL_SPARE_BYTES = 32 * 1024 * 1024;
 var COMPARE_FILE_LIMIT = 300;
@@ -81972,6 +81996,8 @@ var GitHubTransport = class {
   call;
   blobs = /* @__PURE__ */ new Map();
   listed = null;
+  /** GitHub couldn't list a commit: too many files for one answer, so it isn't asked again. */
+  unlisted = false;
   trees = /* @__PURE__ */ new Map();
   /** Commits whose tarball has been read, or tried: never twice. */
   tarred = /* @__PURE__ */ new Set();
@@ -82054,15 +82080,14 @@ var GitHubTransport = class {
   }
   async listing(head) {
     if (this.listed?.head === head) return this.listed;
+    if (this.unlisted) throw tooManyFiles();
     const tree = await this.treeOf(head);
     const data = await this.json(
       `/git/trees/${tree}?recursive=1`
     );
     if (data.truncated) {
-      throw new GitTransportError(
-        "git",
-        "The repository is too large for GitHub to list in one call; the relay cannot serve it."
-      );
+      this.unlisted = true;
+      throw tooManyFiles();
     }
     const files = /* @__PURE__ */ new Map();
     for (const entry2 of data.tree) {
@@ -82072,6 +82097,15 @@ var GitHubTransport = class {
     }
     this.listed = { head, tree, files };
     return this.listed;
+  }
+  /** `listing`, or null for a commit of too many files. */
+  async listingIfAny(head) {
+    try {
+      return await this.listing(head);
+    } catch (error) {
+      if (error instanceof GitTransportError && error.code === "unlisted") return null;
+      throw error;
+    }
   }
   async list(head) {
     const { files } = await this.listing(head);
@@ -82087,6 +82121,10 @@ var GitHubTransport = class {
     return out;
   }
   async changed(from4, to) {
+    const files = await this.changedFiles(from4, to);
+    return files && [...files.keys()].sort();
+  }
+  async changedFiles(from4, to) {
     const response = await this.request(
       `/compare/${from4}...${to}?per_page=${PAGE}`,
       {},
@@ -82100,44 +82138,83 @@ var GitHubTransport = class {
     if (data.status !== "ahead" && data.status !== "identical") return null;
     const files = data.files ?? [];
     if (files.length >= COMPARE_FILE_LIMIT) return null;
-    const out = /* @__PURE__ */ new Set();
+    const out = /* @__PURE__ */ new Map();
+    const set2 = /* @__PURE__ */ __name((path, id2) => {
+      if (path.startsWith(this.root)) out.set(path, id2);
+    }, "set");
     for (const file of files) {
-      out.add(file.filename);
-      if (file.previous_filename) out.add(file.previous_filename);
+      if (file.status === "renamed" && file.previous_filename) set2(file.previous_filename, null);
     }
-    return [...out].filter((path) => path.startsWith(this.root)).sort();
+    for (const file of files) {
+      const gone = file.status === "removed";
+      if (!gone && !file.sha) return null;
+      set2(file.filename, gone ? null : file.sha);
+    }
+    return out;
   }
-  async blob(sha2) {
-    const held = this.blobs.get(sha2);
+  async blob(sha) {
+    const held = this.blobs.get(sha);
     if (held) return held;
     this.stats.blobReads++;
-    const data = await this.json(`/git/blobs/${sha2}`);
+    const data = await this.json(`/git/blobs/${sha}`);
     const bytes2 = data.encoding === "base64" ? fromBase64(data.content) : new TextEncoder().encode(data.content);
-    this.blobs.set(sha2, bytes2);
+    this.blobs.set(sha, bytes2);
     return bytes2;
   }
+  /** A file at a commit GitHub couldn't list, by its path; null where there is none. */
+  async fileAt(head, path) {
+    if (!path.startsWith(this.root) || path.split("/").includes("..")) return null;
+    const response = await this.request(
+      `/contents/${encodePath(path)}?ref=${head}`,
+      { accept: "application/vnd.github.raw+json" },
+      [200, 404]
+    );
+    if (response.status === 404) {
+      await response.body?.cancel();
+      return null;
+    }
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  /** The tarball of `head`, gzipped, for a page to read (`ArchiveTransport`): it isn't held here. */
+  async archive(head) {
+    const { body } = await this.request(`/tarball/${head}`);
+    if (!body) throw new GitTransportError("network", "GitHub sent an empty download.");
+    return body;
+  }
   async read(head, paths) {
-    const { files } = await this.listing(head);
+    const listed = await this.listingIfAny(head);
+    if (!listed) {
+      const out2 = /* @__PURE__ */ new Map();
+      await this.eachOf(paths, async (path) => {
+        const bytes2 = await this.fileAt(head, path);
+        if (bytes2) out2.set(path, bytes2);
+      });
+      return out2;
+    }
+    const { files } = listed;
     const wanted2 = paths.flatMap((path) => {
       const file = files.get(path);
       return file ? [[path, file.sha]] : [];
     });
-    const unheld = wanted2.filter(([, sha2]) => !this.blobs.has(sha2));
-    if (unheld.length >= TARBALL_AT && !this.tarred.has(head)) {
+    const unheld = wanted2.filter(([, sha]) => !this.blobs.has(sha));
+    if (wantsArchive(unheld.length, files.size) && !this.tarred.has(head)) {
       await this.tarball(head, files, new Set(unheld.map(([path]) => path)));
     }
     const out = /* @__PURE__ */ new Map();
+    await this.eachOf(wanted2, async ([path, sha]) => {
+      out.set(path, await this.blob(sha));
+    });
+    return out;
+  }
+  /** Runs `work` on each item, a few at a time. */
+  async eachOf(items, work) {
     let next = 0;
     const worker = /* @__PURE__ */ __name(async () => {
-      while (next < wanted2.length) {
-        const [path, sha2] = wanted2[next++];
-        out.set(path, await this.blob(sha2));
-      }
+      while (next < items.length) await work(items[next++]);
     }, "worker");
     await Promise.all(
-      Array.from({ length: Math.min(this.options.concurrency ?? 8, wanted2.length) }, worker)
+      Array.from({ length: Math.min(this.options.concurrency ?? 8, items.length) }, worker)
     );
-    return out;
   }
   /**
    * History's reads (PEN-198): the files directly in `dir` at each commit, from the contents API
@@ -82180,8 +82257,8 @@ var GitHubTransport = class {
     next = 0;
     const reader = /* @__PURE__ */ __name(async () => {
       while (next < ids.length) {
-        const sha2 = ids[next++];
-        blobs.set(sha2, await this.blob(sha2));
+        const sha = ids[next++];
+        blobs.set(sha, await this.blob(sha));
       }
     }, "reader");
     await Promise.all(Array.from({ length: Math.min(width, ids.length) }, reader));
@@ -82225,9 +82302,18 @@ var GitHubTransport = class {
     }
     this.stats.tarballs++;
     for (const [path, bytes2] of got) {
-      const sha2 = files.get(path).sha;
-      if (await gitBlobSha(bytes2) === sha2) this.blobs.set(sha2, bytes2);
+      const sha = files.get(path).sha;
+      if (await gitBlobSha(bytes2) === sha) this.blobs.set(sha, bytes2);
     }
+  }
+  async hasFile(head, path) {
+    const response = await this.request(
+      `/contents/${encodePath(path)}?ref=${head}`,
+      { accept: "application/vnd.github.raw+json" },
+      [200, 404]
+    );
+    await response.body?.cancel();
+    return response.status === 200;
   }
   async commit(head, changes, message2) {
     for (const path of changes.keys()) {
@@ -82238,12 +82324,13 @@ var GitHubTransport = class {
         );
       }
     }
-    const before = head ? await this.listing(head) : null;
+    const base = head ? await this.treeOf(head) : null;
+    const before = head ? await this.listingIfAny(head) : null;
+    const isThere = /* @__PURE__ */ __name(async (path) => before ? before.files.has(path) : head !== null && await this.hasFile(head, path), "isThere");
     const entries2 = [];
     for (const [path, bytes2] of changes) {
       if (bytes2 === null) {
-        if (before?.files.has(path))
-          entries2.push({ path, mode: "100644", type: "blob", sha: null });
+        if (await isThere(path)) entries2.push({ path, mode: "100644", type: "blob", sha: null });
         continue;
       }
       const made = await (await this.request("/git/blobs", {
@@ -82260,9 +82347,9 @@ var GitHubTransport = class {
     if (head && entries2.length === 0) return null;
     const tree = await (await this.request("/git/trees", {
       method: "POST",
-      body: { ...before ? { base_tree: before.tree } : {}, tree: entries2 }
+      body: { ...base ? { base_tree: base } : {}, tree: entries2 }
     })).json();
-    if (before && tree.sha === before.tree) return null;
+    if (tree.sha === base) return null;
     const author = typeof this.options.author === "function" ? await this.options.author() : this.options.author;
     const commit = await (await this.request("/git/commits", {
       method: "POST",
@@ -82337,6 +82424,10 @@ var GitHubTransport = class {
     return [...seen.values()].sort((a, b) => b.at - a.at).slice(0, limit);
   }
 };
+var tooManyFiles = /* @__PURE__ */ __name(() => new GitTransportError(
+  "unlisted",
+  "The repository has too many files for GitHub to list in one call."
+), "tooManyFiles");
 function limitWords(reset, now2) {
   const said = "GitHub's limit on this relay's requests is used up for now.";
   if (!(reset > 0)) return `${said} Try again in a few minutes.`;
@@ -83404,6 +83495,19 @@ var WorkspaceCursor = class {
     readings.set(key, reading);
     return reading;
   }
+  /** The files under `dir` at `commit`; of a commit too big to list, only that directory's. */
+  async filesIn(commit, dir) {
+    try {
+      return new Map(
+        [...await this.transport.list(commit)].filter(([path]) => path.startsWith(dir))
+      );
+    } catch (error) {
+      const { transport } = this;
+      if (!(error instanceof GitTransportError) || error.code !== "unlisted") throw error;
+      if (!transport.readDir) throw error;
+      return new Map((await transport.readDir([commit], dir)).files.get(commit));
+    }
+  }
   /**
    * The workspace as every writer's file had it at `commit`, read from the cursor (#174 merge
    * check): only the files whose blob changed since the cursor's commit are read. When each of
@@ -83415,9 +83519,7 @@ var WorkspaceCursor = class {
     const cursor = this.cursor;
     if (cursor?.commit === commit) return cursor.reading;
     const dir = `${this.layout.base}workspace/`;
-    const oids = new Map(
-      [...await this.transport.list(commit)].filter(([path]) => path.startsWith(dir))
-    );
+    const oids = await this.filesIn(commit, dir);
     const changed = [...oids.keys()].filter((path) => cursor?.oids.get(path) !== oids.get(path));
     const parts2 = /* @__PURE__ */ new Map();
     for (const [path, part] of cursor?.parts ?? []) {
@@ -87585,7 +87687,7 @@ var H0 = new Uint32Array([
   528734635,
   1541459225
 ]);
-var encoder8 = new TextEncoder();
+var encoder9 = new TextEncoder();
 var w = new Uint32Array(64);
 function rotr(value2, bits) {
   return value2 >>> bits | value2 << 32 - bits;
@@ -87685,7 +87787,7 @@ function hmacSha256(keyBytes, message2) {
 }
 __name(hmacSha256, "hmacSha256");
 function refOf2(key, type, id2) {
-  const digest2 = hmacSha256(hexToBytes(key), encoder8.encode(`${type}:${id2}`));
+  const digest2 = hmacSha256(hexToBytes(key), encoder9.encode(`${type}:${id2}`));
   let hex2 = "";
   for (let i = 0; i < 8; i += 1) hex2 += digest2[i].toString(16).padStart(2, "0");
   return hex2;
@@ -97256,12 +97358,12 @@ var WRAPPING_KEY_HMAC_KEY = new Uint8Array([
   67
 ]);
 async function deriveKeyFromToken(tokenStr) {
-  const encoder15 = new TextEncoder();
+  const encoder16 = new TextEncoder();
   const hmacKey$1 = await crypto.subtle.importKey("raw", WRAPPING_KEY_HMAC_KEY, {
     name: "HMAC",
     hash: "SHA-256"
   }, false, ["sign"]);
-  const hmacResult = await crypto.subtle.sign("HMAC", hmacKey$1, encoder15.encode(tokenStr));
+  const hmacResult = await crypto.subtle.sign("HMAC", hmacKey$1, encoder16.encode(tokenStr));
   return await crypto.subtle.importKey("raw", hmacResult, { name: "AES-KW" }, false, ["wrapKey", "unwrapKey"]);
 }
 __name(deriveKeyFromToken, "deriveKeyFromToken");
@@ -99278,7 +99380,7 @@ __name(pluginFolderChanges, "pluginFolderChanges");
 
 // ../../packages/git-notebook/src/plugin-archive.ts
 var TOO_BIG = "It\u2019s bigger than 20 MB, the most a plugin may be.";
-var encoder9 = new TextEncoder();
+var encoder10 = new TextEncoder();
 var ArchiveError = class extends Error {
   constructor(reason, message2) {
     super(message2);
@@ -99444,7 +99546,7 @@ async function unpackPlugin(archive, origin) {
     if (manifest2.id.startsWith("app.penmoss.")) {
       throw new ArchiveError("bad_plugin", "Its id is one of Penmoss\u2019s own.");
     }
-    const record3 = encoder9.encode(originText(origin));
+    const record3 = encoder10.encode(originText(origin));
     files.set(ORIGIN_FILE, record3);
     bytes2 += record3.byteLength;
     if (bytes2 > MAX_PLUGIN_BYTES) throw new ArchiveError("too_big", TOO_BIG);
@@ -99762,17 +99864,17 @@ var GitHubBrowse = class {
       if (!path) continue;
       if (entry2.type === "tree") dirs.add(path);
       if (entry2.type === "blob" && (path === ".penmoss/notebook.json" || path.endsWith("/.penmoss/notebook.json"))) {
-        const sha2 = text11(entry2.sha);
-        if (sha2)
+        const sha = text11(entry2.sha);
+        if (sha)
           notebookBlobs.set(
             path.slice(0, -".penmoss/notebook.json".length).replace(/\/$/, ""),
-            sha2
+            sha
           );
       }
     }
     const notebooks = /* @__PURE__ */ new Map();
-    for (const [folder, sha2] of [...notebookBlobs].slice(0, MAX_NOTEBOOKS)) {
-      const blob = await this.call(`${base}/git/blobs/${encodeURIComponent(sha2)}`, token2);
+    for (const [folder, sha] of [...notebookBlobs].slice(0, MAX_NOTEBOOKS)) {
+      const blob = await this.call(`${base}/git/blobs/${encodeURIComponent(sha)}`, token2);
       if (!blob.ok) continue;
       await bestEffort(async () => {
         const content3 = await blob.response.json();
@@ -99905,15 +100007,15 @@ var GitHubBrowse = class {
     if (!head.ok) {
       return head.status === 404 ? { ok: false, error: { reason: "no_plugin", message: "That repository is empty." } } : head;
     }
-    const sha2 = (await head.response.json()).commit?.sha;
-    if (typeof sha2 !== "string") {
+    const sha = (await head.response.json()).commit?.sha;
+    if (typeof sha !== "string") {
       return { ok: false, error: { reason: "github", message: "GitHub didn\u2019t name the commit." } };
     }
     return {
       ok: true,
       value: {
-        origin: { repo: fullName, release: null, branch, commit: sha2 },
-        archive: { kind: "tar.gz", url: `${base}/tarball/${sha2}`, size: null }
+        origin: { repo: fullName, release: null, branch, commit: sha },
+        archive: { kind: "tar.gz", url: `${base}/tarball/${sha}`, size: null }
       }
     };
   }
@@ -102135,9 +102237,11 @@ ${writerTrailer(writer)}
   }
   async syncNow(options) {
     this.git = options.signal || options.onProgress ? watched(this.options.transport, options) : this.options.transport;
+    this.options.transport.reportTo?.(options.onProgress ?? null);
     try {
       return await this.syncGuarded(options);
     } finally {
+      this.options.transport.reportTo?.(null);
       this.git = this.options.transport;
     }
   }
@@ -102815,6 +102919,7 @@ var TRANSPORT_OPS = [
   "list",
   "sizes",
   "changed",
+  "changedFiles",
   "read",
   "commit",
   "push",
@@ -102822,13 +102927,15 @@ var TRANSPORT_OPS = [
   "readDir",
   "maintain"
 ];
+var ARCHIVE_OP = "archive";
+var ARCHIVE_TYPE = "application/gzip";
 var isTransportOp = /* @__PURE__ */ __name((op) => typeof op === "string" && TRANSPORT_OPS.includes(op), "isTransportOp");
-var sha = /* @__PURE__ */ __name((value2) => {
+var commitId = /* @__PURE__ */ __name((value2) => {
   if (typeof value2 !== "string" || !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(value2)) {
     throw new GitTransportError("git", "Not a commit id.");
   }
   return value2;
-}, "sha");
+}, "commitId");
 var pathList = /* @__PURE__ */ __name((value2) => {
   if (!Array.isArray(value2) || value2.length > 1e5) {
     throw new GitTransportError("git", "Not a list of paths.");
@@ -102848,18 +102955,23 @@ async function runTransportOp(transport, op, args2, hooks = {}) {
       return head;
     }
     case "list":
-      return [...await transport.list(sha(args2[0]))];
+      return [...await transport.list(commitId(args2[0]))];
     case "sizes": {
-      const [head, paths] = [sha(args2[0]), pathList(args2[1])];
+      const [head, paths] = [commitId(args2[0]), pathList(args2[1])];
       if (transport.sizes) return [...await transport.sizes(head, paths)];
       return [];
     }
     case "changed":
-      return transport.changed(sha(args2[0]), sha(args2[1]));
+      return transport.changed(commitId(args2[0]), commitId(args2[1]));
+    case "changedFiles": {
+      const [from4, to] = [commitId(args2[0]), commitId(args2[1])];
+      const files = await transport.changedFiles?.(from4, to);
+      return files ? [...files] : null;
+    }
     case "read":
-      return [...await transport.read(sha(args2[0]), pathList(args2[1]))];
+      return [...await transport.read(commitId(args2[0]), pathList(args2[1]))];
     case "commit": {
-      const head = args2[0] === null ? null : sha(args2[0]);
+      const head = args2[0] === null ? null : commitId(args2[0]);
       const raw = args2[1];
       if (!Array.isArray(raw)) throw new GitTransportError("git", "Not a list of changes.");
       const changes = /* @__PURE__ */ new Map();
@@ -102879,7 +102991,7 @@ async function runTransportOp(transport, op, args2, hooks = {}) {
       return commit;
     }
     case "push": {
-      const commit = sha(args2[0]);
+      const commit = commitId(args2[0]);
       let pushed;
       try {
         pushed = await transport.push(commit);
@@ -102903,7 +103015,7 @@ async function runTransportOp(transport, op, args2, hooks = {}) {
       if (!Array.isArray(args2[0]) || args2[0].length > 2e3) {
         throw new GitTransportError("git", "Not a list of commits.");
       }
-      const commits = args2[0].map(sha);
+      const commits = args2[0].map(commitId);
       const [dir] = pathList([args2[1]]);
       if (!transport.readDir) throw new GitTransportError("git", "This host can\u2019t read History.");
       const read = await transport.readDir(commits, dir);
@@ -102933,7 +103045,7 @@ __name(opRefusal, "opRefusal");
 // ../../packages/git-notebook/src/wire.ts
 var MAGIC = [80, 77, 87, 49];
 var KEY2 = "$bytes";
-var encoder10 = /* @__PURE__ */ new TextEncoder();
+var encoder11 = /* @__PURE__ */ new TextEncoder();
 var decoder7 = /* @__PURE__ */ new TextDecoder();
 var WireError = class extends Error {
   static {
@@ -102959,7 +103071,7 @@ function encodeWire(value2) {
     }
     return raw;
   });
-  const text14 = encoder10.encode(json2 ?? "null");
+  const text14 = encoder11.encode(json2 ?? "null");
   const out = new Uint8Array(8 + text14.byteLength + at);
   out.set(MAGIC, 0);
   new DataView(out.buffer).setUint32(4, text14.byteLength);
@@ -103360,7 +103472,7 @@ var NOTE2 = "note:";
 var SUMMARY = "summary:";
 var ATTACHMENT = "attachment:";
 var ATTACHMENT_FILE = /^[0-9a-f]{64}\.[a-z0-9]{1,10}$/;
-var encoder11 = new TextEncoder();
+var encoder12 = new TextEncoder();
 var decoder8 = new TextDecoder();
 var BlobStorage = class {
   constructor(blobs) {
@@ -103400,9 +103512,9 @@ var BlobStorage = class {
       for (const [id2, summary] of change.summaries ?? []) {
         if (!/^[0-9A-Z]{26}$/.test(id2)) throw new Error(`Not a note id: ${id2}`);
         if (summary === null) this.blobs.delete(`${SUMMARY}${id2}`);
-        else this.blobs.put(`${SUMMARY}${id2}`, encoder11.encode(JSON.stringify(summary)));
+        else this.blobs.put(`${SUMMARY}${id2}`, encoder12.encode(JSON.stringify(summary)));
       }
-      this.blobs.put("meta", encoder11.encode(JSON.stringify(change.meta)));
+      this.blobs.put("meta", encoder12.encode(JSON.stringify(change.meta)));
     });
     return Promise.resolve();
   }
@@ -103429,7 +103541,7 @@ var BlobSecrets = class {
     return Promise.resolve(bytes2 ? decoder8.decode(bytes2) : null);
   }
   set(secret) {
-    this.blobs.put("writer-secret", encoder11.encode(secret));
+    this.blobs.put("writer-secret", encoder12.encode(secret));
     return Promise.resolve();
   }
 };
@@ -103542,7 +103654,7 @@ __name(appListCall, "appListCall");
 var ACCOUNTS = "settings:accounts";
 var OWNER_TOKEN = "settings:owner-token";
 var OWNER_IDENTITY = "settings:owner-identity";
-var encoder12 = new TextEncoder();
+var encoder13 = new TextEncoder();
 var decoder9 = new TextDecoder();
 function githubRepoOf(remote) {
   const parts2 = remoteParts(remote.trim());
@@ -103565,7 +103677,7 @@ function readOwnerToken(blobs) {
 }
 __name(readOwnerToken, "readOwnerToken");
 function keepOwnerToken(blobs, token2) {
-  blobs.put(OWNER_TOKEN, encoder12.encode(JSON.stringify(token2)));
+  blobs.put(OWNER_TOKEN, encoder13.encode(JSON.stringify(token2)));
 }
 __name(keepOwnerToken, "keepOwnerToken");
 var AddBridge = class {
@@ -103584,7 +103696,7 @@ var AddBridge = class {
     return bytes2 ? JSON.parse(decoder9.decode(bytes2)) : [];
   }
   keepAccounts(accounts) {
-    this.options.blobs.put(ACCOUNTS, encoder12.encode(JSON.stringify(accounts)));
+    this.options.blobs.put(ACCOUNTS, encoder13.encode(JSON.stringify(accounts)));
   }
   status() {
     const accounts = this.accounts();
@@ -103876,7 +103988,7 @@ var AddBridge = class {
       name: typeof user.name === "string" && user.name.trim() ? user.name.trim() : user.login,
       email: `${user.id}+${user.login}@users.noreply.github.com`
     };
-    this.options.blobs.put(OWNER_IDENTITY, encoder12.encode(JSON.stringify(identity3)));
+    this.options.blobs.put(OWNER_IDENTITY, encoder13.encode(JSON.stringify(identity3)));
     return identity3;
   }
   /** The owner's sign-in to the relay, refreshed when it ran out; null without one. */
@@ -105360,7 +105472,7 @@ var BrowserGit = class {
       return answer2(400, { ok: false, error: opRefusal(error) });
     }
     const { op, args: args2 } = request ?? {};
-    if (!isTransportOp(op) || !Array.isArray(args2)) {
+    if (op !== ARCHIVE_OP && !isTransportOp(op) || !Array.isArray(args2)) {
       return answer2(400, refusal("invalid_request", "Unknown git call."));
     }
     const git = this.transport(key);
@@ -105368,6 +105480,7 @@ var BrowserGit = class {
       return answer2(404, refusal("not_found", "This relay doesn\u2019t serve that notebook."));
     }
     try {
+      if (op === ARCHIVE_OP) return { status: 200, archive: await git.archive(commitId(args2[0])) };
       return answer2(200, { ok: true, value: await runTransportOp(git, op, args2) });
     } catch (error) {
       return answer2(200, { ok: false, error: opRefusal(error) });
@@ -105376,7 +105489,7 @@ var BrowserGit = class {
 };
 
 // src/browser-writers.ts
-var encoder13 = new TextEncoder();
+var encoder14 = new TextEncoder();
 var decoder10 = new TextDecoder();
 var KEPT2 = "browser-writer:";
 var POOL = "writer-pool:";
@@ -105423,7 +105536,7 @@ var BrowserWriters = class {
     return bytes2 ? JSON.parse(decoder10.decode(bytes2)) : null;
   }
   write(key, value2) {
-    this.blobs.put(key, encoder13.encode(JSON.stringify(value2)));
+    this.blobs.put(key, encoder14.encode(JSON.stringify(value2)));
   }
   /** The pool's slot this session has, lending it a free one (or a new one) if it has none. */
   async lease(notebook, session) {
@@ -107119,10 +107232,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "16808f15 (23 Dec 2026)" ? "16808f15 (23 Dec 2026)" : "development";
+var relayVersion = "8e4cc23f (23 Dec 2026)" ? "8e4cc23f (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:53803559a224ed23854a778589c3cbb092932dc354725ced39e44ad056e76ce5".startsWith("penmoss-app:") ? "penmoss-app:53803559a224ed23854a778589c3cbb092932dc354725ced39e44ad056e76ce5".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2371") ? "0.2.1-alpha.2371" : "0.0.0";
+var appBuild = "penmoss-app:0dc98c9e3599a278d79f113872f0c55ed852fd91973da1d42fb1a8618de00789".startsWith("penmoss-app:") ? "penmoss-app:0dc98c9e3599a278d79f113872f0c55ed852fd91973da1d42fb1a8618de00789".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2374") ? "0.2.1-alpha.2374" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
@@ -107576,7 +107689,7 @@ function validAssets(url, kind = "plugin") {
   return kind === "page" ? PAGE_RUNTIME_ASSETS.test(url) : ASSETS.test(url);
 }
 __name(validAssets, "validAssets");
-var encoder14 = new TextEncoder();
+var encoder15 = new TextEncoder();
 function bytesOf(text14) {
   try {
     return fromBase64Url(text14);
@@ -107597,7 +107710,7 @@ function frameKey(raw) {
 }
 __name(frameKey, "frameKey");
 async function mac(key, text14) {
-  return toBase64Url(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder14.encode(text14))));
+  return toBase64Url(new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder15.encode(text14))));
 }
 __name(mac, "mac");
 function newNonce() {
@@ -107605,7 +107718,7 @@ function newNonce() {
 }
 __name(newNonce, "newNonce");
 async function signGrant(key, grant) {
-  const payload = toBase64Url(encoder14.encode(JSON.stringify(grant)));
+  const payload = toBase64Url(encoder15.encode(JSON.stringify(grant)));
   const sig = await mac(key, `grant:${payload}`);
   return { query: `g=${payload}&s=${sig}`, token: await frameToken(key, grant.nonce) };
 }
@@ -107622,7 +107735,7 @@ async function verifyGrant(key, params2, now2 = Date.now()) {
     "HMAC",
     key,
     sig,
-    encoder14.encode(`grant:${payload}`)
+    encoder15.encode(`grant:${payload}`)
   );
   if (!good) return null;
   const bytes2 = bytesOf(payload);
@@ -108444,6 +108557,11 @@ async function gitCall(request, url, env, basics) {
     return gitRefusal(413, "too_large", "That change is too big.", cors);
   }
   const answer3 = await storeOf(env).gitCall(key, body);
+  if ("archive" in answer3) {
+    return new Response(answer3.archive, {
+      headers: { ...GIT_HEADERS, "content-type": ARCHIVE_TYPE, ...cors }
+    });
+  }
   return new Response(answer3.body, {
     status: answer3.status,
     headers: { ...GIT_HEADERS, ...cors }
