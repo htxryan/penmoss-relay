@@ -66409,6 +66409,14 @@ function pathOf2(note) {
   return note.folderPath ? `${note.folderPath}/${name}` : name;
 }
 __name(pathOf2, "pathOf");
+var DAY2 = 864e5;
+function ctimeOf(note) {
+  const day = (note.kind === "daily" || note.kind === "weekly") && note.createdAt % DAY2 === 0;
+  if (!day) return note.createdAt;
+  const at = new Date(note.createdAt);
+  return new Date(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()).getTime();
+}
+__name(ctimeOf, "ctimeOf");
 function baseFilesOf(notes) {
   const live = [...notes].filter((note) => note.kind !== "base");
   const paths = new Map(live.map((note) => [note.id, pathOf2(note)]));
@@ -66438,7 +66446,7 @@ function baseFilesOf(notes) {
       folder: slash === -1 ? "" : path.slice(0, slash),
       ext: dot2 > 0 ? name.slice(dot2 + 1) : "",
       size: note.size,
-      ctime: note.createdAt,
+      ctime: ctimeOf(note),
       mtime: note.updatedAt,
       tags: note.tags.map((tag) => tag.replace(/^#/, "")),
       links: [...new Set(links)],
@@ -104054,7 +104062,7 @@ function wireEvent(event) {
   return wire;
 }
 __name(wireEvent, "wireEvent");
-var DAY2 = 864e5;
+var DAY3 = 864e5;
 var AnalyticsStore = class _AnalyticsStore {
   constructor(db, atomic) {
     this.atomic = atomic;
@@ -104268,7 +104276,7 @@ var AnalyticsStore = class _AnalyticsStore {
   }
   /** How many events the limits would remove now: older than the days, or beyond the cap. */
   outside(limits2, now2) {
-    const cutoff = now2 - limits2["events.days"] * DAY2;
+    const cutoff = now2 - limits2["events.days"] * DAY3;
     const old = this.statement("SELECT COUNT(*) AS n FROM events WHERE at < ?").get(cutoff).n;
     const kept = this.size() - old;
     return old + Math.max(0, kept - limits2["events.max"]);
@@ -104286,7 +104294,7 @@ var AnalyticsStore = class _AnalyticsStore {
     const clock2 = options.clock ?? (() => performance.now());
     const before = this.size();
     let removed = 0;
-    const cutoff = now2 - limits2["events.days"] * DAY2;
+    const cutoff = now2 - limits2["events.days"] * DAY3;
     const byAge = this.statement(
       "DELETE FROM events WHERE id IN (SELECT id FROM events WHERE at < ? ORDER BY at, id LIMIT ?)"
     );
@@ -107111,10 +107119,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "23a2bf72 (23 Dec 2026)" ? "23a2bf72 (23 Dec 2026)" : "development";
+var relayVersion = "2b313b88 (23 Dec 2026)" ? "2b313b88 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:c9473bba6c463bf1f219f0c14578a2d23066e51cd3edb307b10f34d2d8aaabde".startsWith("penmoss-app:") ? "penmoss-app:c9473bba6c463bf1f219f0c14578a2d23066e51cd3edb307b10f34d2d8aaabde".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2365") ? "0.2.1-alpha.2365" : "0.0.0";
+var appBuild = "penmoss-app:87e6012b10614b1ead5ca0209d5244241d64f94ffc3dd88574628934968d17d4".startsWith("penmoss-app:") ? "penmoss-app:87e6012b10614b1ead5ca0209d5244241d64f94ffc3dd88574628934968d17d4".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2367") ? "0.2.1-alpha.2367" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
