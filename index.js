@@ -85884,6 +85884,8 @@ var TABS_CLICKS = [
   "panes.drop.right",
   "panes.drop.top",
   "panes.stack.spine",
+  "part.reload",
+  "part.retry",
   "search.action",
   "search.clear",
   "search.filter.date",
@@ -86126,6 +86128,8 @@ var WORKSPACE_CLICKS = [
   "tasks.filter.status",
   "tasks.open",
   "tasks.open-note",
+  "tasks.toast.dismiss",
+  "tasks.toast.undo",
   "tasks.toggle",
   "trash.choose-folder",
   "trash.choose-folder.cancel",
@@ -106973,10 +106977,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "1bf36fc8 (23 Dec 2026)" ? "1bf36fc8 (23 Dec 2026)" : "development";
+var relayVersion = "06785179 (23 Dec 2026)" ? "06785179 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:42dce473918bec646fe579e46098e8379593d7c397217ceaf71b71da02a51873".startsWith("penmoss-app:") ? "penmoss-app:42dce473918bec646fe579e46098e8379593d7c397217ceaf71b71da02a51873".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2347") ? "0.2.1-alpha.2347" : "0.0.0";
+var appBuild = "penmoss-app:2f3649d82fda8f035a9e2ac1e8b8bbd085417582a6681b1b33ad55e6f6b556fa".startsWith("penmoss-app:") ? "penmoss-app:2f3649d82fda8f035a9e2ac1e8b8bbd085417582a6681b1b33ad55e6f6b556fa".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2351") ? "0.2.1-alpha.2351" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
