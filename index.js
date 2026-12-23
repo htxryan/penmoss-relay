@@ -66085,6 +66085,11 @@ function findView(base, view) {
 }
 __name(findView, "findView");
 function fileResolver(files) {
+  let find = null;
+  return (target) => (find ??= resolverOf(files))(target);
+}
+__name(fileResolver, "fileResolver");
+function resolverOf(files) {
   const byPath = /* @__PURE__ */ new Map();
   const byName = /* @__PURE__ */ new Map();
   const byKey = /* @__PURE__ */ new Map();
@@ -66104,7 +66109,7 @@ function fileResolver(files) {
     return byPath.get(key) ?? byKey.get(key) ?? byName.get(key.replace(/\.md$/i, "")) ?? null;
   };
 }
-__name(fileResolver, "fileResolver");
+__name(resolverOf, "resolverOf");
 var Problems = class {
   static {
     __name(this, "Problems");
@@ -75725,12 +75730,29 @@ function validName(name) {
   return typeof name === "string" && name.length > 0 && name.length <= MAX_CLAIM_CHARS && name !== "." && name !== ".." && !name.includes("/") && !name.includes("\\") && sanitizeName(name) === name;
 }
 __name(validName, "validName");
+var readClaims = /* @__PURE__ */ new WeakMap();
+var readBases = /* @__PURE__ */ new WeakMap();
 function storedNoteName(node2) {
   const value2 = stored2(node2, NOTE_NAME_ATTR);
-  if (!value2 || typeof value2["base"] !== "string" || !validName(value2["name"])) return null;
-  return { base: value2["base"], name: value2["name"] };
+  if (!value2) return null;
+  let claim = readClaims.get(value2);
+  if (claim === void 0) {
+    const { base, name } = value2;
+    claim = typeof base === "string" && validName(name) ? { base, name } : null;
+    readClaims.set(value2, claim);
+  }
+  return claim;
 }
 __name(storedNoteName, "storedNoteName");
+function baseOf(held) {
+  let base = readBases.get(held);
+  if (base === void 0) {
+    base = noteName(prefixedTitle(held.key, held.title));
+    readBases.set(held, base);
+  }
+  return base;
+}
+__name(baseOf, "baseOf");
 function storedFolderName(node2) {
   const value2 = stored2(node2, FOLDER_NAME_ATTR);
   if (!value2 || typeof value2["base"] !== "string" || !validName(value2["name"]) || typeof value2["top"] !== "boolean" || !(value2["parentId"] === null || typeof value2["parentId"] === "string")) {
@@ -75792,7 +75814,7 @@ function assignNames(input) {
   for (const entry2 of live) {
     const held = summaries.get(entry2.id);
     const title = held.title;
-    const base = noteName(prefixedTitle(held.key, title));
+    const base = baseOf(held);
     const kept = (committed.get(entry2.id) ?? []).find(
       (file) => couldBeUniqueName(file, base, entry2.id)
     );
@@ -75846,7 +75868,9 @@ function claimWrites(named3, doc2, root2 = "") {
     const node2 = registry.getAttr(id2);
     if (!(node2 instanceof YNode)) continue;
     const value2 = { base: name.base, name: name.name };
-    if (!same5(stored2(node2, NOTE_NAME_ATTR), value2)) {
+    const held = stored2(node2, NOTE_NAME_ATTR);
+    const kept = held?.["base"] === value2.base && held["name"] === value2.name && Object.keys(held).length === 2;
+    if (!kept) {
       writes.push({ kind: "note", id: id2, attr: NOTE_NAME_ATTR, value: value2 });
     }
     const path = named3.paths.get(id2);
@@ -82660,23 +82684,29 @@ function freshClientId(used, random2 = Math.random) {
 __name(freshClientId, "freshClientId");
 function applyKeepingId(doc2, update, origin) {
   const own8 = doc2.clientID;
-  const theirs = decodeStateVector(encodeStateVectorFromUpdate(update));
-  const before = decodeStateVector(encodeStateVector(doc2));
-  if ((theirs.get(own8) ?? 0) <= (before.get(own8) ?? 0)) {
-    applyUpdate(doc2, update, origin);
-    return false;
-  }
-  let standIn = (own8 ^ 1515870810) >>> 0;
-  while (theirs.has(standIn) || before.has(standIn) || standIn === own8) {
-    standIn = standIn + 1 >>> 0;
-  }
-  doc2.clientID = standIn;
+  const before = doc2.store.getClock(own8);
+  const hide = /* @__PURE__ */ __name((transaction) => {
+    const added = transaction.insertSet.clients;
+    if (transaction.local || !added.has(own8)) return;
+    let standIn = (own8 ^ 1515870810) >>> 0;
+    while (added.has(standIn)) standIn = standIn + 1 >>> 0;
+    doc2.clientID = standIn;
+  }, "hide");
+  const show = /* @__PURE__ */ __name(() => {
+    doc2.clientID = own8;
+  }, "show");
+  doc2.on("afterTransaction", hide);
+  doc2.on("afterTransactionCleanup", show);
   try {
     applyUpdate(doc2, update, origin);
   } finally {
-    doc2.clientID = own8;
+    doc2.off("afterTransaction", hide);
+    doc2.off("afterTransactionCleanup", show);
+    show();
   }
-  return true;
+  if (doc2.store.getClock(own8) > before) return true;
+  if (!hasPendingStructs(doc2)) return false;
+  return (decodeStateVector(encodeStateVectorFromUpdate(update)).get(own8) ?? 0) > before;
 }
 __name(applyKeepingId, "applyKeepingId");
 function hasPendingStructs(doc2) {
@@ -90502,11 +90532,11 @@ function firstFiles(value2) {
   return out;
 }
 __name(firstFiles, "firstFiles");
-function baseOf(args2) {
+function baseOf2(args2) {
   const base = args2["baseVersion"];
   return typeof base === "number" && Number.isInteger(base) ? base : null;
 }
-__name(baseOf, "baseOf");
+__name(baseOf2, "baseOf");
 function changedFiles(value2) {
   if (typeof value2 !== "object" || value2 === null || Array.isArray(value2)) {
     throw new LocalError(400, "invalid_request", "files is an object of paths to text or null");
@@ -90600,13 +90630,13 @@ function kindHandler(spec, action, name, codeTool2) {
       return (notebook, args2) => {
         const id2 = args2["id"];
         const path = args2["path"];
-        const done = notebook.writeItemFile(id2, kind, path, args2["text"], baseOf(args2));
+        const done = notebook.writeItemFile(id2, kind, path, args2["text"], baseOf2(args2));
         return { data: { id: id2, path, [done]: true, baseVersion: notebook.itemVersion(id2, kind) } };
       };
     case "writeFiles":
       return (notebook, args2) => {
         const id2 = args2["id"];
-        const done = notebook.writeItemFiles(id2, kind, changedFiles(args2["files"]), baseOf(args2));
+        const done = notebook.writeItemFiles(id2, kind, changedFiles(args2["files"]), baseOf2(args2));
         const said = Object.fromEntries(
           Object.entries(done).filter(([, paths]) => paths.length > 0)
         );
@@ -90625,7 +90655,7 @@ function kindHandler(spec, action, name, codeTool2) {
             replace: args2["replace"],
             all: args2["all"] === true
           },
-          baseOf(args2)
+          baseOf2(args2)
         );
         return { data: { id: id2, path, replaced, baseVersion: notebook.itemVersion(id2, kind) } };
       };
@@ -90633,7 +90663,7 @@ function kindHandler(spec, action, name, codeTool2) {
       return (notebook, args2) => {
         const id2 = args2["id"];
         const path = args2["path"];
-        notebook.deleteItemFile(id2, kind, path, baseOf(args2));
+        notebook.deleteItemFile(id2, kind, path, baseOf2(args2));
         return { data: { id: id2, deleted: path, baseVersion: notebook.itemVersion(id2, kind) } };
       };
     case "rename":
@@ -90644,7 +90674,7 @@ function kindHandler(spec, action, name, codeTool2) {
           kind,
           args2["from"],
           args2["to"],
-          baseOf(args2)
+          baseOf2(args2)
         );
         return {
           data: {
@@ -90732,7 +90762,7 @@ function kindHandler(spec, action, name, codeTool2) {
             }
           } : {}
         };
-        const result2 = notebook.writeItemData(id2, kind, mutation, baseOf(args2));
+        const result2 = notebook.writeItemData(id2, kind, mutation, baseOf2(args2));
         return {
           data: {
             id: id2,
@@ -107081,10 +107111,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "c32d5cc9 (23 Dec 2026)" ? "c32d5cc9 (23 Dec 2026)" : "development";
+var relayVersion = "23a2bf72 (23 Dec 2026)" ? "23a2bf72 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:2b8dd5d34901add1ef66f9c323d3340f68a1f3d3a1a563e74af4a256f85158c7".startsWith("penmoss-app:") ? "penmoss-app:2b8dd5d34901add1ef66f9c323d3340f68a1f3d3a1a563e74af4a256f85158c7".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2357") ? "0.2.1-alpha.2357" : "0.0.0";
+var appBuild = "penmoss-app:c9473bba6c463bf1f219f0c14578a2d23066e51cd3edb307b10f34d2d8aaabde".startsWith("penmoss-app:") ? "penmoss-app:c9473bba6c463bf1f219f0c14578a2d23066e51cd3edb307b10f34d2d8aaabde".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2365") ? "0.2.1-alpha.2365" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
