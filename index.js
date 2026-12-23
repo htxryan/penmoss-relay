@@ -81649,6 +81649,7 @@ var GitHubTransport = class {
     __name(this, "GitHubTransport");
   }
   root;
+  wholeReads = true;
   api;
   call;
   blobs = /* @__PURE__ */ new Map();
@@ -100064,6 +100065,8 @@ function commitSessionsOf(recorded, touched, workspace) {
   return out;
 }
 __name(commitSessionsOf, "commitSessionsOf");
+var READ_PART = 2e3;
+var APPLY_PART = 500;
 var BREATHE_MS = 40;
 var now = /* @__PURE__ */ __name(() => performance.now(), "now");
 var landedPurgesOf = /* @__PURE__ */ new WeakMap();
@@ -100140,6 +100143,7 @@ var Build = class {
    */
   async breathe() {
     if (now() - this.breathed < BREATHE_MS) return;
+    this.context.progress?.();
     await new Promise((resolve2) => setTimeout(resolve2, 0));
     this.breathed = now();
   }
@@ -100341,12 +100345,25 @@ var Build = class {
         (id2) => (byDoc.get(id2) ?? []).map(([path]) => [path, id2])
       )
     ];
-    if (this.head && toApply.length > 0) {
-      const read = await this.readLogs(toApply.map(([path]) => path));
-      for (const [path, id2] of toApply) {
-        await this.breathe();
-        const bytes2 = read.get(path);
-        if (bytes2) this.apply(replica.ensureNote(id2), path, bytes2);
+    if (this.head) {
+      const size2 = this.git.wholeReads ? toApply.length : READ_PART;
+      let shown = 0;
+      let notes = 0;
+      for (let from4 = 0; from4 < toApply.length; from4 += size2) {
+        const part = toApply.slice(from4, from4 + size2);
+        const read = await this.readLogs(part.map(([path]) => path));
+        for (const [i, [path, id2]] of part.entries()) {
+          await this.breathe();
+          if (id2 !== toApply[from4 + i - 1]?.[1]) {
+            if (notes - shown >= APPLY_PART) {
+              await this.context.applied?.();
+              shown = notes;
+            }
+            notes++;
+          }
+          const bytes2 = read.get(path);
+          if (bytes2) this.apply(replica.ensureNote(id2), path, bytes2);
+        }
       }
     }
     for (const [, id2] of toApply) this.applied.add(id2);
@@ -101679,7 +101696,7 @@ ${writerTrailer(writer)}
     forgetWithheld(this.replica, id2);
   }
   async syncNow(options) {
-    this.git = options.signal ? stoppable(this.options.transport, options.signal) : this.options.transport;
+    this.git = options.signal || options.onProgress ? watched(this.options.transport, options) : this.options.transport;
     try {
       return await this.syncGuarded(options);
     } finally {
@@ -101743,7 +101760,16 @@ ${writerTrailer(writer)}
           options: this.options,
           blobs: this.blobs,
           random: this.random,
-          full: options.full === true || ensured.fresh
+          full: options.full === true || ensured.fresh,
+          ...options.onProgress ? { progress: options.onProgress } : {},
+          ...options.onApplied ? {
+            // On disk here before a client's store holds them: what this engine lacks there
+            // would be taken in as a window's own change (A851).
+            applied: /* @__PURE__ */ __name(async () => {
+              await this.save();
+              await options.onApplied();
+            }, "applied")
+          } : {}
         }).run();
         if (built.commit === null) {
           this.settleInfo(built.info);
@@ -101840,23 +101866,28 @@ ${writerTrailer(writer)}
     return { wanted: wanted2, penmoss: foreign.penmoss, foreign: foreign.paths };
   }
 };
-function stoppable(transport, signal) {
+function watched(transport, { signal, onProgress }) {
   return new Proxy(transport, {
     get(target, key, receiver) {
       const value2 = Reflect.get(target, key, receiver);
       if (typeof value2 !== "function") return value2;
       return (...args2) => {
-        if (signal.aborted) {
+        if (signal?.aborted) {
           return Promise.reject(
             new GitTransportError("timeout", "The sync was stopped: it ran out of time.")
           );
         }
-        return value2.apply(target, args2);
+        const result2 = value2.apply(target, args2);
+        if (!onProgress || !(result2 instanceof Promise)) return result2;
+        return result2.then((answer3) => {
+          onProgress();
+          return answer3;
+        });
       };
     }
   });
 }
-__name(stoppable, "stoppable");
+__name(watched, "watched");
 
 // ../../packages/model/src/periodic.ts
 function firstDay(kind, period) {
@@ -106654,10 +106685,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "5489e312 (23 Dec 2026)" ? "5489e312 (23 Dec 2026)" : "development";
+var relayVersion = "34bae223 (23 Dec 2026)" ? "34bae223 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:8cd4b936c29d358f9880f7da3d0702956b518d4be581b7fb225f1a5802f41f4f".startsWith("penmoss-app:") ? "penmoss-app:8cd4b936c29d358f9880f7da3d0702956b518d4be581b7fb225f1a5802f41f4f".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2329") ? "0.2.1-alpha.2329" : "0.0.0";
+var appBuild = "penmoss-app:3bde5022bceab3e15c8bc9e307ed95f31bff0cc9b64deed1ec575d02c03d5114".startsWith("penmoss-app:") ? "penmoss-app:3bde5022bceab3e15c8bc9e307ed95f31bff0cc9b64deed1ec575d02c03d5114".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2333") ? "0.2.1-alpha.2333" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(

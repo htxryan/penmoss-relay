@@ -1,0 +1,1 @@
+export{n as extensionPageKind,r as startInExtension}from"./start-DQ6rW4h1.js";
