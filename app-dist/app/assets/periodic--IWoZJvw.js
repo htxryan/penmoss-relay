@@ -1,0 +1,1 @@
+export{t as periodicNote}from"./periodic-40Zpq7TE.js";

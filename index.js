@@ -49746,7 +49746,7 @@ function folderFallback(folders, gone, folderId) {
 }
 __name(folderFallback, "folderFallback");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/math.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/math.js
 var floor = Math.floor;
 var abs = Math.abs;
 var min = /* @__PURE__ */ __name((a, b) => a < b ? a : b, "min");
@@ -49754,11 +49754,11 @@ var max = /* @__PURE__ */ __name((a, b) => a > b ? a : b, "max");
 var isNaN2 = Number.isNaN;
 var isNegativeZero = /* @__PURE__ */ __name((n) => n !== 0 ? n < 0 : 1 / n < 0, "isNegativeZero");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/trait/equality.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/trait/equality.js
 var EqualityTraitSymbol = /* @__PURE__ */ Symbol.for("0:equality");
 var equals = /* @__PURE__ */ __name((a, b) => a === b || !!a?.[EqualityTraitSymbol]?.(b) || false, "equals");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/binary.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/binary.js
 var BIT1 = 1;
 var BIT2 = 2;
 var BIT3 = 4;
@@ -49774,7 +49774,7 @@ var BITS21 = 2097151;
 var BITS31 = 2147483647;
 var BITS32 = 4294967295;
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/number.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/number.js
 var MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER;
 var MIN_SAFE_INTEGER = Number.MIN_SAFE_INTEGER;
 var LOWEST_INT32 = 1 << 31;
@@ -49783,11 +49783,11 @@ var isSafeInteger = Number.isSafeInteger;
 var isNaN3 = Number.isNaN;
 var parseInt2 = Number.parseInt;
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/set.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/set.js
 var create2 = /* @__PURE__ */ __name(() => /* @__PURE__ */ new Set(), "create");
 var from = /* @__PURE__ */ __name((entries2) => new Set(entries2), "from");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/array.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/array.js
 var last = /* @__PURE__ */ __name((arr) => arr[arr.length - 1], "last");
 var appendTo = /* @__PURE__ */ __name((dest, src) => {
   for (let i = 0; i < src.length; i++) {
@@ -49836,7 +49836,7 @@ var bubblesortItem = /* @__PURE__ */ __name((arr, i, compareFn) => {
   return j;
 }, "bubblesortItem");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/string.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/string.js
 var fromCharCode = /* @__PURE__ */ __name(/* @__NO_SIDE_EFFECTS__ */ (code3) => String.fromCharCode(code3), "fromCharCode");
 var toLowerCase = /* @__PURE__ */ __name(/* @__NO_SIDE_EFFECTS__ */ (s) => s.toLowerCase(), "toLowerCase");
 var trimLeft = /* @__PURE__ */ __name(/* @__NO_SIDE_EFFECTS__ */ (s) => s.replace(/^\s*/g, ""), "trimLeft");
@@ -49866,7 +49866,7 @@ var utf8TextDecoder = /* @__PURE__ */ (() => {
 })();
 var repeat = /* @__PURE__ */ __name(/* @__NO_SIDE_EFFECTS__ */ (source2, n) => unfold(n, () => source2).join(""), "repeat");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/encoding.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/encoding.js
 var Encoder = class {
   static {
     __name(this, "Encoder");
@@ -50200,7 +50200,7 @@ var StringEncoder = class {
   }
 };
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/map.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/map.js
 var create3 = /* @__PURE__ */ __name(() => /* @__PURE__ */ new Map(), "create");
 var copy = /* @__PURE__ */ __name((m) => {
   const r = create3();
@@ -50224,10 +50224,10 @@ var map5 = /* @__PURE__ */ __name((m, f) => {
   return res;
 }, "map");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/conditions.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/conditions.js
 var undefinedToNull = /* @__PURE__ */ __name((v) => v === void 0 ? null : v, "undefinedToNull");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/environment.common.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/environment.common.js
 var isNode2 = /* @__PURE__ */ (() => typeof process !== "undefined" && process.release && /node|io\.js/.test(process.release.name) && Object.prototype.toString.call(typeof process !== "undefined" ? process : 0) === "[object process]")();
 var isDeno = /* @__PURE__ */ (() => typeof Deno !== "undefined")();
 var globalScope = /* @__PURE__ */ (() => (
@@ -50237,7 +50237,7 @@ var globalScope = /* @__PURE__ */ (() => (
 var isBrowser = /* @__PURE__ */ (() => !isNode2 && !isDeno && (typeof window !== "undefined" && typeof document !== "undefined" || // WebWorker / ServiceWorker: no window/document, but a worker global scope
 typeof globalScope.WorkerGlobalScope !== "undefined" && globalScope.self instanceof globalScope.WorkerGlobalScope))();
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/storage.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/storage.js
 var VarStoragePolyfill = class {
   static {
     __name(this, "VarStoragePolyfill");
@@ -50270,7 +50270,7 @@ try {
 }
 var varStorage = _localStorage;
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/object.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/object.js
 var isObject = /* @__PURE__ */ __name((o) => typeof o === "object", "isObject");
 var assign = Object.assign;
 var keys = Object.keys;
@@ -50322,7 +50322,7 @@ var deepFreeze = /* @__PURE__ */ __name((o) => {
   return freeze(o);
 }, "deepFreeze");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/function.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/function.js
 var callAll = /* @__PURE__ */ __name((fs2, args2, i = 0) => {
   try {
     for (; i < fs2.length; i++) {
@@ -50416,7 +50416,7 @@ var equalityDeep = /* @__PURE__ */ __name((a, b) => {
 }, "equalityDeep");
 var isOneOf = /* @__PURE__ */ __name((value2, options) => options.includes(value2), "isOneOf");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/environment.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/environment.js
 var params;
 var args = [];
 var computeParams = /* @__PURE__ */ __name(/* @__NO_SIDE_EFFECTS__ */ () => {
@@ -50466,7 +50466,7 @@ var forceColor = /* @__PURE__ */ (() => isNode2 && isOneOf(process.env.FORCE_COL
 var supportsColor = /* @__PURE__ */ (() => forceColor || !/* @__PURE__ */ hasParam("--no-colors") && // @todo deprecate --no-colors
 !/* @__PURE__ */ hasConf("no-color") && (!isNode2 || process.stdout.isTTY) && (!isNode2 || /* @__PURE__ */ hasParam("--color") || /* @__PURE__ */ getVariable("COLORTERM") !== null || (/* @__PURE__ */ getVariable("TERM") || "").includes("color")))();
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/error.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/error.js
 var create4 = /* @__PURE__ */ __name((s) => new Error(s), "create");
 var methodUnimplemented = /* @__PURE__ */ __name(() => {
   throw create4("Method unimplemented");
@@ -50475,7 +50475,7 @@ var unexpectedCase = /* @__PURE__ */ __name(() => {
   throw create4("Unexpected case");
 }, "unexpectedCase");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/decoding.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/decoding.js
 var errorUnexpectedEndOfArray = create4("Unexpected end of array");
 var errorIntegerOutOfRange = create4("Integer out of Range");
 var subarray = /* @__PURE__ */ __name((arr, begin, len) => {
@@ -50745,7 +50745,7 @@ var StringDecoder = class {
   }
 };
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/buffer.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/buffer.js
 var createUint8ArrayFromLen = /* @__PURE__ */ __name((len) => new Uint8Array(len), "createUint8ArrayFromLen");
 var toBase64Browser = /* @__PURE__ */ (() => typeof /** @type {any} */
 Uint8Array.prototype.toBase64 === "function" ? (bytes2) => (
@@ -50777,7 +50777,7 @@ var shiftNBitsLeft = /* @__PURE__ */ __name((bs, N) => {
   return bs;
 }, "shiftNBitsLeft");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/hash/rabin.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/hash/rabin.js
 var StandardIrreducible32 = /* @__PURE__ */ new Uint8Array([1, 149, 183, 205, 191]);
 var StandardIrreducible128 = /* @__PURE__ */ new Uint8Array([1, 94, 109, 166, 228, 6, 222, 102, 239, 27, 128, 184, 13, 50, 112, 169, 199]);
 var _precomputedFingerprintCache = /* @__PURE__ */ new Map();
@@ -50839,7 +50839,7 @@ var fingerprint = /* @__PURE__ */ __name((irreducible, data) => {
   return encoder16.getFingerprint();
 }, "fingerprint");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/trait/fingerprint.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/trait/fingerprint.js
 var FingerprintTraitSymbol = /* @__PURE__ */ Symbol.for("0:fingerprint");
 var fingerprint2 = /* @__PURE__ */ __name((a) => a != null && /** @type {any} */
 a[FingerprintTraitSymbol]?.() || toBase642(fingerprint(StandardIrreducible128, encode2((encoder16) => {
@@ -50847,7 +50847,7 @@ a[FingerprintTraitSymbol]?.() || toBase642(fingerprint(StandardIrreducible128, e
   writeAny(encoder16, a);
 }))), "fingerprint");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/schema.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/schema.js
 var ValidationError = class {
   static {
     __name(this, "ValidationError");
@@ -53117,7 +53117,7 @@ var $idMapAny = (
   IdMap.prototype.$type = $type("y:idMap", IdMap)
 );
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/observable.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/observable.js
 var ObservableV2 = class {
   static {
     __name(this, "ObservableV2");
@@ -53191,11 +53191,11 @@ var ObservableV2 = class {
   }
 };
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/webcrypto.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/webcrypto.js
 var subtle = crypto.subtle;
 var getRandomValues = crypto.getRandomValues.bind(crypto);
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/random.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/random.js
 var uint32 = /* @__PURE__ */ __name(() => getRandomValues(new Uint32Array(1))[0], "uint32");
 var uint53 = /* @__PURE__ */ __name(() => {
   const arr = getRandomValues(new Uint32Array(8));
@@ -53209,10 +53209,10 @@ var _uuidv4Polyfill = /* @__PURE__ */ __name(() => uuidv4Template.replace(
 ), "_uuidv4Polyfill");
 var uuidv4 = /* @__PURE__ */ (() => typeof crypto !== "undefined" && crypto.randomUUID != null ? crypto.randomUUID.bind(crypto) : _uuidv4Polyfill)();
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/time.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/time.js
 var getUnixTime = Date.now;
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/promise.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/promise.js
 var create5 = /* @__PURE__ */ __name((f) => (
   /** @type {Promise<T>} */
   new Promise(f)
@@ -53442,7 +53442,7 @@ var getStateVector = /* @__PURE__ */ __name((store) => {
   return sm;
 }, "getStateVector");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/pair.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/pair.js
 var Pair2 = class {
   static {
     __name(this, "Pair");
@@ -53458,7 +53458,7 @@ var Pair2 = class {
 };
 var create6 = /* @__PURE__ */ __name((left, right) => new Pair2(left, right), "create");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/dom.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/dom.js
 var doc = (
   /** @type {Document} */
   /* @__PURE__ */ (() => typeof document !== "undefined" ? document : {})()
@@ -53476,10 +53476,10 @@ var DOCUMENT_TYPE_NODE = doc.DOCUMENT_TYPE_NODE;
 var DOCUMENT_FRAGMENT_NODE = doc.DOCUMENT_FRAGMENT_NODE;
 var $node = $custom((el) => el.nodeType === DOCUMENT_NODE);
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/symbol.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/symbol.js
 var create7 = Symbol;
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/logging.common.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/logging.common.js
 var BOLD = create7();
 var UNBOLD = create7();
 var BLUE = create7();
@@ -53521,7 +53521,7 @@ var computeNoColorLoggingArgs = /* @__PURE__ */ __name((args2) => {
 }, "computeNoColorLoggingArgs");
 var lastLoggingTime = getUnixTime();
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/logging.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/logging.js
 var _browserStyleMap = {
   [BOLD]: create6("font-weight", "bold"),
   [UNBOLD]: create6("font-weight", "normal"),
@@ -55588,7 +55588,7 @@ var transact = /* @__PURE__ */ __name((doc2, f, origin = null, local = true) => 
   return result2;
 }, "transact");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/list.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/list.js
 var ListNode = class {
   static {
     __name(this, "ListNode");
@@ -55701,7 +55701,7 @@ var forEach2 = /* @__PURE__ */ __name((list4, f) => {
   }
 }, "forEach");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/diff/patience.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/diff/patience.js
 var diff = /* @__PURE__ */ __name((as, bs, leftmost = false) => {
   if (leftmost) return lcs(as, bs, 0, true);
   const {
@@ -55824,7 +55824,7 @@ var lcs = /* @__PURE__ */ __name((as, bs, indexAdjust, leftmost) => {
   return changeset;
 }, "lcs");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/delta.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/delta/delta.js
 var _cloneAttrs = /* @__PURE__ */ __name((attrs) => attrs == null ? attrs : { ...attrs }, "_cloneAttrs");
 var _isPlainRetain = /* @__PURE__ */ __name((op) => $retainOp.check(op) && op.format === void 0 && op.attribution === void 0, "_isPlainRetain");
 var _contentLen = /* @__PURE__ */ __name((cs) => {
@@ -56634,6 +56634,12 @@ var $mark = (
   Mark2.prototype.$type = $type("d:mark", Mark2)
 );
 var createMark = /* @__PURE__ */ __name((key, id2, assoc, attrs, transient) => new Mark2(key, id2, assoc, attrs, transient), "createMark");
+function* eachAttr() {
+  for (const k in this) {
+    yield this[k];
+  }
+}
+__name(eachAttr, "eachAttr");
 var DeltaData = class {
   static {
     __name(this, "DeltaData");
@@ -56647,13 +56653,7 @@ var DeltaData = class {
     name;
     this.$schema = $schema;
     this.attrs = /** @type {any} */
-    {
-      *[Symbol.iterator]() {
-        for (const k in this) {
-          yield this[k];
-        }
-      }
-    };
+    { [Symbol.iterator]: eachAttr };
     this.children = /** @type {any} */
     create8();
     this.childCnt = 0;
@@ -58517,7 +58517,7 @@ var fillFingerprintDiffFromContent = /* @__PURE__ */ __name((changeset, is2, sho
   );
 }, "fillFingerprintDiffFromContent");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/iterator.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/iterator.js
 var createIterator = /* @__PURE__ */ __name((next) => ({
   /**
    * @return {IterableIterator<T>}
@@ -61572,7 +61572,7 @@ var isParentOf = /* @__PURE__ */ __name((parent, child2) => {
   return false;
 }, "isParentOf");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/position.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/delta/position.js
 var $pos = /* @__PURE__ */ $object({
   path: $array($union($string, $number)),
   assoc: $literal(-1, 1),
@@ -69755,7 +69755,7 @@ var deltaToPNode = /* @__PURE__ */ __name((d, schema5, dformat, attributedNodes 
   return pNode;
 }, "deltaToPNode");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/transformer/core.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/delta/transformer/core.js
 var TransformResult = class _TransformResult {
   static {
     __name(this, "TransformResult");
@@ -69906,7 +69906,7 @@ var $template = (
   Template.prototype.$type = $type("d:template", Template)
 );
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/transformer/pipe.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/delta/transformer/pipe.js
 var buildStages = /* @__PURE__ */ __name(($in, stageFns) => {
   let $cur = $in;
   const stages = [];
@@ -70009,7 +70009,7 @@ var pipe = /* @__PURE__ */ __name(($in, ...fns) => {
   return new Pipe($in, $out, stages);
 }, "pipe");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/transformer/inline.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/delta/transformer/inline.js
 var Seg = class {
   static {
     __name(this, "Seg");
@@ -70629,7 +70629,7 @@ var Inline = class extends Template {
 };
 var inline = /* @__PURE__ */ __name(($d, names) => new Inline($d, names), "inline");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/transformer/children.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/delta/transformer/children.js
 var ChildrenTransformer = class extends Transformer {
   static {
     __name(this, "ChildrenTransformer");
@@ -70776,7 +70776,7 @@ var Children = class extends Template {
 };
 var children = /* @__PURE__ */ __name(($d, handler) => new Children($d, handler), "children");
 
-// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=74ad7c10624b6daf088d59672d0f64f9ab30cd2d5645095621d04055ae8fe88f/node_modules/lib0/src/delta/transformer/attribution-to-format.js
+// ../../node_modules/.pnpm/lib0@1.0.0-rc.36_patch_hash=6fb1a0dbfb4855bf4e00bd324f2f52726d2eb4f045b4fdfe25cea4b82887aed1/node_modules/lib0/src/delta/transformer/attribution-to-format.js
 var Y_PREFIX = "y-attributed-";
 var Y_ATTRS = "y-attributed-attrs";
 var CONTENT_KEYS = { insert: "y-attributed-insert", delete: "y-attributed-delete", format: "y-attributed-format" };
@@ -101230,21 +101230,51 @@ __name(actorFile, "actorFile");
 
 // ../../packages/git-notebook/src/purge-check.ts
 var AGENT_UNDONE = "agentUndone";
-async function commitPurges(reader, root2, head, changes) {
+var NOTHING = {
+  added: [],
+  stray: [],
+  shrunk: [],
+  reversed: [],
+  raced: [],
+  undoneMarks: []
+};
+async function commitPurges(reader, root2, head, changes, weigh = weighCommit) {
   const layout = new Layout(root2);
   const isLog = /* @__PURE__ */ __name((path) => {
     const kind = layout.parse(path)?.kind;
     return kind === "workspace" || kind === "note";
   }, "isLog");
-  if (![...changes.keys()].some(isLog)) {
-    return { added: [], stray: [], shrunk: [], reversed: [], raced: [], undoneMarks: [] };
-  }
+  const logs = new Map([...changes].filter(([path]) => isLog(path)));
+  if (logs.size === 0) return NOTHING;
   const files = head ? await reader.list(head) : /* @__PURE__ */ new Map();
-  const atHead = [...files.keys()].filter((path) => layout.parse(path)?.kind === "workspace");
-  const rewritten = [...changes].filter(([path, bytes2]) => bytes2 !== null && isLog(path) && files.has(path)).map(([path]) => path);
-  const wanted2 = [.../* @__PURE__ */ new Set([...atHead, ...rewritten])];
+  const written = /* @__PURE__ */ new Set();
+  let workspaceToo = false;
+  let removes = false;
+  for (const [path, bytes2] of logs) {
+    const parsed = layout.parse(path);
+    if (parsed?.kind === "note") written.add(parsed.noteId);
+    else workspaceToo = true;
+    if (bytes2 === null) removes = true;
+  }
+  const workspaceLogs = [];
+  const notesAtHead = /* @__PURE__ */ new Set();
+  for (const path of files.keys()) {
+    const parsed = layout.parse(path);
+    if (parsed?.kind === "workspace") workspaceLogs.push(path);
+    else if (parsed?.kind === "note" && written.has(parsed.noteId)) notesAtHead.add(parsed.noteId);
+  }
+  const editsOnly = !workspaceToo && !removes && notesAtHead.size === written.size;
+  const rewritten = [...logs].filter(([path, bytes2]) => bytes2 !== null && files.has(path)).map(([path]) => path);
+  const wanted2 = [.../* @__PURE__ */ new Set([...editsOnly ? [] : workspaceLogs, ...rewritten])];
   const read = head && wanted2.length > 0 ? await reader.read(head, wanted2) : /* @__PURE__ */ new Map();
-  const shrunk = rewritten.filter((path) => !covers(changes.get(path), read.get(path))).sort();
+  return weigh({ root: root2, changes: logs, head: read, notesAtHead });
+}
+__name(commitPurges, "commitPurges");
+function weighCommit({ root: root2, changes, head, notesAtHead }) {
+  const layout = new Layout(root2);
+  const atHead = [...head.keys()].filter((path) => layout.parse(path)?.kind === "workspace");
+  const rewritten = [...changes].filter(([path, bytes2]) => bytes2 !== null && head.has(path));
+  const shrunk = rewritten.filter(([path, bytes2]) => !covers(bytes2, head.get(path))).map(([path]) => path).sort();
   const merged = /* @__PURE__ */ __name((logs) => {
     const doc2 = new Doc();
     for (const bytes2 of logs) if (bytes2 && isUpdate(bytes2)) applyUpdate(doc2, bytes2);
@@ -101260,14 +101290,14 @@ async function commitPurges(reader, root2, head, changes) {
   }, "merged");
   let copies = /* @__PURE__ */ new Map();
   let marks = /* @__PURE__ */ new Map();
-  const before = merged(atHead.map((path) => read.get(path)));
+  const before = merged(atHead.map((path) => head.get(path)));
   const marksBefore = marks;
   const paths = /* @__PURE__ */ new Set([
     ...atHead,
     ...[...changes.keys()].filter((path) => layout.parse(path)?.kind === "workspace")
   ]);
   const after = merged(
-    [...paths].map((path) => changes.has(path) ? changes.get(path) : read.get(path))
+    [...paths].map((path) => changes.has(path) ? changes.get(path) : head.get(path))
   );
   const undoneMarks = [.../* @__PURE__ */ new Set([...marks.keys(), ...marksBefore.keys()])].filter((commit) => marksBefore.get(commit) !== marks.get(commit)).sort();
   const added = [...after].filter((id2) => !before.has(id2)).sort();
@@ -101279,16 +101309,10 @@ async function commitPurges(reader, root2, head, changes) {
       stray.add(parsed.noteId);
     }
   }
-  const noteAtHead = new Set(
-    [...files.keys()].flatMap((path) => {
-      const parsed = layout.parse(path);
-      return parsed?.kind === "note" ? [parsed.noteId] : [];
-    })
-  );
   const raced = /* @__PURE__ */ new Set();
   for (const [path, bytes2] of changes) {
     const parsed = layout.parse(path);
-    if (bytes2 === null || parsed?.kind !== "note" || noteAtHead.has(parsed.noteId)) continue;
+    if (bytes2 === null || parsed?.kind !== "note" || notesAtHead.has(parsed.noteId)) continue;
     const from4 = copies.get(parsed.noteId);
     if (from4 !== void 0 && before.has(from4) && !after.has(parsed.noteId)) {
       raced.add(parsed.noteId);
@@ -101303,7 +101327,7 @@ async function commitPurges(reader, root2, head, changes) {
     undoneMarks
   };
 }
-__name(commitPurges, "commitPurges");
+__name(weighCommit, "weighCommit");
 function covers(next, before) {
   if (!before || !isUpdate(before)) return true;
   if (!isUpdate(next)) return false;
@@ -108353,9 +108377,9 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "96b00898 (23 Dec 2026)" ? "96b00898 (23 Dec 2026)" : "development";
+var relayVersion = "8e93d121 (23 Dec 2026)" ? "8e93d121 (23 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:c5d686106e618925aa7ccf2f0ad35b2cfd343a42eb8d27f3e3a2f228e7c9afbd".startsWith("penmoss-app:") ? "penmoss-app:c5d686106e618925aa7ccf2f0ad35b2cfd343a42eb8d27f3e3a2f228e7c9afbd".slice("penmoss-app:".length) : null;
+var appBuild = "penmoss-app:3257541e86578ffe6388ca4dc3f7e215d2b1950f1fcbae303ad07ae5f802f8a0".startsWith("penmoss-app:") ? "penmoss-app:3257541e86578ffe6388ca4dc3f7e215d2b1950f1fcbae303ad07ae5f802f8a0".slice("penmoss-app:".length) : null;
 var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2428") ? "0.2.1-alpha.2428" : "0.0.0";
 
 // src/pages.ts
