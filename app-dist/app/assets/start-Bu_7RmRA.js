@@ -1,0 +1,1 @@
+export{n as extensionPageKind,r as startInExtension}from"./start-DRF65UGE.js";

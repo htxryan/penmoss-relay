@@ -108423,10 +108423,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "926799f4 (24 Dec 2026)" ? "926799f4 (24 Dec 2026)" : "development";
+var relayVersion = "a2bc82fc (24 Dec 2026)" ? "a2bc82fc (24 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:f214cc5f18d7e73a79ea98be0bbfde19f37e1653437df620c7274eb2b1f40061".startsWith("penmoss-app:") ? "penmoss-app:f214cc5f18d7e73a79ea98be0bbfde19f37e1653437df620c7274eb2b1f40061".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2455") ? "0.2.1-alpha.2455" : "0.0.0";
+var appBuild = "penmoss-app:125cbfda7043e91056ae50637ddbfee3cafc2ebe5e1ed994e495dff8720222d1".startsWith("penmoss-app:") ? "penmoss-app:125cbfda7043e91056ae50637ddbfee3cafc2ebe5e1ed994e495dff8720222d1".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2458") ? "0.2.1-alpha.2458" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
