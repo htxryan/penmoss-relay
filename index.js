@@ -80239,12 +80239,16 @@ function columnsOf(doc2) {
   return FTS_COLUMNS.map((column) => searchText(values[column]));
 }
 __name(columnsOf, "columnsOf");
-var Postings = class {
+var Postings = class _Postings {
+  constructor(numbers2 = [], packed = []) {
+    this.numbers = numbers2;
+    this.packed = packed;
+  }
+  numbers;
+  packed;
   static {
     __name(this, "Postings");
   }
-  numbers = [];
-  packed = [];
   add(number, packed) {
     this.numbers.push(number);
     this.packed.push(packed);
@@ -80263,6 +80267,13 @@ var Postings = class {
   }
   has(number) {
     return this.at(number) !== -1;
+  }
+  /**
+   * The same without room to grow. An array that was pushed to keeps room for half as many again
+   * and 16 more, and most words are in a note or two: at 50,000 notes that room was the most of it.
+   */
+  trimmed() {
+    return new _Postings(this.numbers.slice(), this.packed.slice());
   }
   delete(number) {
     const at = this.at(number);
@@ -80329,6 +80340,12 @@ var LocalSearchIndex = class _LocalSearchIndex {
       this.add(doc2);
       if (++count2 % slice2 === 0) await pause2();
     }
+    for (const [term, postings] of this.terms) {
+      const trimmed = postings.trimmed();
+      this.terms.set(term, trimmed);
+      this.termTree.set(term, trimmed);
+      if (++count2 % (slice2 * 10) === 0) await pause2();
+    }
   }
   /**
    * The index in parts, to save. The index must not change while they are taken: a caller that
@@ -80385,8 +80402,9 @@ var LocalSearchIndex = class _LocalSearchIndex {
         if (++count2 % slice2 === 0) await pause2();
       }
       for (const [term, flat] of part.terms ?? []) {
-        const postings = new Postings();
-        for (let i = 0; i + 1 < flat.length; i += 2) postings.add(flat[i], flat[i + 1]);
+        const grown = new Postings();
+        for (let i = 0; i + 1 < flat.length; i += 2) grown.add(flat[i], flat[i + 1]);
+        const postings = grown.trimmed();
         index3.terms.set(term, postings);
         index3.termTree.set(term, postings);
         if (++count2 % slice2 === 0) await pause2();
@@ -108405,10 +108423,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "0714bbe7 (24 Dec 2026)" ? "0714bbe7 (24 Dec 2026)" : "development";
+var relayVersion = "926799f4 (24 Dec 2026)" ? "926799f4 (24 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
-var appBuild = "penmoss-app:82ee9cc9462ef63562d012e786cd5519358835816e7dee8634b8ce42f8d3c6b1".startsWith("penmoss-app:") ? "penmoss-app:82ee9cc9462ef63562d012e786cd5519358835816e7dee8634b8ce42f8d3c6b1".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2453") ? "0.2.1-alpha.2453" : "0.0.0";
+var appBuild = "penmoss-app:f214cc5f18d7e73a79ea98be0bbfde19f37e1653437df620c7274eb2b1f40061".startsWith("penmoss-app:") ? "penmoss-app:f214cc5f18d7e73a79ea98be0bbfde19f37e1653437df620c7274eb2b1f40061".slice("penmoss-app:".length) : null;
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2455") ? "0.2.1-alpha.2455" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
