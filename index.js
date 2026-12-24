@@ -68154,6 +68154,22 @@ function finalizeRecord(raw) {
   return out;
 }
 __name(finalizeRecord, "finalizeRecord");
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    return a.every((v, i) => deepEqual(v, b[i]));
+  }
+  const oa = a;
+  const ob = b;
+  const ka = Object.keys(oa);
+  const kb = Object.keys(ob);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => Object.prototype.hasOwnProperty.call(ob, k) && deepEqual(oa[k], ob[k]));
+}
+__name(deepEqual, "deepEqual");
 
 // ../../packages/model/src/page-data/snapshot.ts
 function readLegacyFile(doc2) {
@@ -81185,11 +81201,18 @@ var TEMPLATE_KEYS = [
 ];
 var FOLDER_TEMPLATE = /^template\.for\.[A-Za-z0-9_-]{1,80}$/;
 var NOTE_ID2 = /^[A-Za-z0-9_-]{1,80}$/;
+var BADGE_GLYPH = "badge.glyph";
+var BADGE_GLYPH_KINDS = ["letter", "number", "icon"];
 var SHORT_SETTING_MAX_CHARS = 64;
 function keeps(key) {
   return isNotebookSetting(key) && (!key.startsWith("template.") || TEMPLATE_KEYS.includes(key) || FOLDER_TEMPLATE.test(key));
 }
 __name(keeps, "keeps");
+function badgeGlyphProblem(value2) {
+  const glyph = isRecord(value2) && Object.keys(value2).length === 2 && BADGE_GLYPH_KINDS.includes(value2.kind) && typeof value2.value === "string" && value2.value.length > 0 && value2.value.length <= SHORT_SETTING_MAX_CHARS;
+  return glyph ? null : "must be a letter, a number or an icon";
+}
+__name(badgeGlyphProblem, "badgeGlyphProblem");
 function pluginSettingsProblem(value2) {
   if (typeof value2 !== "string" || value2.length > PLUGIN_SETTINGS_MAX_CHARS)
     return `must be JSON text of at most ${PLUGIN_SETTINGS_MAX_CHARS} characters`;
@@ -81265,6 +81288,11 @@ var LocalSettings = class {
         if (problem2) throw new LocalError(400, "invalid_setting", `${key}: ${problem2}`, { key });
         continue;
       }
+      if (key === BADGE_GLYPH) {
+        const problem2 = badgeGlyphProblem(value2);
+        if (problem2) throw new LocalError(400, "invalid_setting", `${key} ${problem2}`, { key });
+        continue;
+      }
       if (key.startsWith(PLUGIN_SETTING_PREFIX)) {
         const problem2 = pluginSettingsProblem(value2);
         if (problem2) throw new LocalError(400, "invalid_setting", `${key}: ${problem2}`, { key });
@@ -81280,7 +81308,7 @@ var LocalSettings = class {
         );
       }
     }
-    const unchanged = /* @__PURE__ */ __name((key) => (now2[key] ?? null) === (base[key] ?? null) || key === "timeZone" && now2[key] === void 0 && base[key] === this.ops.timeZone(), "unchanged");
+    const unchanged = /* @__PURE__ */ __name((key) => deepEqual(now2[key] ?? null, base[key] ?? null) || key === "timeZone" && now2[key] === void 0 && base[key] === this.ops.timeZone(), "unchanged");
     const changedSince2 = keys3.filter((key) => !unchanged(key));
     if (changedSince2.length > 0) {
       throw new LocalError(
@@ -81292,7 +81320,7 @@ var LocalSettings = class {
         }
       );
     }
-    const writes = keys3.filter((key) => (now2[key] ?? null) !== (set2[key] ?? null));
+    const writes = keys3.filter((key) => !deepEqual(now2[key] ?? null, set2[key] ?? null));
     for (const key of writes) this.ops.setSetting(key, set2[key] === null ? void 0 : set2[key]);
     return { ...this.settings(), changed: writes.length > 0 };
   }
@@ -108377,10 +108405,10 @@ function themeVariables(theme, variant2) {
 __name(themeVariables, "themeVariables");
 
 // src/version.ts
-var relayVersion = "55e06d81 (23 Dec 2026)" ? "55e06d81 (23 Dec 2026)" : "development";
+var relayVersion = "0714bbe7 (24 Dec 2026)" ? "0714bbe7 (24 Dec 2026)" : "development";
 var UPDATE_DOCS = "https://penmoss.app/docs/relay/manage/#update-your-relay";
 var appBuild = "penmoss-app:82ee9cc9462ef63562d012e786cd5519358835816e7dee8634b8ce42f8d3c6b1".startsWith("penmoss-app:") ? "penmoss-app:82ee9cc9462ef63562d012e786cd5519358835816e7dee8634b8ce42f8d3c6b1".slice("penmoss-app:".length) : null;
-var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2449") ? "0.2.1-alpha.2449" : "0.0.0";
+var appRelease = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,20})?$/.test("0.2.1-alpha.2453") ? "0.2.1-alpha.2453" : "0.0.0";
 
 // src/pages.ts
 var escape2 = /* @__PURE__ */ __name((text14) => text14.replace(
